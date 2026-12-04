@@ -133,7 +133,7 @@ func (s *Server) libraryScan(r *http.Request, id int64) (any, error) {
 }
 
 func (s *Server) fsDirs(r *http.Request) (any, error) {
-	return s.Library.Dirs(r.URL.Query().Get("path"))
+	return s.Library.Dirs(r.Context(), r.URL.Query().Get("storage"), r.URL.Query().Get("path"))
 }
 
 // ---- books ----
@@ -379,6 +379,10 @@ func (s *Server) fileContent(download bool) http.HandlerFunc {
 		}
 		serveFile(w, r, f, p, mt, download)
 	}
+}
+
+func (s *Server) fileLink(r *http.Request, id int64) (any, error) {
+	return s.Library.Link(r.Context(), id)
 }
 
 func (s *Server) filePages(r *http.Request, id int64) (any, error) {

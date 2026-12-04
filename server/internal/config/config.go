@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -36,6 +37,13 @@ type Config struct {
 	AnnasMirrors    []string // ANNAS_MIRRORS
 	LibgenMirrors   []string // LIBGEN_MIRRORS
 	AnnasArchiveKey string   // ANNAS_ARCHIVE_KEY (secret)
+
+	// Remote storage for libraries with storage "openlist" (docs/DESIGN.md §5 "Storage").
+	OpenListURL       string // OPENLIST_URL: API base the server uses (internal address is fine)
+	OpenListPublicURL string // OPENLIST_PUBLIC_URL: base of the signed /d/ links handed to clients (default OPENLIST_URL)
+	OpenListToken     string // OPENLIST_TOKEN (secret)
+	OpenListTokenFile string // OPENLIST_TOKEN_FILE: file holding the token (bare or OPENLIST_TOKEN=…), read at use time
+	FileCacheMB       int    // BOOKHUB_FILE_CACHE_MB: local copies of remote book files (data/cache/files), default 2048
 
 	// Metadata providers.
 	GoogleBooksKey string // GOOGLE_BOOKS_KEY (optional, secret)
@@ -84,6 +92,19 @@ func Load() (*Config, error) {
 		GoogleBooksKey:  get("GOOGLE_BOOKS_KEY", ""),
 		HardcoverToken:  get("HARDCOVER_TOKEN", ""),
 		NeoDBToken:      get("NEODB_TOKEN", ""),
+
+		OpenListURL:       strings.TrimRight(get("OPENLIST_URL", ""), "/"),
+		OpenListPublicURL: strings.TrimRight(get("OPENLIST_PUBLIC_URL", ""), "/"),
+		OpenListToken:     get("OPENLIST_TOKEN", ""),
+		OpenListTokenFile: get("OPENLIST_TOKEN_FILE", ""),
+	}
+	c.FileCacheMB = 2048
+	if v := strings.TrimSpace(get("BOOKHUB_FILE_CACHE_MB", "")); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			return nil, fmt.Errorf("BOOKHUB_FILE_CACHE_MB: %q is not a number of megabytes", v)
+		}
+		c.FileCacheMB = n
 	}
 	abs, err := filepath.Abs(c.DataDir)
 	if err != nil {

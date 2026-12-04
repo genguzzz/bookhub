@@ -378,7 +378,12 @@ func (h *Handler) file(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not downloadable", http.StatusNotFound)
 		return
 	}
-	fh, err := os.Open(f.Path)
+	p, err := h.lib.LocalFile(r.Context(), f)
+	if err != nil {
+		http.Error(w, "文件无法读取", http.StatusNotFound)
+		return
+	}
+	fh, err := os.Open(p)
 	if err != nil {
 		http.Error(w, "文件已不在磁盘上", http.StatusNotFound)
 		return

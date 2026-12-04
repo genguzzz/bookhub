@@ -102,6 +102,7 @@ func (s *Server) Router() http.Handler {
 
 			r.Get("/files/{fileId}/content", s.fileContent(false))
 			r.Get("/files/{fileId}/download", s.fileContent(true))
+			r.Get("/files/{fileId}/link", withID("fileId", s.fileLink))
 			r.Get("/files/{fileId}/pages", withID("fileId", s.filePages))
 			r.Get("/files/{fileId}/pages/{index}", s.filePage)
 

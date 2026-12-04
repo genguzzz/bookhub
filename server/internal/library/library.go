@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -16,9 +17,11 @@ import (
 
 	"bookhub/internal/config"
 	"bookhub/internal/covers"
+	"bookhub/internal/filecache"
 	"bookhub/internal/logx"
 	"bookhub/internal/metadata"
 	"bookhub/internal/model"
+	"bookhub/internal/openlist"
 	"bookhub/internal/sources"
 	"bookhub/internal/tasks"
 )
@@ -41,6 +44,8 @@ type Manager struct {
 	inbox    *watcher
 	ctx      context.Context
 	pages    *pageCache
+	ol       *openlist.Client // nil when OPENLIST_URL is not set
+	fcache   *filecache.Cache // local copies of remote book files
 }
 
 type libState struct {
@@ -51,7 +56,10 @@ type libState struct {
 func NewManager(cfg *config.Config, db *sql.DB, hub *tasks.Hub, tm *tasks.Manager, meta *metadata.Registry, cs *covers.Store, src *sources.Registry) *Manager {
 	m := &Manager{cfg: cfg, db: db, hub: hub, tasks: tm, meta: meta, covers: cs, sources: src,
 		state: map[int64]libState{}, scanLock: map[int64]*sync.Mutex{}, watchers: map[int64]*watcher{},
-		ctx: context.Background(), pages: newPageCache(64)}
+		ctx: context.Background(), pages: newPageCache(64),
+		fcache: filecache.New(cfg.Path("cache", "files"), int64(cfg.FileCacheMB)<<20),
+		ol: openlist.New(openlist.Options{URL: cfg.OpenListURL, PublicURL: cfg.OpenListPublicURL, Token: cfg.OpenListToken,
+			TokenFile: cfg.OpenListTokenFile, Proxy: cfg.ProxyFunc("openlist")})}
 	tm.SetImporter(m)
 	tm.Register(model.TaskScan, m.runScan)
 	tm.Register(model.TaskImport, m.runImport)
@@ -75,6 +83,12 @@ func (m *Manager) Start(ctx context.Context) error {
 		return err
 	}
 	for _, l := range libs {
+		if l.Storage == StorageOpenList { // root checked by the scan task (a remote call)
+			if _, err := m.Scan(ctx, l.ID, false, 0); err != nil {
+				log.Error("startup scan failed", "library", l.Name, "err", err)
+			}
+			continue
+		}
 		if !exists(l.RootPath) {
 			m.setState(l.ID, "missing_root", "书库文件夹不存在："+l.RootPath)
 			log.Warn("library root missing", "library", l.Name, "root", l.RootPath)
@@ -88,6 +102,9 @@ func (m *Manager) Start(ctx context.Context) error {
 		}
 	}
 	m.startInbox()
+	if m.ol != nil {
+		go m.remoteScanLoop(ctx)
+	}
 	return nil
 }
 
@@ -148,13 +165,14 @@ type libRow struct {
 	AutoImport    bool
 	NamingPattern string
 	ScannedAt     sql.NullInt64
+	Storage       string // local | openlist
 }
 
-const libCols = `id, name, kind, root_path, watch, auto_import, naming_pattern, scanned_at`
+const libCols = `id, name, kind, root_path, watch, auto_import, naming_pattern, scanned_at, storage`
 
 func scanLib(sc interface{ Scan(...any) error }) (*libRow, error) {
 	var l libRow
-	err := sc.Scan(&l.ID, &l.Name, &l.Kind, &l.RootPath, &l.Watch, &l.AutoImport, &l.NamingPattern, &l.ScannedAt)
+	err := sc.Scan(&l.ID, &l.Name, &l.Kind, &l.RootPath, &l.Watch, &l.AutoImport, &l.NamingPattern, &l.ScannedAt, &l.Storage)
 	return &l, err
 }
 
@@ -195,7 +213,7 @@ func (l *libRow) pattern() string {
 
 func (m *Manager) toLibrary(ctx context.Context, l *libRow) model.Library {
 	out := model.Library{ID: l.ID, Name: l.Name, Kind: l.Kind, RootPath: l.RootPath, Watch: l.Watch,
-		AutoImport: l.AutoImport, NamingPattern: l.pattern(), ScannedAt: timep(l.ScannedAt)}
+		AutoImport: l.AutoImport, NamingPattern: l.pattern(), ScannedAt: timep(l.ScannedAt), Storage: l.Storage}
 	m.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM book WHERE library_id = ? AND deleted_at IS NULL`, l.ID).Scan(&out.BookCount)
 	m.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM series s WHERE library_id = ? AND EXISTS (SELECT 1 FROM book b WHERE b.series_id = s.id AND b.deleted_at IS NULL)`, l.ID).Scan(&out.SeriesCount)
 	st := m.getState(l.ID)
@@ -236,6 +254,7 @@ type LibraryInput struct {
 	Watch         *bool       `json:"watch"`
 	AutoImport    *bool       `json:"autoImport"`
 	NamingPattern *string     `json:"namingPattern"`
+	Storage       *string     `json:"storage"` // create only: local (default) | openlist
 }
 
 // AllowedPath checks a folder against BOOKHUB_LIBRARY_ROOTS.
@@ -258,15 +277,43 @@ func (m *Manager) CreateLibrary(ctx context.Context, in LibraryInput, userID int
 	if *in.Kind != model.KindEbook && *in.Kind != model.KindComic {
 		return nil, model.Errorf(model.CodeBadRequest, "类型只能是 ebook 或 comic")
 	}
-	root, err := filepath.Abs(strings.TrimSpace(*in.RootPath))
-	if err != nil {
-		return nil, model.Errorf(model.CodeBadRequest, "文件夹路径无效")
+	storage := StorageLocal
+	if in.Storage != nil && *in.Storage != "" {
+		storage = *in.Storage
 	}
-	if st, err := os.Stat(root); err != nil || !st.IsDir() {
-		return nil, model.Errorf(model.CodeBadRequest, "文件夹不存在：%s", root)
-	}
-	if err := m.AllowedPath(root); err != nil {
-		return nil, err
+	var root string
+	switch storage {
+	case StorageLocal:
+		var err error
+		root, err = filepath.Abs(strings.TrimSpace(*in.RootPath))
+		if err != nil {
+			return nil, model.Errorf(model.CodeBadRequest, "文件夹路径无效")
+		}
+		if st, err := os.Stat(root); err != nil || !st.IsDir() {
+			return nil, model.Errorf(model.CodeBadRequest, "文件夹不存在：%s", root)
+		}
+		if err := m.AllowedPath(root); err != nil {
+			return nil, err
+		}
+	case StorageOpenList:
+		root = path.Clean(strings.TrimSpace(*in.RootPath))
+		if !path.IsAbs(root) || root == "/" {
+			return nil, model.Errorf(model.CodeBadRequest, "OpenList 文件夹需要绝对路径（例如 /115/书库/书籍）")
+		}
+		rs := &remoteStorage{m: m}
+		c, err := rs.client()
+		if err != nil {
+			return nil, err
+		}
+		if err := c.Mkdir(ctx, root); err != nil { // existing folder is fine
+			return nil, olErr(err, root)
+		}
+		if !rs.isDir(ctx, root) {
+			return nil, model.Errorf(model.CodeBadRequest, "OpenList 中不是文件夹：%s", root)
+		}
+		in.Watch = ptr(false) // remote folders are scanned, not watched
+	default:
+		return nil, model.Errorf(model.CodeBadRequest, "存储只能是 local 或 openlist")
 	}
 	var n int
 	m.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM library WHERE ? = root_path OR substr(?, 1, length(root_path) + 1) = root_path || '/' OR substr(root_path, 1, length(?)) = ?`,
@@ -283,8 +330,8 @@ func (m *Manager) CreateLibrary(ctx context.Context, in LibraryInput, userID int
 			return nil, err
 		}
 	}
-	res, err := m.db.ExecContext(ctx, `INSERT INTO library (name, kind, root_path, watch, auto_import, naming_pattern, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		strings.TrimSpace(*in.Name), string(*in.Kind), root, watch, auto, pattern, time.Now().Unix())
+	res, err := m.db.ExecContext(ctx, `INSERT INTO library (name, kind, root_path, watch, auto_import, naming_pattern, created_at, storage) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		strings.TrimSpace(*in.Name), string(*in.Kind), root, watch, auto, pattern, time.Now().Unix(), storage)
 	if err != nil {
 		return nil, err
 	}
@@ -293,7 +340,7 @@ func (m *Manager) CreateLibrary(ctx context.Context, in LibraryInput, userID int
 	if err != nil {
 		return nil, err
 	}
-	log.Info("library created", "library", l.Name, "root", root, "kind", l.Kind)
+	log.Info("library created", "library", l.Name, "root", root, "kind", l.Kind, "storage", storage)
 	if l.Watch {
 		m.startWatch(l)
 	}
@@ -333,6 +380,9 @@ func (m *Manager) UpdateLibrary(ctx context.Context, id int64, in LibraryInput) 
 		}
 		l.NamingPattern = strings.TrimSpace(*in.NamingPattern)
 	}
+	if l.Storage == StorageOpenList && in.Watch != nil && *in.Watch {
+		return nil, model.Errorf(model.CodeBadRequest, "OpenList 书库不能监视文件夹，会每 6 小时扫描一次")
+	}
 	watchChanged := in.Watch != nil && *in.Watch != l.Watch
 	if in.Watch != nil {
 		l.Watch = *in.Watch
@@ -352,7 +402,7 @@ func (m *Manager) UpdateLibrary(ctx context.Context, id int64, in LibraryInput) 
 	return m.Library(ctx, id)
 }
 
-// DeleteLibrary removes the library from 书库; files on disk are never touched.
+// DeleteLibrary removes the library from 书库; its files (on disk or in OpenList) are never touched.
 func (m *Manager) DeleteLibrary(ctx context.Context, id int64) error {
 	l, err := m.libraryRow(ctx, id)
 	if err != nil {
@@ -376,8 +426,11 @@ func (m *Manager) DeleteLibrary(ctx context.Context, id int64) error {
 	return nil
 }
 
-// DirListing is GET /api/fs/dirs (folder picker for libraries).
-func (m *Manager) Dirs(p string) (map[string]any, error) {
+// Dirs is GET /api/fs/dirs (folder picker for libraries); storage "openlist" lists OpenList folders.
+func (m *Manager) Dirs(ctx context.Context, storage, p string) (map[string]any, error) {
+	if storage == StorageOpenList {
+		return m.remoteDirs(ctx, p)
+	}
 	if p == "" {
 		if len(m.cfg.LibraryRoots) > 0 {
 			return map[string]any{"path": "", "parent": nil, "dirs": m.cfg.LibraryRoots}, nil
@@ -419,6 +472,7 @@ func isDir(p string) bool {
 type scanPayload struct {
 	LibraryID int64 `json:"libraryId"`
 	Full      bool  `json:"full"`
+	Refresh   bool  `json:"refresh,omitempty"` // remote storage: bypass OpenList's directory cache (user-started scans)
 }
 
 // Scan scans a whole library (full=true re-analyses unchanged files too) as a task.
@@ -431,7 +485,7 @@ func (m *Manager) Scan(ctx context.Context, libraryID int64, full bool, userID i
 	if full {
 		title = "完整扫描 " + l.Name
 	}
-	return m.tasks.Submit(ctx, model.TaskScan, title, userID, scanPayload{LibraryID: libraryID, Full: full}, nil, nil)
+	return m.tasks.Submit(ctx, model.TaskScan, title, userID, scanPayload{LibraryID: libraryID, Full: full, Refresh: userID != 0}, nil, nil)
 }
 
 func (m *Manager) runScan(ctx context.Context, h *tasks.Handle, raw json.RawMessage) error {
@@ -443,11 +497,11 @@ func (m *Manager) runScan(ctx context.Context, h *tasks.Handle, raw json.RawMess
 	if err != nil {
 		return err
 	}
-	if !exists(l.RootPath) {
-		m.setState(l.ID, "missing_root", "书库文件夹不存在："+l.RootPath)
-		return tasks.Fail(model.CodeNotFound, "书库文件夹不存在：%s", l.RootPath)
+	if !m.storageFor(l).isDir(ctx, l.RootPath) {
+		m.setState(l.ID, "missing_root", "书库文件夹不存在或无法访问："+l.RootPath)
+		return tasks.Fail(model.CodeNotFound, "书库文件夹不存在或无法访问：%s", l.RootPath)
 	}
-	res, err := m.scanDir(ctx, l, "", p.Full, h)
+	res, err := m.scanDir(ctx, l, "", p.Full, p.Refresh, h)
 	if err != nil {
 		return err
 	}

@@ -67,7 +67,7 @@ cd app && npx tsc --noEmit && npx expo lint
 scripts/api-smoke.py                    # every API.md route the clients use + search → download → ingest → read → progress
 scripts/api-smoke.py --online libgen    # also a live search + download from a real source (zlib uses a daily download)
 scripts/e2e/web.py [http://127.0.0.1:5173]   # browser: login → source download → book → reader → progress saved
-scripts/e2e/app.py                      # Expo web (dev.sh up --app): login, download, book → reader, progress, comic, tabs, search
+scripts/e2e/app.py                      # Expo web (dev.sh up --app): signed-out → 账号与服务器 → login, download, book → reader, progress, comic, tabs, search
 ```
 
 - `api-smoke.py` changes the dev database. It creates and deletes collections, annotations and a token, uploads a
@@ -82,6 +82,9 @@ answers the app's launch check (204 when nothing newer exists for its `runtimeVe
 Publish JS-only changes with `APP_SERVER=… BOOKHUB_ADMIN_TOKEN=… scripts/ota.sh "说明"` (an admin API token;
 uploads to `POST /api/admin/updates`, list with `GET /api/admin/updates?runtimeVersion=1`). Native changes bump
 `RUNTIME_VERSION` in `app/app.config.ts` and need a new IPA. nginx in front must pass `/updates/` to the server.
+The reader page ships inside every app bundle: `ota.sh` (and the iOS CI build) first runs
+`app/scripts/sync-reader.sh --build`, which builds `reader/` and copies `reader/dist` into `app/assets/reader`
+(gitignored, `.bin` assets). Run it by hand before `npx expo export` or a local native build.
 
 ## Gotchas
 

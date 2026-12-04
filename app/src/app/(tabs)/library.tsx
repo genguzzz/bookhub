@@ -10,6 +10,7 @@ import { useQuery } from "@/lib/query";
 import { useSettings } from "@/lib/settings";
 import { colors, radius } from "@/lib/theme";
 import { ago } from "@/lib/format";
+import { signedInOnly } from "@/components/SignedOut";
 
 const GRADIENTS: Record<Library["kind"], [string, string][]> = {
   ebook: [["#A8761A", "#6B4A12"], ["#3E6B5C", "#22413A"], ["#5B4B73", "#352B47"]],
@@ -59,7 +60,7 @@ function CollectionCard({ c }: { c: Collection }) {
   );
 }
 
-export default function LibraryTab() {
+function LibraryTab() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const admin = useSettings((s) => s.userRole === "admin");
@@ -101,3 +102,5 @@ export default function LibraryTab() {
     </ScrollView>
   );
 }
+
+export default signedInOnly("书库", "登录书库服务器后可以浏览所有书库、系列和书单。", LibraryTab);

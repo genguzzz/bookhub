@@ -67,7 +67,7 @@ export const ReaderFrame = forwardRef<ReaderFrameHandle, ReaderFrameProps>(funct
       allowsInlineMediaPlayback
       mediaPlaybackRequiresUserAction
       webviewDebuggingEnabled={__DEV__}
-      // offline copies: the cached reader page reads the book file next to it
+      // the bundled reader page (file://) reads the cached book files under the same root
       allowFileAccess={!!localDir}
       allowingReadAccessToURL={localDir}
       allowFileAccessFromFileURLs={!!localDir}

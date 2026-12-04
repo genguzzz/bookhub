@@ -1,15 +1,17 @@
 // Text engine (docs/READER.md §1, §5): the vendored foliate-js view for EPUB / MOBI / AZW3 / FB2 / FBZ /
 // fixed-layout EPUB / TXT (served as EPUB). Themes and typography go through renderer.setStyles; page turns are
-// ours (the paginator runs with `no-swipe` and no animation): View Transitions for curl / slide / cover.
+// ours (the paginator runs with `no-swipe` and no animation): live DOM layers for curl / slide / cover — a second
+// book view (the "ghost", created after the first page is on screen) stays on the current page and covers the
+// page while it changes underneath (turn/layerTurn.ts).
 import type { Annotation } from "@shared/api-types";
 import type { Locator, ReaderSettings, TocItem } from "@shared/reader-protocol";
 import { makeBook } from "foliate/view.js";
 import { Overlayer } from "foliate/overlayer.js";
 import * as CFI from "foliate/epubcfi.js";
-import { authHeaders, ReaderError, type Engine, type EngineContext, type Relocation, type SearchHit } from "../engine";
+import { loadBytes, ReaderError, type Engine, type EngineContext, type OpenTiming, type Relocation, type SearchHit } from "../engine";
 import { HIGHLIGHT_COLORS, FONT_STACKS } from "../themes";
 import { inCorner, TurnController, topPoint, type Drag } from "../turn/controller";
-import { viewTransitionsSupported, ViewTransitionTurn } from "../turn/vtTurn";
+import { LayerTurn } from "../turn/layerTurn";
 import { COMMIT_DISTANCE, FLING_VELOCITY } from "../turn/motion";
 import type { Point } from "../turn/types";
 
@@ -24,6 +26,7 @@ interface FlatToc {
 }
 
 const EDGE = 0.16; // mouse drags start a turn only from the outer page edges and off the text; elsewhere they select
+const animatedMode = (m: ReaderSettings["turnMode"]) => m === "curl" || m === "slide" || m === "cover";
 
 export class TextEngine implements Engine {
   readonly kind = "text" as const;
@@ -40,6 +43,15 @@ export class TextEngine implements Engine {
   private lastTapAt = 0;
   private tapTimer: ReturnType<typeof setTimeout> | undefined;
   private last: { index: number; range: Range | null; cfi: string; fraction: number; href: string | null } | null = null;
+  private fbook: any = null;
+  // second view for animated turns (the ghost layer), kept on the page the reader shows
+  private ghost: HTMLElement | null = null;
+  private mirror: FoliateView = null;
+  private mirrorOpen: Promise<void> | null = null;
+  private mirrorSync: Promise<void> = Promise.resolve();
+  private mirrorNotes = new Set<string>();
+  private mirrorFailed = false;
+  timing: OpenTiming | null = null;
 
   constructor(private ctx: EngineContext) {
     this.host = ctx.pageEl.querySelector(".book") as HTMLElement;
@@ -59,14 +71,9 @@ export class TextEngine implements Engine {
   async open(locator?: Locator) {
     const { book } = this.ctx;
     if (!book.url) throw new ReaderError("bad_open", "没有书籍文件地址");
-    let res: Response;
-    try {
-      res = await fetch(book.url, { headers: authHeaders(this.ctx.auth), credentials: "include" });
-    } catch (e) {
-      throw new ReaderError("network", `未能下载书籍文件：${(e as Error).message}`);
-    }
-    if (!res.ok) throw new ReaderError("download_failed", `未能下载书籍文件（HTTP ${res.status}）`);
-    const blob = await res.blob();
+    const t0 = performance.now();
+    const blob = await loadBytes(book.url, this.ctx.auth);
+    const t1 = performance.now();
     const ext = book.format === "txt" ? "epub" : book.format.toLowerCase();
     const file = new File([blob], `book.${ext}`, { type: blob.type });
     let fbook: any;
@@ -81,6 +88,8 @@ export class TextEngine implements Engine {
     // footer, progress and bookmarks name that chapter. Spine page-spread properties from the book win.
     if (fbook.rendition?.layout !== "pre-paginated")
       for (const sec of fbook.sections ?? []) if (!sec.pageSpread) sec.pageSpread = fbook.dir === "rtl" ? "right" : "left";
+    this.fbook = fbook;
+    const t2 = performance.now();
     const view: FoliateView = document.createElement("foliate-view");
     view.style.cssText = "display:block;width:100%;height:100%";
     this.host.append(view);
@@ -94,12 +103,8 @@ export class TextEngine implements Engine {
       this.ctx.events.link(e.detail.href);
     });
     await view.open(fbook);
-    const r = view.renderer;
-    r.setAttribute("no-swipe", "");
-    r.setAttribute("data-native-paper-commit", "");
-    r.removeAttribute("animated");
+    this.configure(view.renderer);
     this.applySettings(this.ctx.settings, this.ctx.colors);
-    this.buildToc(fbook.toc ?? []);
 
     let last: string | null = null;
     if (locator?.type === "cfi" && locator.cfi) {
@@ -111,6 +116,12 @@ export class TextEngine implements Engine {
     }
     await view.init({ lastLocation: last, showTextStart: !locator });
     if (!last && locator && locator.fraction > 0) await view.goToFraction(locator.fraction);
+    const t3 = performance.now();
+    this.timing = { firstPageMs: 0, fetchMs: Math.round(t1 - t0), parseMs: Math.round(t2 - t1), layoutMs: Math.round(t3 - t2), bytes: blob.size };
+    // the TOC (each entry resolved to its section) is needed for the footer and the TOC sheet, not for the page
+    this.buildToc(fbook.toc ?? []);
+    // the ghost view for animated turns comes after the first page is on screen
+    idle(() => this.view === view && animatedMode(this.ctx.settings.turnMode) && this.ensureMirror());
 
     const md = fbook.metadata ?? {};
     this.ctx.events.loaded({
@@ -140,12 +151,30 @@ export class TextEngine implements Engine {
     this.flatToc = flat;
   }
 
+  /** Renderer attributes both views share: we drive turns, so no swipe and no built-in animation. */
+  private configure(r: any) {
+    r.setAttribute("no-swipe", "");
+    r.setAttribute("data-native-paper-commit", "");
+    r.removeAttribute("animated");
+  }
+
   // ---------- settings ----------
   applySettings(s: ReaderSettings, colors: EngineContext["colors"]) {
     this.ctx.settings = s;
     this.ctx.colors = colors;
     const r = this.view?.renderer;
     if (!r) return;
+    this.layout(r, s, colors);
+    for (const doc of this.docs) this.prepareDoc(doc);
+    if (animatedMode(s.turnMode)) {
+      if (this.mirror) {
+        this.layout(this.mirror.renderer, s, colors);
+        this.syncMirror();
+      } else if (this.last) idle(() => this.view && animatedMode(this.ctx.settings.turnMode) && this.ensureMirror());
+    } else this.dropMirror();
+  }
+
+  private layout(r: any, s: ReaderSettings, colors: EngineContext["colors"]) {
     const scrolled = s.turnMode === "scroll";
     if (r.getAttribute("flow") !== (scrolled ? "scrolled" : "paginated")) r.setAttribute("flow", scrolled ? "scrolled" : "paginated");
     const footer = s.footer.page || s.footer.progress || s.footer.clock || s.footer.chapter;
@@ -153,11 +182,109 @@ export class TextEngine implements Engine {
     r.setAttribute("margin-bottom", `${s.marginY + (footer ? 14 : 0)}px`);
     r.setAttribute("margin-left", `${s.marginX}px`);
     r.setAttribute("margin-right", `${s.marginX}px`);
-    r.setAttribute("gap", `${Math.max(2, Math.min(10, (s.marginX / Math.max(320, window.innerWidth)) * 200))}%`);
+    // the gap is a percentage of the view width; pick one that comes out at whole pixels, so columns and pages
+    // start on whole pixels
+    const w = this.host.clientWidth || window.innerWidth;
+    const gapPx = Math.round((Math.max(2, Math.min(10, (s.marginX / Math.max(320, w)) * 200)) / 100) * w);
+    r.setAttribute("gap", `${((gapPx / w) * 100).toFixed(4)}%`);
     r.setAttribute("max-inline-size", "760px");
-    r.setAttribute("max-column-count", window.innerWidth > 1000 && !scrolled ? "2" : "1");
+    r.setAttribute("max-column-count", w > 1000 && !scrolled ? "2" : "1");
     r.setStyles?.(bookCss(s, colors));
-    for (const doc of this.docs) this.prepareDoc(doc);
+  }
+
+  // ---------- ghost view (animated turns) ----------
+  /** Creates the second view: same book object (sections are reference-counted), same layout, no input. */
+  private ensureMirror(): Promise<void> {
+    if (this.mirrorOpen) return this.mirrorOpen;
+    if (this.mirrorFailed || !this.fbook) return Promise.resolve();
+    const ghost = document.createElement("div");
+    ghost.className = "page ghost";
+    ghost.setAttribute("aria-hidden", "true");
+    const box = document.createElement("div");
+    box.className = "book";
+    ghost.append(box);
+    this.ctx.pageEl.before(ghost);
+    const mirror: FoliateView = document.createElement("foliate-view");
+    mirror.style.cssText = "display:block;width:100%;height:100%";
+    box.append(mirror);
+    this.ghost = ghost;
+    this.mirror = mirror;
+    mirror.addEventListener("draw-annotation", (e: CustomEvent) => this.onDraw(e.detail));
+    const t0 = performance.now();
+    this.mirrorOpen = (async () => {
+      await mirror.open(this.fbook);
+      if (this.mirror !== mirror) return;
+      this.configure(mirror.renderer);
+      mirror.renderer.setAttribute("no-preload", "");
+      this.layout(mirror.renderer, this.ctx.settings, this.ctx.colors);
+      this.syncMirror();
+      await this.mirrorSync;
+      for (const cfi of this.notes.keys()) this.mirrorAnnotate(cfi, false);
+      console.info(`[reader] turn layer ready in ${Math.round(performance.now() - t0)} ms`);
+    })().catch((e) => {
+      console.error("[reader] turn layer failed", e);
+      this.dropMirror();
+      this.mirrorFailed = true;
+      this.ctx.events.error("turn_layer", `未能准备翻页动画，本次阅读不带动画翻页：${(e as Error).message}`);
+    });
+    return this.mirrorOpen ?? Promise.resolve();
+  }
+
+  private dropMirror() {
+    if (!this.mirror) return;
+    try {
+      this.mirror.close();
+    } catch {
+      /* already closed */
+    }
+    this.ghost?.remove();
+    this.ghost = null;
+    this.mirror = null;
+    this.mirrorOpen = null;
+    this.mirrorNotes.clear();
+  }
+
+  /** Moves the ghost view to the page on screen (queued; a turn waits for it). */
+  private syncMirror() {
+    if (!this.mirror) return;
+    this.mirrorSync = this.mirrorSync.then(() => this.doSync()).catch((e) => console.warn("[reader] turn layer sync failed", e));
+  }
+
+  private async doSync() {
+    const m = this.mirror?.renderer;
+    const r = this.view?.renderer;
+    if (!m || !r || !this.last) return;
+    const key: string | null = r.getPageTurnKey?.(0) ?? null;
+    if (key && m.getPageTurnKey?.(0) === key) return;
+    const nav = this.view.resolveNavigation(this.last.cfi);
+    if (nav) await m.goTo(nav);
+    // the page holding the start of the range can differ by one around blank lead pages: correct by page key
+    const mk: string | null = m.getPageTurnKey?.(0) ?? null;
+    if (key && mk && key !== mk) {
+      const [i, p] = key.split(":").map(Number);
+      const [mi, mp] = mk.split(":").map(Number);
+      if (i === mi) m.containerPosition = m.containerPosition + (p - mp) * m.size * (this.rtl() ? -1 : 1);
+      else console.warn("[reader] turn layer shows another section", key, mk);
+    }
+  }
+
+  /** The ghost view shows the page on screen. Waits for it to open and sync (normally done long before). */
+  private async mirrorReady(): Promise<boolean> {
+    if (!this.mirror) await this.ensureMirror();
+    await this.mirrorOpen;
+    await this.mirrorSync;
+    return !!this.mirror && !!this.ghost;
+  }
+
+  private mirrorAnnotate(cfi: string, remove: boolean) {
+    if (!this.mirror?.renderer) return;
+    if (remove) {
+      if (this.mirrorNotes.delete(cfi)) this.mirror.deleteAnnotation({ value: cfi });
+      return;
+    }
+    if (this.mirrorNotes.has(cfi)) return;
+    this.mirrorNotes.add(cfi);
+    this.mirror.addAnnotation({ value: cfi }).catch?.(() => undefined);
   }
 
   // ---------- navigation ----------
@@ -186,30 +313,38 @@ export class TextEngine implements Engine {
   async turn(forward: boolean, animated: boolean) {
     if (!this.view || this.turning || this.controller.dragging) return;
     const mode = this.ctx.settings.turnMode;
-    if (!animated || mode === "none" || mode === "scroll" || !viewTransitionsSupported()) {
+    if (!animated || !animatedMode(mode)) {
       this.turning = true;
       try {
         await (forward ? this.view.next() : this.view.prev());
       } finally {
         this.turning = false;
+        this.syncMirror();
       }
       return;
     }
-    const r = this.ctx.pageEl.getBoundingClientRect();
-    const t = this.makeTurn(forward, { x: forward !== this.rtl() ? r.right - 2 : r.left + 2, y: r.bottom - 2 }, true);
     this.turning = true;
     try {
+      if (!(await this.mirrorReady())) {
+        await (forward ? this.view.next() : this.view.prev());
+        return;
+      }
+      this.cloneChrome();
+      const r = this.ctx.pageEl.getBoundingClientRect();
+      const t = this.makeTurn(forward, { x: forward !== this.rtl() ? r.right - 2 : r.left + 2, y: r.bottom - 2 }, true);
       if (await t.start()) await t.play();
     } finally {
       this.turning = false;
+      this.syncMirror();
     }
   }
 
   private makeTurn(forward: boolean, grab: Point, tap = false) {
     const mode = this.ctx.settings.turnMode as "curl" | "slide" | "cover";
-    return new ViewTransitionTurn({
-      pageEl: this.ctx.pageEl,
-      fx: this.ctx.fx,
+    return new LayerTurn({
+      live: this.ctx.pageEl,
+      ghost: this.ghost!,
+      stage: this.ctx.fx.parentElement ?? this.ctx.pageEl.parentElement!,
       style: mode,
       forward,
       fromRight: !this.rtl(),
@@ -228,6 +363,14 @@ export class TextEngine implements Engine {
       },
       onThreshold: () => this.ctx.events.haptic("light"),
     });
+  }
+
+  /** The ghost carries a copy of the page's footer and bookmark ribbon, so they turn with the old page. */
+  private cloneChrome() {
+    const g = this.ghost;
+    if (!g) return;
+    g.querySelectorAll(":scope > .ftr, :scope > .ribbon").forEach((n) => n.remove());
+    this.ctx.pageEl.querySelectorAll(":scope > .ftr, :scope > .ribbon").forEach((n) => g.append(n.cloneNode(true)));
   }
 
   private canDrag(type: string, p: Point, target: EventTarget | null) {
@@ -252,7 +395,8 @@ export class TextEngine implements Engine {
 
   private async beginDrag(forward: boolean, grab: Point): Promise<Drag | null> {
     const mode = this.ctx.settings.turnMode;
-    if (mode === "none" || !viewTransitionsSupported()) {
+    // the turn layer normally opened right after the first page; if it could not (logged), turn without animation
+    if (!animatedMode(mode) || !(await this.mirrorReady())) {
       // no animation: the page changes on release, with the same distance / fling rule as the animated modes
       const along = forward === this.rtl() ? 1 : -1; // finger direction that completes the turn
       const width = this.ctx.pageEl.getBoundingClientRect().width || 1;
@@ -267,12 +411,14 @@ export class TextEngine implements Engine {
             await (forward ? this.view.next() : this.view.prev());
           } finally {
             this.turning = false;
+            this.syncMirror();
           }
         },
       };
     }
-    const t = this.makeTurn(forward, grab);
     this.turning = true;
+    this.cloneChrome();
+    const t = this.makeTurn(forward, grab);
     if (!(await t.start())) {
       this.turning = false;
       return null;
@@ -284,6 +430,7 @@ export class TextEngine implements Engine {
           await t.finish(t.shouldCommit(dx, v), v);
         } finally {
           this.turning = false;
+          this.syncMirror();
         }
       },
     };
@@ -429,6 +576,7 @@ export class TextEngine implements Engine {
       excerpt: range ? range.toString().replace(/\s+/g, " ").trim().slice(0, 80) : null,
     };
     this.ctx.events.relocate(rel);
+    if (!this.turning) this.syncMirror();
   }
 
   private chapterLabel(): string | null {
@@ -471,6 +619,7 @@ export class TextEngine implements Engine {
       if (!now || now.color !== old.color || now.style !== old.style) {
         this.view.deleteAnnotation({ value: cfi });
         this.notes.delete(cfi);
+        this.mirrorAnnotate(cfi, true);
       }
     }
     for (const [cfi, a] of want) {
@@ -480,6 +629,7 @@ export class TextEngine implements Engine {
       }
       this.notes.set(cfi, a);
       this.view.addAnnotation({ value: cfi }).catch?.((e: unknown) => console.warn("[reader] highlight not drawn", e));
+      this.mirrorAnnotate(cfi, false);
     }
   }
 
@@ -559,6 +709,7 @@ export class TextEngine implements Engine {
 
   destroy() {
     this.controller.destroy();
+    this.dropMirror();
     try {
       this.view?.close();
     } catch {
@@ -571,6 +722,13 @@ export class TextEngine implements Engine {
 }
 
 // ---------- helpers ----------
+/** Run when the page is idle (after the first page has painted). */
+function idle(fn: () => unknown) {
+  const ric = (window as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  if (ric) ric(() => void fn(), { timeout: 600 });
+  else setTimeout(() => void fn(), 120);
+}
+
 /** Page n of m within the section, from the paginator's in-section position (blank lead pages before a section
  * that starts on a new spread are not counted). */
 function sectionPage(p: { fraction?: number; size?: number } | undefined): { current: number; total: number } | null {
@@ -653,7 +811,7 @@ export function bookCss(s: ReaderSettings, c: EngineContext["colors"]): string {
   return `
 @namespace epub "http://www.idpf.org/2007/ops";
 html { color-scheme: ${c.dark ? "dark" : "light"}; color: ${c.fg}${colorImp}; background: ${c.bg} !important;
-  -webkit-text-size-adjust: none; text-size-adjust: none; font-size: ${s.fontSize}px !important; }
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%; font-size: ${s.fontSize}px !important; }
 body { background: transparent !important; color: inherit${colorImp}; font-size: ${s.fontSize}px !important;
   ${font ? `font-family: ${font}${imp};` : ""} line-height: ${s.lineHeight}${imp}; letter-spacing: ${s.letterSpacing}em; }
 ${keep ? "" : `body * { font-family: inherit !important; }`}

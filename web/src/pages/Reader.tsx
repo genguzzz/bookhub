@@ -164,9 +164,6 @@ export function ReaderPage() {
       case "error":
         console.warn("[web] reader error", m.code, m.message);
         break;
-      case "turnFallback":
-        console.warn("[web] reader turn fallback", m.from, "→", m.to, m.reason);
-        break;
     }
   });
 

@@ -509,23 +509,22 @@ func (m *Manager) Approve(ctx context.Context, itemID int64, libraryID *int64, a
 		}
 		dest = filepath.Join(l.RootPath, m.renderPattern(l, &r.proposal, f))
 	}
-	if !exists(l.RootPath) {
-		return nil, m.failIngest(ctx, r, model.Errorf(model.CodeNotFound, "书库文件夹不存在：%s", l.RootPath))
+	st := m.storageFor(l)
+	if !st.isDir(ctx, l.RootPath) {
+		return nil, m.failIngest(ctx, r, model.Errorf(model.CodeNotFound, "书库文件夹不存在或无法访问：%s", l.RootPath))
 	}
-	dest = uniquePath(dest)
+	dest = uniquePath(dest, func(p string) bool { return st.exists(ctx, p) })
 	if !within(l.RootPath, dest) {
 		return nil, m.failIngest(ctx, r, model.Errorf(model.CodeBadRequest, "命名规则生成的路径不在书库内"))
 	}
-	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
-		return nil, m.failIngest(ctx, r, model.Errorf(model.CodeInternal, "无法创建文件夹：%v", err).Wrap(err))
-	}
-	if err := moveFile(r.staging, dest); err != nil {
-		return nil, m.failIngest(ctx, r, model.Errorf(model.CodeInternal, "无法移动文件到书库：%v", err).Wrap(err))
+	placed, err := st.put(ctx, r.staging, dest)
+	if err != nil {
+		return nil, m.failIngest(ctx, r, err)
 	}
 	if addAsFormatOf != nil {
 		hints[dest] = *addAsFormatOf
 	}
-	res, err := m.scanPaths(ctx, l, []string{dest}, hints)
+	res, err := m.scanPaths(ctx, l, []candidate{placed}, hints)
 	if err != nil {
 		return nil, m.failIngest(ctx, r, err)
 	}
@@ -593,7 +592,7 @@ func (m *Manager) applyProposal(ctx context.Context, l *libRow, bookID int64, p 
 	return err
 }
 
-func uniquePath(p string) string {
+func uniquePath(p string, exists func(string) bool) string {
 	if !exists(p) {
 		return p
 	}

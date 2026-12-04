@@ -8,6 +8,8 @@ const { getDefaultConfig } = require("expo/metro-config");
 
 const config = getDefaultConfig(__dirname);
 config.watchFolders = [path.resolve(__dirname, "../shared")];
+// The reader bundle ships as opaque `.bin` assets (scripts/sync-reader.sh, src/lib/readerBundle.ts).
+config.resolver.assetExts = [...config.resolver.assetExts, "bin"];
 
 const target = new URL(process.env.BOOKHUB_DEV_PROXY || "http://127.0.0.1:8090");
 const proxied = /^\/(api|reader)(\/|$)/;

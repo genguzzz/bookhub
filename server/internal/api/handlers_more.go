@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -23,7 +22,8 @@ import (
 	"bookhub/internal/sources"
 )
 
-// serveFile streams a book file with Range support and an ETag (size + mtime).
+// serveFile streams a book file with Range support and the file's stable ETag (library.ETag, the
+// same value GET /api/files/{id}/link reports).
 func serveFile(w http.ResponseWriter, r *http.Request, f *library.FileRow, p, mt string, download bool) {
 	fh, err := os.Open(p)
 	if err != nil {
@@ -31,19 +31,14 @@ func serveFile(w http.ResponseWriter, r *http.Request, f *library.FileRow, p, mt
 		return
 	}
 	defer fh.Close()
-	st, err := fh.Stat()
-	if err != nil {
-		writeError(w, r, err)
-		return
-	}
 	w.Header().Set("Content-Type", mt)
-	w.Header().Set("ETag", fmt.Sprintf(`"%d-%d-%d"`, f.ID, st.Size(), st.ModTime().Unix()))
+	w.Header().Set("ETag", `"`+library.ETag(f)+`"`)
 	w.Header().Set("Cache-Control", "private, no-cache")
 	if download {
 		name := filepath.Base(f.Path)
 		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
 	}
-	http.ServeContent(w, r, "", st.ModTime(), fh)
+	http.ServeContent(w, r, "", time.Unix(f.Mtime, 0), fh)
 }
 
 // ---- me, users, tokens ----

@@ -1,19 +1,20 @@
-// 我的: account, appearance (day/night: system or manual), offline books, notes, trash, library management
-// (admin), KOReader sync, password, version and updates, logs, logout.
+// 我的: account card, 设置 (账号与服务器 → /account, 存储与缓存 → /storage), appearance (day/night: system or
+// manual), downloaded books, notes, trash, library management (admin), KOReader sync, password, version and
+// updates, logs. Works signed out: the card and the rows that need the server point to 账号与服务器.
 import { useState } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import * as Application from "expo-application";
 import * as Clipboard from "expo-clipboard";
-import { Group, ListItem, PillButton, Segmented, Sheet, TAB_BAR_SPACE, TabHeader, confirm, styles, toast, toastError } from "@/components/ui";
+import { Group, ListItem, PillButton, Press, Segmented, Sheet, TAB_BAR_SPACE, TabHeader, styles, toast, toastError } from "@/components/ui";
 import { api } from "@/lib/api";
-import { clearAll, useQuery } from "@/lib/query";
+import { useQuery } from "@/lib/query";
 import { setSettings, useSettings, type Settings } from "@/lib/settings";
-import { offlineSupported, useOfflineList } from "@/lib/offline";
+import { cacheSupported, useCacheStats } from "@/lib/bookCache";
 import { checkAndFetch, restartToApply, runningLabel, updatesEnabled } from "@/lib/updates";
 import { collectLogs } from "@/lib/log";
-import { stopEvents, useStreamState } from "@/lib/events";
+import { useStreamState } from "@/lib/events";
 import { size } from "@/lib/format";
 import { colors, radius } from "@/lib/theme";
 
@@ -84,24 +85,14 @@ function KosyncSheet({ onClose }: { onClose: () => void }) {
 export default function Me() {
   const router = useRouter();
   const s = useSettings((x) => x);
-  const admin = s.userRole === "admin";
-  const offline = useOfflineList();
+  const signedIn = !!s.token;
+  const admin = signedIn && s.userRole === "admin";
+  const cache = useCacheStats();
   const stream = useStreamState();
   const health = useQuery("health", () => api.health(), { staleMs: 10 * 60_000 });
+  const needLogin = (run: () => void) => () => (signedIn ? run() : router.push("/account"));
   const [sheet, setSheet] = useState<"password" | "kosync" | null>(null);
   const [checking, setChecking] = useState(false);
-
-  const logout = () =>
-    confirm("退出登录", "这台设备上的登录会失效，下载到本机的书会保留。", "退出登录", async () => {
-      try {
-        await api.logout();
-      } catch (e) {
-        toastError("服务器没有确认退出", e);
-      }
-      stopEvents(true);
-      clearAll();
-      setSettings({ token: "", userRole: "" });
-    }, true);
 
   const checkUpdate = async () => {
     setChecking(true);
@@ -122,19 +113,26 @@ export default function Me() {
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}>
       <TabHeader title="我的" />
       <View style={{ paddingHorizontal: 18 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
-          <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ color: colors.onPrimary, fontSize: 22, fontWeight: "800" }}>{s.userName.slice(0, 1).toUpperCase() || "书"}</Text>
+        <Press onPress={() => router.push("/account")} scale={0.98} label="账号与服务器" style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
+          <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: signedIn ? colors.primary : colors.cardMuted, alignItems: "center", justifyContent: "center" }}>
+            {signedIn ? <Text style={{ color: colors.onPrimary, fontSize: 22, fontWeight: "800" }}>{s.userName.slice(0, 1).toUpperCase() || "书"}</Text> : <Ionicons name="person" size={24} color={colors.textFaint} />}
           </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ fontSize: 18, fontWeight: "700", color: colors.text }}>{s.userName}</Text>
-            <Text style={styles.faint} numberOfLines={1}>{admin ? "管理员" : "成员"} · {host}</Text>
+            <Text style={{ fontSize: 18, fontWeight: "700", color: colors.text }}>{signedIn ? s.userName : "未登录"}</Text>
+            <Text style={styles.faint} numberOfLines={1}>{signedIn ? `${admin ? "管理员" : "成员"} · ${host}` : "点这里设置服务器并登录"}</Text>
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: stream === "open" ? colors.success : stream === "connecting" ? colors.warning : colors.danger }} />
-            <Text style={styles.faint}>{stream === "open" ? "已连接" : stream === "connecting" ? "连接中" : "未连接"}</Text>
-          </View>
-        </View>
+          {signedIn ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: stream === "open" ? colors.success : stream === "connecting" ? colors.warning : colors.danger }} />
+              <Text style={styles.faint}>{stream === "open" ? "已连接" : stream === "connecting" ? "连接中" : "未连接"}</Text>
+            </View>
+          ) : <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />}
+        </Press>
+
+        <Group title="设置">
+          <ListItem icon="server-outline" title="账号与服务器" detail={signedIn ? `${s.userName} · ${host}` : "未登录"} onPress={() => router.push("/account")} />
+          <ListItem icon="folder-open-outline" title="存储与缓存" detail={cacheSupported ? size(cache.pinned.bytes + cache.cached.bytes + cache.pages.bytes) : undefined} onPress={() => router.push("/storage")} last />
+        </Group>
 
         <Group title="外观">
           <View style={{ padding: 12, gap: 12 }}>
@@ -145,10 +143,10 @@ export default function Me() {
         <Text style={[styles.faint, { marginTop: 6, marginLeft: 6 }]}>阅读时的主题、字体和翻页方式在阅读器里设置，各设备同步。</Text>
 
         <Group title="阅读">
-          {offlineSupported ? <ListItem icon="phone-portrait-outline" title="离线阅读" detail={offline.items.length ? `${offline.items.length} 本 · ${size(offline.total)}` : "无"} onPress={() => router.push("/offline")} /> : null}
-          <ListItem icon="create-outline" title="我的笔记" onPress={() => router.push("/annotations")} />
-          <ListItem icon="sync-outline" title="KOReader 进度同步" onPress={() => setSheet("kosync")} />
-          <ListItem icon="trash-outline" title="回收站" onPress={() => router.push("/trash")} last />
+          {cacheSupported ? <ListItem icon="phone-portrait-outline" title="下载到本机" detail={cache.pinned.count ? `${cache.pinned.count} 本 · ${size(cache.pinned.bytes)}` : "无"} onPress={() => router.push("/offline")} /> : null}
+          <ListItem icon="create-outline" title="我的笔记" onPress={needLogin(() => router.push("/annotations"))} />
+          <ListItem icon="sync-outline" title="KOReader 进度同步" onPress={needLogin(() => setSheet("kosync"))} />
+          <ListItem icon="trash-outline" title="回收站" onPress={needLogin(() => router.push("/trash"))} last />
         </Group>
 
         {admin ? (
@@ -157,11 +155,11 @@ export default function Me() {
           </Group>
         ) : null}
 
-        <Group title="账户">
-          <ListItem icon="key-outline" title="修改密码" onPress={() => setSheet("password")} />
-          <ListItem icon="server-outline" title="服务器" detail={host} />
-          <ListItem icon="log-out-outline" title="退出登录" danger onPress={logout} last />
-        </Group>
+        {signedIn ? (
+          <Group title="账户">
+            <ListItem icon="key-outline" title="修改密码" onPress={() => setSheet("password")} last />
+          </Group>
+        ) : null}
 
         <Group title="关于">
           <ListItem icon="information-circle-outline" title="版本" detail={`${Application.nativeApplicationVersion ?? "web"} · ${runningLabel()}`} />

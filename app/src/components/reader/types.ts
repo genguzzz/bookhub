@@ -6,8 +6,8 @@ export interface ReaderFrameHandle {
 }
 
 export interface ReaderFrameProps {
-  uri: string; // the reader page: `${server}/reader/reader.html`, or the offline copy (file://)
-  localDir?: string; // file:// directory the offline page may read
+  uri: string; // the reader page: the copy bundled with the app (file://, lib/readerBundle.ts); web: `${server}/reader/reader.html`
+  localDir?: string; // file:// root the page may read: the reader bundle and the cached books (lib/bookCache.ts cacheRoot)
   background: string;
   onMessage: (msg: ReaderToHost) => void;
   onLoadError: (message: string) => void;

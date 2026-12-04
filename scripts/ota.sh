@@ -17,6 +17,8 @@ MESSAGE="${1:-$(git -C "$ROOT" log -1 --format=%s 2>/dev/null || echo update)}"
 cd "$ROOT/app"
 RV=$(npx expo config --json --type public 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).runtimeVersion))')
 COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo none)$( [ -z "$(git status --porcelain -- . 2>/dev/null)" ] || echo "-dirty")
+# the reader page ships inside the bundle (app/assets/reader, docs/READER.md §2): always the current reader build
+./scripts/sync-reader.sh --build
 echo "正在导出 iOS bundle（runtime $RV，$COMMIT）…"
 OUT=$(mktemp -d /tmp/bookhub-ota.XXXXXX)
 trap 'rm -rf "$OUT"' EXIT

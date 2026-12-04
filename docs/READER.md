@@ -10,6 +10,8 @@ Research: [research/readers.md](research/readers.md).
   `reader/vendor/foliate-js/` (MIT, keep `LICENSE`, `VENDOR.md` lists commit, date and local patches; vendored
   files are only changed through patches listed there). Opens EPUB, MOBI, AZW3, FB2/FBZ, fixed-layout EPUB and
   (server-converted) TXT. The paginator runs with `no-swipe` and without its own animation; turns are ours (§5).
+  The first page is laid out before anything else: the TOC is resolved and the second view used by animated
+  turns (the ghost, §5) is created once the page is on screen.
 - **Comic engine** — our own (`reader/src/comic/`): page images from `GET /api/files/{id}/pages/{n}` or the
   online-source page list (`book.pages`); a host without a page list may pass a CBZ as `book.url`, which is
   unzipped in the browser. Modes single / double / webtoon; LTR / RTL; fit 整页/宽度/高度/原始; pinch, ctrl+wheel
@@ -21,25 +23,27 @@ Research: [research/readers.md](research/readers.md).
   iframe, direction lock, velocity, long-press left to text selection, taps), `motion.ts` (finger → turn state,
   commit/cancel decision, settle and tap animations), `curlGeometry.ts` (clean-room fold: the dragged corner is
   mirrored across the perpendicular bisector of corner→finger, the paper stays attached at the hinge; pure
-  functions, unit tests), `paint.ts` (flap, curvature shading, shadows), `vtTurn.ts` (text) and `canvasTurn.ts`
-  (bitmaps).
+  functions, unit tests), `layerTurn.ts` (text: live DOM layers), `curlDom.ts` (text curl: flap and shadows as
+  gradient layers), `paint.ts` + `canvasTurn.ts` (bitmaps: everything on one canvas).
 - **Reader UI** — the reader draws its own chrome: top bar (back, title, bookmark, more), bottom bar (chapter
   −/+, progress slider with chapter preview, 目录, 设置, 搜索, 笔记), sheets for TOC / bookmarks / highlights,
   settings panel, search panel, selection menu (高亮颜色 / 下划线 / 笔记 / 复制 / 搜索), toasts. Hosts draw nothing
   over the reader; they provide persistence, haptics and brightness.
 
-Output: `reader/dist/reader.html` — one self-contained file (JS, CSS, fonts inlined) for text and comic
-engines, plus `reader/dist/pdf/` (PDF.js + worker, lazy). `npm run build` in `reader/` also copies `dist/` to
+Output: `reader/dist/reader.html` — one self-contained file (JS and CSS inlined, about 420 kB) for text and
+comic engines, plus `reader/dist/pdf/` (PDF.js + worker, loaded the first time a PDF opens). `npm run build` in `reader/` also copies `dist/` to
 `server/internal/webui/reader/`, which the server serves at `/reader/` (`/reader/reader.html`).
 
 ## 2. Hosting
 
 | | web | app |
 |---|---|---|
-| container | `<iframe src="/reader/reader.html">` same origin, full screen route `/read/:bookId` (`web/src/pages/Reader.tsx`; online chapters `/read-online/:sourceId/:itemId/:chapterId`) | `react-native-webview` loading `${server}/reader/reader.html` (https = secure context) |
+| container | `<iframe src="/reader/reader.html">` same origin, full screen route `/read/:bookId` (`web/src/pages/Reader.tsx`; online chapters `/read-online/:sourceId/:itemId/:chapterId`) | `react-native-webview` loading a local copy of `reader.html` shipped with the app JS (`file://…/reader/reader.html`, with `pdf/` next to it for PDFs), never the server's page |
 | host → reader | `iframe.contentWindow.postMessage(msg, origin)` | `webview.postMessage(JSON.stringify(msg))` |
 | reader → host | `window.parent.postMessage(msg, origin)` | `window.ReactNativeWebView.postMessage(JSON.stringify(msg))` |
-| file requests | cookie (same origin) | `Authorization: Bearer` from `open.auth` |
+| book file (`book.url`) | `/api/files/{id}/content`, cookie (same origin) | `file://` path of the app's cached copy (normal case), or the server/direct link while it is not cached |
+| file requests | cookie (same origin) | `Authorization: <open.auth.header>` when the host gives `open.auth` (server URLs); none for `file:`, `blob:` and direct links |
+| WebView file access | — | `allowFileAccess`, `allowFileAccessFromFileURLs`, `allowingReadAccessToURL` = a directory that holds both the reader copy and the book cache (props of the existing `react-native-webview`, no native change) |
 | brightness | reader dims itself (overlay on the book only) | host sets screen brightness (`expo-brightness`) |
 | haptics | ignored | `expo-haptics` per `haptic.style` |
 | keep awake | Screen Wake Lock API inside the reader | `expo-keep-awake` while the reader route is open |
@@ -48,9 +52,14 @@ The reader detects the channel (`window.ReactNativeWebView` present → app) and
 `window` and `document`. Every message is a JSON object `{ v: 1, type, … }`; requests that expect an answer
 carry `id`, answers carry `replyTo`. Unknown types are logged and ignored.
 
-Security: the page is served with a CSP that only allows `'self'` scripts (EPUB scripts never run), `blob:`
+Book bytes (`book.url`, a CBZ, a PDF): `file:` URLs are read with `XMLHttpRequest` (WKWebView allows it for a
+`file:` page with file access; `fetch()` does not take `file:`), PDF.js gets the bytes as `data`; `blob:`, `data:`
+and `https:` use `fetch` (PDF.js streams http(s) with range requests). Cookies go only to the reader's own origin, so a
+direct link on another origin (OpenList `/d/…`, which redirects to the storage CDN) needs no CORS credentials.
+
+Security: the server serves the page with a CSP that only allows `'self'` scripts (EPUB scripts never run), `blob:`
 and `data:` for book resources, and the API origin for `connect-src`. Font deobfuscation needs Web Crypto,
-so the reader must run in a secure context (https, or localhost in development).
+so the reader must run in a secure context (https, a `file:` page in WKWebView, or localhost in development).
 
 ## 3. Messages
 
@@ -78,7 +87,7 @@ Reader → host:
 | type | fields | host does |
 |---|---|---|
 | `ready` | `version: string` | send `open` |
-| `loaded` | `toc: TocItem[], meta: { title, authors, language }, pageCount?: number` | — |
+| `loaded` | `toc: TocItem[], meta: { title, authors, language }, pageCount?: number, timing?: { firstPageMs, fetchMs?, parseMs?, layoutMs?, bytes? }` | log `timing` (sent once the first page is painted; `firstPageMs` = `open` received → first page; the others for text books: bytes, container, first section) |
 | `relocate` | `locator: Locator, percentage: number, chapter: string \| null, page: { current, total } \| null` | save progress (`PUT /api/books/{id}/progress`, debounced 2 s, and on `closed`). Sent only once the position has moved away from where the book opened (opening is not reading: an unread book stays 未读). `percentage` is where the page on screen starts (1 on the last page) |
 | `settingsChanged` | `settings: ReaderSettings, scope: "global" \| "book", changed: Partial<ReaderSettings>` | merge `changed` into the global settings (`PUT /api/me/reader-settings`) or into the book's override (`PUT /api/books/{id}/reader-settings`) |
 | `annotationCreate` | `id, annotation: Omit<Annotation,"id"…>` | `POST /api/books/{id}/annotations`, answer `annotationSaved` |
@@ -93,7 +102,7 @@ Reader → host:
 | `link` | `url: string` | open external link (system browser) |
 | `openBook` | `bookId: number` | open that book (「继续阅读下一本」 on the comic end page, from `open.book.next`) |
 | `error` | `code, message` | log; the reader already shows the error with an action |
-| `turnFallback` | `from: TurnMode, to: TurnMode, reason` | log; the reader already toasted「此设备不支持翻页动画，已切换为无动画翻页」and sent `settingsChanged` |
+| `turnFallback` | `from: TurnMode, to: TurnMode, reason` | no longer sent (text turns need no View Transitions any more); kept in the types until the hosts drop their handler |
 | `closed` | — | navigate back |
 
 `TocItem = { label: string, href: string, level: number, children?: TocItem[] }`;
@@ -148,9 +157,9 @@ Themes (colours defined once in `reader/src/themes.ts`): 白天 `#FFFFFF/#1F1F1F
 
 | Mode | Text books (foliate paginator) | Comics / PDF (bitmaps) |
 |---|---|---|
-| 仿真 `curl` | View Transitions: `document.startViewTransition` runs `next()`/`prev()`; long "holder" animations keep the transition open while the finger moves, and their keyframes are rewritten per frame. Forward: the old snapshot is clipped to the flat part of the page and the live next page shows where the page is lifted; backward: the live previous page is the turning layer. The flap (back of paper with curvature shading) and shadows are drawn on the `.fx` canvas, which has its own transition name so its live layer sits on top. Cancel = animate back, `prev()`/`next()` under the full snapshot, end. Flap back is plain paper. | Canvas2D curl with the real mirrored back of the page (washed out), current and target screens composed from the decoded bitmaps. The curl hinges on the edges of the turning spread when it fits the screen. |
-| 滑动 `slide` | View Transitions, both layers translate with the finger | canvas |
-| 覆盖 `cover` | View Transitions, the old page slides off over the new one (backward: the new one slides in over) | — (comics offer 仿真 / 滑动 / 无) |
+| 仿真 `curl` | Live layers (below). The turning layer is clipped with `clip-path: polygon(…)` to the part of the page that still lies flat; the page underneath shows where it is lifted. The flap (back of the paper: paper colour, darker at the fold, a soft highlight, darker toward the free edge), a crease line and the shadow on the page underneath are gradient layers (`curlDom.ts`) whose gradients are drawn once per turn and only rotated / stretched / clipped per frame. No text is rasterized. | Canvas2D curl with the real mirrored back of the page (washed out), current and target screens composed from the decoded bitmaps at `devicePixelRatio`. The curl hinges on the edges of the turning spread when it fits the screen. |
+| 滑动 `slide` | Live layers, both move with the finger (`translate3d`, whole device pixels) | canvas |
+| 覆盖 `cover` | Live layers, the old page slides off over the new one with an edge shadow (backward: the new one slides in over) | — (comics offer 仿真 / 滑动 / 无) |
 | 无动画 `none` | `next()` on release (same commit rule as the other modes); taps turn at once | same |
 | 上下滚动 `scroll` | paginator `flow=scrolled`, continuous across chapters | webtoon list (comic mode) |
 
@@ -163,9 +172,19 @@ long press never turns. The reader chrome (bars, brightness dim) stays above the
 Text books lay each section out from a new spread (a chapter never shares a spread with the previous chapter's
 tail; the book's own spine page-spread properties win), and the page counter counts a chapter's own pages.
 Tap zones, keys (←/→, PageUp/PageDown, space, ↑/↓) and the mouse wheel turn pages with the same animation.
-Text page turns need View Transitions (Safari/WKWebView 18+, Chrome 111+): without them the reader switches the
-text turn mode to `none`, saves that, toasts「此设备不支持翻页动画，已切换为无动画翻页」and sends `turnFallback`. Comics
-never need it. Nothing changes silently. The app's minimum iOS is 18.
+**Live layers (text).** The text lives in iframes, so its pixels cannot be copied, and snapshots (the View
+Transitions API used before) are blurry and janky in WKWebView. Instead a second foliate view, the *ghost*
+(`.page.ghost`, same box, same book object, same layout settings, `no-preload`, no input, hidden), is kept on the
+page on screen: after every relocation it is moved there (by CFI, corrected by the paginator's page key). A turn
+shows the ghost above the page, changes the real page underneath (`next()`/`prev()`), then animates: forward the
+ghost (old page) is the moving or clipped layer; backward the real page (previous page) is, raised above the ghost
+once it is placed off-screen / fully folded. The ghost carries a copy of the footer and bookmark ribbon so they turn
+with the old page. Cancel = animate back, cover with the ghost, `prev()`/`next()` underneath, end. When a turn ends
+every `transform`, `clip-path`, `will-change` and `z-index` is removed and the ghost is hidden, so the page at rest
+is plain DOM and its text is rendered at full resolution. All motion is `requestAnimationFrame`-driven. Text is
+never scaled; the viewport is `width=device-width, initial-scale=1`; the paginator gap is chosen to come out at
+whole pixels. The ghost is created after the first page is on screen and only in curl / slide / cover; a turn that
+starts before it is ready waits for it. If it cannot be created (logged), turns happen without animation.
 
 ## 6. Comic mode
 
@@ -193,5 +212,9 @@ sample files of `scripts/sample-library.sh` (served at `/sample`, PDF.js at `/pd
 annotation requests in memory and keeps settings and progress in `localStorage`. `?book=<n>` opens a sample
 directly, `?bare=1` hides the toolbar, `window.devHost.log` holds every message for automated checks.
 Unit tests (`npm test`, vitest) cover `curlGeometry`, the turn motion, theme selection and the protocol guards.
+Performance: `python3 reader/scripts/perf.py [--dist reader/dist]` loads the built page the way the app does
+(Playwright Chromium, 390×844 at 3×, touch) and prints time to first page (book over http and from `file://`),
+rAF frame intervals of tap and drag turns per mode under 4× CPU throttling, and a pixel diff between the page at
+rest after a turn and the same page opened directly (0 = no leftover transforms or blur).
 Manual checks after changes: open an EPUB / PDF / CBZ / RTL CBZ, drag and tap every turn mode with mouse and
 touch, highlight + note + bookmark, search, change theme and font, webtoon scroll and zoom.

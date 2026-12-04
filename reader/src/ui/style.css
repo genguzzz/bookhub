@@ -6,6 +6,7 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--page-bg, #fff); overscroll-behavior: none; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { font-family: var(--font); color: var(--ui-text); -webkit-font-smoothing: antialiased; -webkit-user-select: none; user-select: none; }
 button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
 input, textarea { font: inherit; color: inherit; }
@@ -188,7 +189,7 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
 .toast small { display: block; opacity: .8; font-size: 12px; margin-top: 2px; }
 
 /* loading and errors */
-.cover { position: absolute; inset: 0; z-index: 15; display: flex; align-items: center; justify-content: center; background: var(--page-bg); transition: opacity 300ms var(--ease); }
+.cover { position: absolute; inset: 0; z-index: 15; display: flex; align-items: center; justify-content: center; background: var(--page-bg); transition: opacity 160ms var(--ease); }
 .cover.hide { opacity: 0; pointer-events: none; }
 .skel { width: min(640px, calc(100vw - 48px)); }
 .skel .ln { height: 14px; border-radius: 7px; margin: 0 0 14px; background: linear-gradient(90deg, var(--ui-chip) 25%, var(--ui-line) 50%, var(--ui-chip) 75%); background-size: 200% 100%; animation: shimmer 1.3s linear infinite; }
@@ -200,3 +201,6 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
 .err-box .actions { justify-content: center; }
 
 @media (prefers-reduced-motion: reduce) { * { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
+
+/* turn layer (turn/layerTurn.ts): a second book view under the page, shown only while a text page turns */
+.page.ghost { visibility: hidden; pointer-events: none; }

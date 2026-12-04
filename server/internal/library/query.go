@@ -379,10 +379,11 @@ type FileRow struct {
 	PageCount             *int
 	ErrorMessage          *string
 	PartialMD5            string
+	MD5                   string // full MD5 when known ("" otherwise)
 }
 
 func (m *Manager) files(ctx context.Context, bookID int64) ([]FileRow, error) {
-	rows, err := m.db.QueryContext(ctx, `SELECT id, book_id, library_id, path, format, status, size, mtime, page_count, error_message, partial_md5 FROM book_file WHERE book_id = ? ORDER BY id`, bookID)
+	rows, err := m.db.QueryContext(ctx, `SELECT `+fileCols+` FROM book_file WHERE book_id = ? ORDER BY id`, bookID)
 	if err != nil {
 		return nil, err
 	}
@@ -398,11 +399,13 @@ func (m *Manager) files(ctx context.Context, bookID int64) ([]FileRow, error) {
 	return out, rows.Err()
 }
 
+const fileCols = `id, book_id, library_id, path, format, status, size, mtime, page_count, error_message, partial_md5, COALESCE(md5, '')`
+
 func scanFile(sc interface{ Scan(...any) error }) (*FileRow, error) {
 	var f FileRow
 	var pages sql.NullInt64
 	var em sql.NullString
-	if err := sc.Scan(&f.ID, &f.BookID, &f.LibraryID, &f.Path, &f.Format, &f.Status, &f.Size, &f.Mtime, &pages, &em, &f.PartialMD5); err != nil {
+	if err := sc.Scan(&f.ID, &f.BookID, &f.LibraryID, &f.Path, &f.Format, &f.Status, &f.Size, &f.Mtime, &pages, &em, &f.PartialMD5, &f.MD5); err != nil {
 		return nil, err
 	}
 	f.PageCount = intp(pages)
@@ -412,7 +415,7 @@ func scanFile(sc interface{ Scan(...any) error }) (*FileRow, error) {
 
 // File returns one book file by id.
 func (m *Manager) File(ctx context.Context, id int64) (*FileRow, error) {
-	f, err := scanFile(m.db.QueryRowContext(ctx, `SELECT id, book_id, library_id, path, format, status, size, mtime, page_count, error_message, partial_md5 FROM book_file WHERE id = ?`, id))
+	f, err := scanFile(m.db.QueryRowContext(ctx, `SELECT `+fileCols+` FROM book_file WHERE id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, model.Errorf(model.CodeNotFound, "没有这个文件")
 	}

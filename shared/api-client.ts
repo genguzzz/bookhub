@@ -103,12 +103,12 @@ export function createApi(opts: ClientOptions) {
     libraries: () => get<T.Library[]>("/api/libraries"),
     formats: () => get<T.FormatInfo[]>("/api/formats"),
     library: (id: T.Id) => get<T.Library>(`/api/libraries/${id}`),
-    createLibrary: (b: { name: string; kind: T.Kind; rootPath: string; watch?: boolean; autoImport?: boolean; namingPattern?: string }) =>
+    createLibrary: (b: { name: string; kind: T.Kind; rootPath: string; storage?: T.LibraryStorage; watch?: boolean; autoImport?: boolean; namingPattern?: string }) =>
       post<T.Library>("/api/libraries", b),
     updateLibrary: (id: T.Id, b: Partial<Pick<T.Library, "name" | "watch" | "autoImport" | "namingPattern">>) => patch<T.Library>(`/api/libraries/${id}`, b),
     deleteLibrary: (id: T.Id) => del(`/api/libraries/${id}`),
     scanLibrary: (id: T.Id, full = false) => post<T.Task>(`/api/libraries/${id}/scan`, { full }),
-    dirs: (path?: string) => get<T.DirListing>("/api/fs/dirs", { path }),
+    dirs: (path?: string, storage?: T.LibraryStorage) => get<T.DirListing>("/api/fs/dirs", { path, storage }),
 
     // 3. books, series, people, tags, home, search
     home: () => get<T.Home>("/api/home"),
@@ -155,6 +155,7 @@ export function createApi(opts: ClientOptions) {
     // 6. reading
     fileContentUrl: (fileId: T.Id) => url(`/api/files/${fileId}/content`),
     fileDownloadUrl: (fileId: T.Id) => url(`/api/files/${fileId}/download`),
+    fileLink: (fileId: T.Id) => get<T.FileLink>(`/api/files/${fileId}/link`),
     filePages: (fileId: T.Id) => get<T.FilePages>(`/api/files/${fileId}/pages`),
     pageUrlTemplate: (fileId: T.Id) => url(`/api/files/${fileId}/pages/{index}`),
     progress: (bookId: T.Id) => get<T.Progress | null>(`/api/books/${bookId}/progress`),

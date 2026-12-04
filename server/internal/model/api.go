@@ -43,6 +43,7 @@ type Library struct {
 	Watch         bool       `json:"watch"`
 	AutoImport    bool       `json:"autoImport"`
 	NamingPattern string     `json:"namingPattern"`
+	Storage       string     `json:"storage"` // local | openlist
 	BookCount     int        `json:"bookCount"`
 	SeriesCount   int        `json:"seriesCount"`
 	ScannedAt     *time.Time `json:"scannedAt"`

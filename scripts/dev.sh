@@ -10,6 +10,8 @@
 # Data: data/ (gitignored): bookhub.db, covers, cache, inbox, and data/sample from scripts/sample-library.sh.
 # Seed (first run only): admin user + the two sample libraries. Credentials: BOOKHUB_DEV_USER / BOOKHUB_DEV_PASSWORD
 # (default admin / bookhub-dev — a local test account, never used anywhere else).
+# BOOKHUB_DEV_OPENLIST_ROOT=/scratch/folder (needs OPENLIST_* in the env file): also seed the OpenList libraries
+# 网盘书籍 → <root>/书籍 and 网盘漫画 → <root>/漫画, created first so downloads default to them. Use a scratch folder.
 # Server env: BOOKHUB_ENV_FILE (default server/.env if present, else none). Z-Library needs ZLIB_ENV_FILE there.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -71,11 +73,16 @@ seed() {
       -d "{\"username\":\"$USER_NAME\",\"password\":\"$USER_PASS\"}" "$API/api/auth/setup" |
       python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
     log "已创建管理员 $USER_NAME"
-    for lib in "小说|ebook|$DATA/sample/library-books" "漫画|comic|$DATA/sample/library-comics"; do
-      IFS='|' read -r name kind path <<<"$lib"
+    local libs=()
+    if [[ -n ${BOOKHUB_DEV_OPENLIST_ROOT:-} ]]; then
+      libs+=("网盘书籍|ebook|openlist|${BOOKHUB_DEV_OPENLIST_ROOT%/}/书籍" "网盘漫画|comic|openlist|${BOOKHUB_DEV_OPENLIST_ROOT%/}/漫画")
+    fi
+    libs+=("小说|ebook|local|$DATA/sample/library-books" "漫画|comic|local|$DATA/sample/library-comics")
+    for lib in "${libs[@]}"; do
+      IFS='|' read -r name kind storage path <<<"$lib"
       "${CURL[@]}" -o /dev/null -H "authorization: Bearer $token" -H 'content-type: application/json' \
-        -d "{\"name\":\"$name\",\"kind\":\"$kind\",\"rootPath\":\"$path\"}" "$API/api/libraries"
-      log "已添加书库 $name → $path"
+        -d "{\"name\":\"$name\",\"kind\":\"$kind\",\"storage\":\"$storage\",\"rootPath\":\"$path\"}" "$API/api/libraries"
+      log "已添加书库 $name → $storage:$path"
     done
   fi
 }

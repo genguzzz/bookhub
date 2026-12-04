@@ -82,6 +82,7 @@ ApiToken = { id: number, name: string, kind: "session" | "api", createdAt: strin
 Library = {
   id: number, name: string, kind: "ebook" | "comic", rootPath: string,
   watch: boolean, autoImport: boolean, namingPattern: string,
+  storage: "local" | "openlist",        // where the files live (DESIGN.md §5 Storage); openlist: watch is always false
   bookCount: number, seriesCount: number,
   scannedAt: string | null,
   state: "idle" | "scanning" | "watch_error" | "missing_root",
@@ -92,14 +93,18 @@ Library = {
 `GET /api/formats` → `{ id, label, kind, extensions }[]`: the format registry (`server/internal/formats`), for
 clients' format filters and pickers (`id` is lower case, as in `BookFile.format`; `label` is what the UI shows).
 `GET /api/libraries` → `Library[]`
-🔒 `POST /api/libraries` `{ name, kind, rootPath, watch?: true, autoImport?: true, namingPattern?: string }` → `Library`
-(root must exist and lie under `BOOKHUB_LIBRARY_ROOTS` if set; 409 if another library uses it)
+🔒 `POST /api/libraries` `{ name, kind, rootPath, storage?: "local" | "openlist", watch?: true, autoImport?: true, namingPattern?: string }` → `Library`
+(local: root must exist and lie under `BOOKHUB_LIBRARY_ROOTS` if set; openlist: `rootPath` is an absolute OpenList path such
+as `/115/书库/书籍`, created if missing, needs `OPENLIST_URL`, 400 `bad_request` with action `settings` otherwise; 409 if
+another library uses it. `storage` is fixed after creation; `bookhub migrate-library` moves a local library to OpenList)
 `GET /api/libraries/{id}` → `Library`
-🔒 `PATCH /api/libraries/{id}` any of `{ name, watch, autoImport, namingPattern }` → `Library`
-🔒 `DELETE /api/libraries/{id}` → 204 (removes the library from 书库; files on disk are never touched)
-🔒 `POST /api/libraries/{id}/scan` `{ "full"?: boolean }` → `Task` (kind `scan`)
-🔒 `GET /api/fs/dirs?path=/srv/books` → `{ path: string, parent: string | null, dirs: string[] }` (folder picker,
-limited to `BOOKHUB_LIBRARY_ROOTS` when set)
+🔒 `PATCH /api/libraries/{id}` any of `{ name, watch, autoImport, namingPattern }` → `Library` (`watch: true` on an
+openlist library → 400)
+🔒 `DELETE /api/libraries/{id}` → 204 (removes the library from 书库; files on disk or in OpenList are never touched)
+🔒 `POST /api/libraries/{id}/scan` `{ "full"?: boolean }` → `Task` (kind `scan`; for openlist libraries this scan also
+refreshes OpenList's directory cache)
+🔒 `GET /api/fs/dirs?path=/srv/books&storage=local|openlist` → `{ path: string, parent: string | null, dirs: string[] }`
+(folder picker; local is limited to `BOOKHUB_LIBRARY_ROOTS` when set, `storage=openlist` lists OpenList folders)
 
 ## 3. Books, series, people, tags
 
@@ -246,7 +251,25 @@ files of books trashed by the user are deleted from disk)
 
 File content (used by the reader):
 `GET /api/files/{fileId}/content` → the file with `Content-Type` from the format registry, `Accept-Ranges: bytes`,
-`ETag`. TXT is served converted to EPUB (`Content-Type: application/epub+zip`).
+`ETag` (= `FileLink.etag`, stable: full MD5, else partial MD5 + size; `If-None-Match` → 304). TXT is served converted to
+EPUB (`Content-Type: application/epub+zip`). Works for every file: files of openlist libraries come from the server's
+file cache, filled from OpenList on a miss (the first request of an uncached file waits for that download).
+`GET /api/files/{fileId}/link` → where a client downloads the bytes (the app caches by `etag`):
+
+```ts
+FileLink = {
+  url: string,            // openlist: signed public OpenList link <OPENLIST_PUBLIC_URL>/d/<path>?sign=…, 302 to the storage CDN
+                          // local (and TXT anywhere): absolute <BOOKHUB_BASE_URL>/api/files/{id}/content
+  direct: boolean,        // true: fetch url without Authorization (follow the redirect with the same User-Agent:
+                          //   115 CDN links are bound to the User-Agent that asked /d/); false: send the Bearer token
+  size: number,           // bytes at url
+  format: string,         // format of the bytes at url (TXT → "epub")
+  etag: string,           // stable content id, same as the ETag of /content
+  expiresAt: string | null // when a signed link stops working (null = OpenList signs without expiry)
+}
+```
+Errors: 400 for image folders (read by page), 404 `not_found` for a missing file, 503 `unavailable` + action `retry` when
+OpenList cannot be reached.
 `GET /api/files/{fileId}/download` → same bytes with `Content-Disposition: attachment` (original filename).
 
 Comic pages (CBZ, image folders; PDF pages are rendered by the client):

@@ -40,6 +40,7 @@ export async function runErrorAction(a: ErrorAction, ctx: { sourceId?: string; r
       return;
     case "reauth":
       setSettings({ token: "" });
+      router.push("/account");
       return;
     case "open_task":
       router.push("/tasks");

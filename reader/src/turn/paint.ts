@@ -1,5 +1,5 @@
-// Canvas painting for page turns. The text engine paints only the flap and shadows (the pages are View
-// Transition layers); the comic engine also paints the page bitmaps.
+// Canvas painting for page turns of bitmaps (comics, PDF): pages, flap and shadows. Text turns draw their flap
+// with DOM layers instead (turn/curlDom.ts).
 import type { CurlShape } from "./curlGeometry";
 import type { PageRect, Point } from "./types";
 

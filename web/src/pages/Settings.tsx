@@ -1,7 +1,7 @@
 // 设置: 外观, 账户 (password, tokens, KOReader), 书库, 来源, 用户, 系统, 回收站.
 import { useEffect, useState } from "react";
 import { NavLink, useNavigate, useParams, useSearchParams } from "react-router";
-import type { ApiToken, Library, SourceInfo, SourceInfoWithSettings, SourceSetting } from "@shared/api-types";
+import type { ApiToken, Library, LibraryStorage, SourceInfo, SourceInfoWithSettings, SourceSetting } from "@shared/api-types";
 import { api } from "@/api";
 import { isAdmin, useMe } from "@/lib/auth";
 import { ago, bytes, date } from "@/lib/format";
@@ -236,7 +236,7 @@ function Libraries() {
   useReloadOn(libs.reload, (ev) => ev.type === "library.changed" || ev.type === "library.scan");
   const [edit, setEdit] = useState<Library | "new" | null>(null);
   const remove = async (l: Library) => {
-    if (!(await confirm({ title: `移除书库「${l.name}」？`, body: "只从书库里移除记录，磁盘上的文件不会被删除。", ok: "移除" }))) return;
+    if (!(await confirm({ title: `移除书库「${l.name}」？`, body: l.storage === "openlist" ? "只从书库里移除记录，网盘里的文件不会被删除。" : "只从书库里移除记录，磁盘上的文件不会被删除。", ok: "移除" }))) return;
     await api.deleteLibrary(l.id);
     toast("已移除书库");
     libs.reload();
@@ -253,9 +253,9 @@ function Libraries() {
               {l.name}
               {l.state !== "idle" ? <span className={`chip ${l.state === "scanning" ? "warn" : "err"}`} style={{ marginLeft: 8 }}>{l.state === "scanning" ? "正在扫描" : l.state === "missing_root" ? "文件夹不存在" : "监听出错"}</span> : null}
             </b>
-            <small className="mono">{l.rootPath}</small>
+            <small className="mono">{l.storage === "openlist" ? "网盘 · " : ""}{l.rootPath}</small>
             <small>
-              {l.bookCount} 本 · {l.watch ? "自动监听文件夹" : "不监听"} · {l.autoImport ? "自动入库" : "需要确认入库"}
+              {l.bookCount} 本 · {l.storage === "openlist" ? "每 6 小时扫描" : l.watch ? "自动监听文件夹" : "不监听"} · {l.autoImport ? "自动入库" : "需要确认入库"}
               {l.scannedAt ? ` · ${ago(l.scannedAt)}扫描` : ""}
               {l.stateMessage ? ` · ${l.stateMessage}` : ""}
             </small>
@@ -277,14 +277,15 @@ function Libraries() {
 }
 
 function LibraryEdit({ l, onClose, onSaved }: { l: Library | null; onClose: () => void; onSaved: () => void }) {
-  const [f, setF] = useState({ name: l?.name ?? "", kind: l?.kind ?? "ebook", rootPath: l?.rootPath ?? "", watch: l?.watch ?? true, autoImport: l?.autoImport ?? true, namingPattern: l?.namingPattern ?? "" });
+  const [f, setF] = useState({ name: l?.name ?? "", kind: l?.kind ?? "ebook", storage: (l?.storage ?? "local") as LibraryStorage, rootPath: l?.rootPath ?? "", watch: l?.watch ?? true, autoImport: l?.autoImport ?? true, namingPattern: l?.namingPattern ?? "" });
   const [browse, setBrowse] = useState(false);
   const save = async () => {
     if (!f.name.trim()) throw new Error("请填写书库名称");
-    if (l) await api.updateLibrary(l.id, { name: f.name.trim(), watch: f.watch, autoImport: f.autoImport, namingPattern: f.namingPattern || undefined });
+    const watch = f.storage === "openlist" ? false : f.watch;
+    if (l) await api.updateLibrary(l.id, { name: f.name.trim(), watch, autoImport: f.autoImport, namingPattern: f.namingPattern || undefined });
     else {
       if (!f.rootPath) throw new Error("请选择文件夹");
-      await api.createLibrary({ name: f.name.trim(), kind: f.kind as Library["kind"], rootPath: f.rootPath, watch: f.watch, autoImport: f.autoImport, namingPattern: f.namingPattern || undefined });
+      await api.createLibrary({ name: f.name.trim(), kind: f.kind as Library["kind"], storage: f.storage, rootPath: f.rootPath, watch, autoImport: f.autoImport, namingPattern: f.namingPattern || undefined });
     }
     toast(l ? "已保存" : "已添加书库", l ? undefined : "正在扫描文件夹");
     onSaved();
@@ -301,9 +302,17 @@ function LibraryEdit({ l, onClose, onSaved }: { l: Library | null; onClose: () =
             <span>类型</span>
             <Segmented value={f.kind} options={[["ebook", "电子书"], ["comic", "漫画"]]} onChange={(v) => setF({ ...f, kind: v })} />
           </div>
+          <div className="field">
+            <span>存放位置</span>
+            <Segmented
+              value={f.storage}
+              options={[["local", "服务器文件夹"], ["openlist", "网盘（OpenList）"]]}
+              onChange={(v) => setF({ ...f, storage: v as LibraryStorage, rootPath: "" })}
+            />
+          </div>
           <Field label="文件夹">
             <div className="row">
-              <input className="input mono" value={f.rootPath} onChange={(e) => setF({ ...f, rootPath: e.target.value })} placeholder="/srv/books" />
+              <input className="input mono" value={f.rootPath} onChange={(e) => setF({ ...f, rootPath: e.target.value })} placeholder={f.storage === "openlist" ? "/115/书库/书籍" : "/srv/books"} />
               <button className="btn" onClick={() => setBrowse(true)}>
                 <Icon name="folder" size="sm" />
                 选择
@@ -319,13 +328,17 @@ function LibraryEdit({ l, onClose, onSaved }: { l: Library | null; onClose: () =
       <Field label="入库命名规则" help="下载入库时的文件路径，例如 {author}/{title}.{ext}；留空用默认规则">
         <input className="input mono" value={f.namingPattern} onChange={(e) => setF({ ...f, namingPattern: e.target.value })} />
       </Field>
-      <div className="setrow">
-        <div className="grow">
-          <b>监听文件夹</b>
-          <small>文件夹里有新文件、改名或删除时自动更新</small>
+      {f.storage === "openlist" ? (
+        <p className="small muted">网盘书库不监听文件夹：每 6 小时自动扫描一次，也可以手动扫描。书的文件只存在网盘里，服务器只保存资料、封面和有限的缓存。</p>
+      ) : (
+        <div className="setrow">
+          <div className="grow">
+            <b>监听文件夹</b>
+            <small>文件夹里有新文件、改名或删除时自动更新</small>
+          </div>
+          <Toggle on={f.watch} onChange={(v) => setF({ ...f, watch: v })} label="监听文件夹" />
         </div>
-        <Toggle on={f.watch} onChange={(v) => setF({ ...f, watch: v })} label="监听文件夹" />
-      </div>
+      )}
       <div className="setrow">
         <div className="grow">
           <b>自动入库</b>
@@ -333,14 +346,14 @@ function LibraryEdit({ l, onClose, onSaved }: { l: Library | null; onClose: () =
         </div>
         <Toggle on={f.autoImport} onChange={(v) => setF({ ...f, autoImport: v })} label="自动入库" />
       </div>
-      {browse ? <FolderPicker start={f.rootPath || undefined} onPick={(p) => setF({ ...f, rootPath: p, name: f.name || p.split("/").filter(Boolean).pop() || "" })} onClose={() => setBrowse(false)} /> : null}
+      {browse ? <FolderPicker storage={f.storage} start={f.rootPath || undefined} onPick={(p) => setF({ ...f, rootPath: p, name: f.name || p.split("/").filter(Boolean).pop() || "" })} onClose={() => setBrowse(false)} /> : null}
     </Modal>
   );
 }
 
-function FolderPicker({ start, onPick, onClose }: { start?: string; onPick: (p: string) => void; onClose: () => void }) {
+function FolderPicker({ storage, start, onPick, onClose }: { storage: LibraryStorage; start?: string; onPick: (p: string) => void; onClose: () => void }) {
   const [path, setPath] = useState<string | undefined>(start);
-  const dir = useLoad(() => api.dirs(path), [path]);
+  const dir = useLoad(() => api.dirs(path, storage), [path, storage]);
   return (
     <Modal
       title="选择文件夹"

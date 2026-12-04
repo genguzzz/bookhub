@@ -14,6 +14,7 @@ import { reconnectEvents, useStreamState } from "@/lib/events";
 import { size } from "@/lib/format";
 import { colors, radius } from "@/lib/theme";
 import { logger } from "@/lib/log";
+import { signedInOnly } from "@/components/SignedOut";
 
 const log = logger("ingest");
 type View_ = "active" | "recent" | "ingest";
@@ -150,7 +151,7 @@ async function upload() {
   }
 }
 
-export default function Tasks() {
+function Tasks() {
   const params = useLocalSearchParams<{ view?: string }>();
   const router = useRouter();
   const [view, setView] = useState<View_>(params.view === "ingest" ? "ingest" : "active");
@@ -227,3 +228,5 @@ export default function Tasks() {
     </ScrollView>
   );
 }
+
+export default signedInOnly("任务", "登录书库服务器后可以查看下载和入库任务。", Tasks);

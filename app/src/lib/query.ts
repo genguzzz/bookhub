@@ -55,7 +55,7 @@ function save() {
       out[k] = { data: e.data, at: e.at };
     }
     if (!store.exists) store.create({ intermediates: true });
-    store.write(JSON.stringify(out));
+    store.writeSync(JSON.stringify(out));
   } catch (e) {
     log.warn("cache save failed", e);
   }
@@ -67,7 +67,8 @@ function emit(key: string) {
 
 function set(key: string, patch: Partial<Entry<unknown>>) {
   entries.set(key, { ...(entries.get(key) ?? EMPTY), ...patch });
-  if ("data" in patch && !saveTimer) saveTimer = setTimeout(save, 3000);
+  // the mirror serialises up to STORE_MAX on the JS thread: run it when idle, not in the middle of a transition
+  if ("data" in patch && !saveTimer) saveTimer = setTimeout(() => (typeof requestIdleCallback === "function" ? requestIdleCallback(save, { timeout: 5000 }) : save()), 3000);
   emit(key);
 }
 

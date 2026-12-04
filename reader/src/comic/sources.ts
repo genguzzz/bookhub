@@ -1,7 +1,7 @@
 // Page sources for the comic viewer: server page lists (CBZ / image folders / online chapters), a comic archive
 // opened in the browser, and PDF pages rendered by PDF.js (loaded lazily from ./pdf/, docs/READER.md §1).
 import type { OpenBook, TocItem } from "@shared/reader-protocol";
-import { authHeaders, ReaderError } from "../engine";
+import { authHeaders, loadBytes, ReaderError } from "../engine";
 
 export interface LoadedPage {
   /** Object URL for <img>. */
@@ -121,10 +121,12 @@ class PdfPages implements PageSource {
     }
     const base = new URL("./pdf/", location.href).href;
     try {
+      // file: (the app's local copy) is read here, PDF.js cannot fetch it; other URLs stream with range requests
+      const src = this.url.startsWith("file:")
+        ? { data: new Uint8Array(await (await loadBytes(this.url)).arrayBuffer()) }
+        : { url: this.url, httpHeaders: authHeaders(this.auth), withCredentials: new URL(this.url, location.href).origin === location.origin };
       this.doc = await lib.getDocument({
-        url: this.url,
-        httpHeaders: authHeaders(this.auth),
-        withCredentials: true,
+        ...src,
         cMapUrl: `${base}cmaps/`,
         cMapPacked: true,
         standardFontDataUrl: `${base}standard_fonts/`,
@@ -202,9 +204,7 @@ export async function openPageSource(book: OpenBook, auth?: { header: string }):
     return new UrlPages((i) => sorted[i].url, sorted.length, auth);
   }
   if (book.url) {
-    const res = await fetch(book.url, { headers: authHeaders(auth), credentials: "include" });
-    if (!res.ok) throw new ReaderError("download_failed", `未能下载漫画文件（HTTP ${res.status}）`);
-    return new ArchivePages(await res.blob()).init();
+    return new ArchivePages(await loadBytes(book.url, auth)).init();
   }
   throw new ReaderError("bad_open", "没有页面列表");
 }

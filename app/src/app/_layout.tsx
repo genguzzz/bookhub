@@ -13,13 +13,15 @@ import { applyTheme, colors, useReaderOpen, type Scheme } from "@/lib/theme";
 import { logRunningUpdate, restartToApply, startForegroundChecks, useUpdates } from "@/lib/updates";
 import { installGlobalHandlers, logger, pruneLogs } from "@/lib/log";
 import { onServerEvent, startEvents, stopEvents } from "@/lib/events";
-import { flushPending } from "@/lib/offline";
+import { flushPending } from "@/lib/bookCache";
+import { preinstallReader } from "@/lib/readerBundle";
 
 installGlobalHandlers();
 pruneLogs();
 logRunningUpdate();
 startForegroundChecks();
 void loadSettings();
+preinstallReader();
 // progress read offline goes up as soon as the server is reachable again
 onServerEvent((ev) => {
   if (ev.type === "hello") void flushPending();
@@ -57,40 +59,37 @@ export default function RootLayout() {
     else stopEvents(true);
   }, [loaded, token]);
 
-  const authed = !!token;
+  // No login gate: the app opens on the tabs; signed-out screens point to 我的 → 账号与服务器 (/account).
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider key={treeScheme}>
         <StatusBar style={treeScheme === "dark" ? "light" : "dark"} />
         {loaded ? (
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: "slide_from_right" }}>
-            <Stack.Protected guard={authed}>
-              <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
-              <Stack.Screen name="read/[bookId]" options={{ presentation: "fullScreenModal", animation: "fade", gestureEnabled: false, autoHideHomeIndicator: true }} />
-              <Stack.Screen name="read/online" options={{ presentation: "fullScreenModal", animation: "fade", gestureEnabled: false, autoHideHomeIndicator: true }} />
-              <Stack.Screen name="search" options={{ animation: "fade" }} />
-              <Stack.Screen name="book/[id]" />
-              <Stack.Screen name="series/[id]" />
-              <Stack.Screen name="person/[id]" />
-              <Stack.Screen name="library/[id]" />
-              <Stack.Screen name="collection/[id]" />
-              <Stack.Screen name="source/[sourceId]" />
-              <Stack.Screen name="item/[sourceId]/[itemId]" />
-              <Stack.Screen name="offline" />
-              <Stack.Screen name="annotations" />
-              <Stack.Screen name="trash" />
-              <Stack.Screen name="libraries" />
-            </Stack.Protected>
-            <Stack.Protected guard={!authed}>
-              <Stack.Screen name="login" options={{ animation: "fade" }} />
-            </Stack.Protected>
+            <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
+            <Stack.Screen name="read/[bookId]" options={{ presentation: "fullScreenModal", animation: "fade", gestureEnabled: false, autoHideHomeIndicator: true }} />
+            <Stack.Screen name="read/online" options={{ presentation: "fullScreenModal", animation: "fade", gestureEnabled: false, autoHideHomeIndicator: true }} />
+            <Stack.Screen name="search" options={{ animation: "fade" }} />
+            <Stack.Screen name="book/[id]" />
+            <Stack.Screen name="series/[id]" />
+            <Stack.Screen name="person/[id]" />
+            <Stack.Screen name="library/[id]" />
+            <Stack.Screen name="collection/[id]" />
+            <Stack.Screen name="source/[sourceId]" />
+            <Stack.Screen name="item/[sourceId]/[itemId]" />
+            <Stack.Screen name="offline" />
+            <Stack.Screen name="annotations" />
+            <Stack.Screen name="trash" />
+            <Stack.Screen name="libraries" />
+            <Stack.Screen name="account" />
+            <Stack.Screen name="storage" />
           </Stack>
         ) : (
           <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center" }}>
             <ActivityIndicator color={colors.primary} />
           </View>
         )}
-        {loaded && authed ? <BookMenuHost /> : null}
+        {loaded ? <BookMenuHost /> : null}
         {loaded ? (Platform.OS === "ios" ? <FullWindowOverlay><ToastHost /></FullWindowOverlay> : <ToastHost />) : null}
       </SafeAreaProvider>
     </GestureHandlerRootView>

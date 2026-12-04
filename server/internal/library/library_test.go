@@ -151,7 +151,7 @@ func TestScanSearchMoveMissing(t *testing.T) {
 	if err := os.Rename(filepath.Join(e.root, "刘慈欣", "三体.epub"), filepath.Join(e.root, "科幻", "三体.epub")); err != nil {
 		t.Fatal(err)
 	}
-	res, err := e.m.scanDir(e.ctx, mustLib(t, e, l.ID), "", false, nil)
+	res, err := e.m.scanDir(e.ctx, mustLib(t, e, l.ID), "", false, false, nil)
 	if err != nil || res.moved != 1 || len(res.removed) != 0 {
 		t.Fatalf("move: %v %+v", err, res)
 	}
@@ -162,7 +162,7 @@ func TestScanSearchMoveMissing(t *testing.T) {
 
 	// missing: book goes to the trash
 	os.Remove(filepath.Join(e.root, "Other", "Book Two.epub"))
-	res, _ = e.m.scanDir(e.ctx, mustLib(t, e, l.ID), filepath.Join(e.root, "Other"), false, nil)
+	res, _ = e.m.scanDir(e.ctx, mustLib(t, e, l.ID), filepath.Join(e.root, "Other"), false, false, nil)
 	if len(res.removed) != 1 {
 		t.Fatalf("missing: %+v", res)
 	}

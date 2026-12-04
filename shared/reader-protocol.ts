@@ -97,6 +97,13 @@ export interface TocItem {
   level: number;
   children?: TocItem[];
 }
+export interface OpenTiming {
+  firstPageMs: number; // `open` received → first page painted
+  fetchMs?: number; // text books: book bytes (network or the app's local copy)
+  parseMs?: number; // container: zip, OPF, TOC
+  layoutMs?: number; // first section laid out
+  bytes?: number;
+}
 export type HapticStyle = "light" | "medium" | "selection" | "success" | "warning";
 
 interface Base {
@@ -131,7 +138,8 @@ export type HostToReader = Base &
 export type ReaderToHost = Base &
   (
     | { type: "ready"; version: string }
-    | { type: "loaded"; toc: TocItem[]; meta: { title: string; authors: string[]; language: string | null }; pageCount?: number }
+    // timing: where opening went (ms; bytes = book size), sent once the first page is painted
+    | { type: "loaded"; toc: TocItem[]; meta: { title: string; authors: string[]; language: string | null }; pageCount?: number; timing?: OpenTiming }
     | { type: "relocate"; locator: Locator; percentage: number; chapter: string | null; page: { current: number; total: number } | null }
     // `changed`: the fields that changed; the host merges them into the global settings or the book's override
     | { type: "settingsChanged"; settings: ReaderSettings; scope: "global" | "book"; changed: Partial<ReaderSettings> }
@@ -146,7 +154,7 @@ export type ReaderToHost = Base &
     | { type: "menu"; visible: boolean }
     | { type: "link"; url: string }
     | { type: "error"; code: string; message: string }
-    | { type: "turnFallback"; from: TurnMode; to: TurnMode; reason: string }
+    | { type: "turnFallback"; from: TurnMode; to: TurnMode; reason: string } // no longer sent (turns need no View Transitions); hosts may drop their handler
     | { type: "openBook"; bookId: number } // open another book (next in the series, from the end page)
     | { type: "closed" }
   );

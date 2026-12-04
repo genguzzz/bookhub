@@ -64,6 +64,19 @@ export interface FormatInfo {
   extensions: string[];
 }
 
+export type LibraryStorage = "local" | "openlist";
+/** GET /api/files/{id}/link: where a client downloads a book file's bytes */
+export interface FileLink {
+  url: string;
+  /** true: signed OpenList link (302 to the storage CDN), fetch without Authorization; false: server URL, send the Bearer token */
+  direct: boolean;
+  size: number;
+  /** format of the bytes at url (TXT is served converted: "epub") */
+  format: string;
+  /** stable content id; same value as the ETag of /content */
+  etag: string;
+  expiresAt: Time | null;
+}
 export interface Library {
   id: Id;
   name: string;
@@ -72,6 +85,8 @@ export interface Library {
   watch: boolean;
   autoImport: boolean;
   namingPattern: string;
+  /** where the book files live: a folder on the server host, or an OpenList folder (no watch; scanned every 6 h) */
+  storage: LibraryStorage;
   bookCount: number;
   seriesCount: number;
   scannedAt: Time | null;

@@ -6,6 +6,7 @@ import { EmptyState, ErrorBox, FadeIn, IconButton, PillButton, Pull, SectionTitl
 import { api, type Library } from "@/lib/api";
 import { useQuery } from "@/lib/query";
 import { useSettings } from "@/lib/settings";
+import { signedInOnly } from "@/components/SignedOut";
 
 const TILE = 108;
 
@@ -52,7 +53,7 @@ function LibraryRow({ lib }: { lib: Library }) {
   );
 }
 
-export default function Home() {
+function Home() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const admin = useSettings((s) => s.userRole === "admin");
@@ -110,3 +111,5 @@ export default function Home() {
     </ScrollView>
   );
 }
+
+export default signedInOnly("首页", "登录书库服务器后，这里会显示继续阅读、最近添加和每个书库的新书。", Home);

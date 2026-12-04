@@ -4,6 +4,8 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
+	"fmt"
 	"net"
 	"net/http"
 	"os"
@@ -39,10 +41,43 @@ func main() {
 	}
 	logx.Setup(cfg.LogLevel)
 	log := logx.Logger("main")
+	if len(os.Args) > 1 && os.Args[1] == "migrate-library" {
+		if err := migrateLibrary(cfg, os.Args[2:]); err != nil {
+			log.Error("migrate-library", "err", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := run(cfg); err != nil {
 		log.Error("exit", "err", err)
 		os.Exit(1)
 	}
+}
+
+// migrateLibrary: bookhub migrate-library --library <id> --to-openlist <path>
+// Moves a local library's files into OpenList (library.MigrateToOpenList). Stop the server first.
+func migrateLibrary(cfg *config.Config, args []string) error {
+	fs := flag.NewFlagSet("migrate-library", flag.ContinueOnError)
+	id := fs.Int64("library", 0, "library id")
+	to := fs.String("to-openlist", "", "OpenList folder, e.g. /115/书库/书籍")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *id <= 0 || *to == "" {
+		fs.Usage()
+		return errors.New("--library and --to-openlist are required")
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	database, err := db.Open(cfg.Path("bookhub.db"))
+	if err != nil {
+		return err
+	}
+	defer database.Close()
+	if err := db.Migrate(ctx, database); err != nil {
+		return err
+	}
+	return library.MigrateToOpenList(ctx, cfg, database, *id, *to, func(f string, a ...any) { fmt.Printf(f+"\n", a...) })
 }
 
 func run(cfg *config.Config) error {

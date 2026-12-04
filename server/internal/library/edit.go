@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"time"
 
@@ -254,12 +253,23 @@ func (m *Manager) purge(ctx context.Context, id int64, deleteFiles bool) error {
 	if err != nil {
 		return err
 	}
-	if deleteFiles {
+	if deleteFiles && len(fs) > 0 {
+		st, err := m.storageOf(ctx, &fs[0])
+		if err != nil {
+			return err
+		}
 		for _, f := range fs {
-			if err := os.RemoveAll(f.Path); err != nil && !os.IsNotExist(err) {
+			if err := st.remove(ctx, f.Path); err != nil {
+				var ue *model.UserError
+				if errors.As(err, &ue) {
+					return err
+				}
 				return model.Errorf(model.CodeInternal, "未能删除文件：%s", f.Path).Wrap(err)
 			}
-			log.Info("file deleted", "path", f.Path, "book", id)
+			if st.kind() == StorageOpenList {
+				m.dropCached(f)
+			}
+			log.Info("file deleted", "path", f.Path, "book", id, "storage", st.kind())
 		}
 	}
 	m.publishBook(ctx, id, "removed")
@@ -698,25 +708,24 @@ func (m *Manager) runRefresh(ctx context.Context, h *tasks.Handle, raw json.RawM
 	if err != nil {
 		return err
 	}
+	st := m.storageFor(l)
 	var paths []string
-	for _, f := range fs {
-		if exists(f.Path) {
-			paths = append(paths, f.Path)
-		}
-	}
 	lock := m.lockScan(l.ID)
 	lock.Lock()
 	var cands []candidate
 	known := map[string]*knownFile{}
+	present := map[string]bool{}
 	for _, f := range fs {
-		st, err := os.Stat(f.Path)
+		c, err := st.stat(ctx, f.Path)
 		if err != nil {
 			continue
 		}
-		cands = append(cands, candidate{path: f.Path, size: st.Size(), mtime: st.ModTime().Unix(), folder: st.IsDir()})
+		paths = append(paths, f.Path)
+		present[f.Path] = true
+		cands = append(cands, c)
 		known[f.Path] = &knownFile{id: f.ID, bookID: f.BookID, path: f.Path, size: f.Size, mtime: f.Mtime, pmd5: f.PartialMD5, status: f.Status}
 	}
-	res, err := m.reconcile(ctx, l, cands, known, true, nil, h)
+	res, err := m.reconcile(ctx, l, st, func(p string) bool { return present[p] }, cands, known, true, nil, h)
 	lock.Unlock()
 	if err != nil {
 		return err

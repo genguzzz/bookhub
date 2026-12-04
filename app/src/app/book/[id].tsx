@@ -12,7 +12,7 @@ import { bookActions } from "@/components/BookMenu";
 import { Chip, ErrorBox, FadeIn, Group, ListItem, PillButton, Press, ProgressBar, Row, Screen, SectionTitle, Sheet, Skeleton, TopBar, styles, tap, toast, toastError } from "@/components/ui";
 import { api, coverSource, type Book, type Candidate, type MetadataField, type ProviderResult } from "@/lib/api";
 import { invalidate, mutate, useQuery } from "@/lib/query";
-import { canKeepOffline, cancelOffline, keepOffline, offlineSupported, removeOffline, useOffline } from "@/lib/offline";
+import { bookMeta, cacheSupported, canCache, cancelDownload, download, removeBook, useCachedBook } from "@/lib/bookCache";
 import { ROLE_LABEL, ago, date, pct, size } from "@/lib/format";
 import { colors, radius } from "@/lib/theme";
 import { useSettings } from "@/lib/settings";
@@ -62,29 +62,29 @@ function HeroSkeleton() {
 }
 
 function OfflineButton({ book }: { book: Book }) {
-  const { entry, progress } = useOffline(book.id);
-  const file = book.files.find(canKeepOffline);
-  if (!offlineSupported || !file) return null;
+  const { entry, pinned, progress } = useCachedBook(book.id);
+  const file = book.files.find(canCache);
+  if (!cacheSupported || !file) return null;
   if (progress) {
     return (
-      <Press onPress={() => cancelOffline(book.id)} label="取消下载" style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colors.cardMuted, borderWidth: 1, borderColor: colors.border }}>
+      <Press onPress={() => cancelDownload(book.id)} label="取消下载" style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colors.cardMuted, borderWidth: 1, borderColor: colors.border }}>
         <Text style={{ fontSize: 11, fontWeight: "700", color: colors.primary }}>{progress.total ? pct(progress.done / progress.total) : "…"}</Text>
       </Press>
     );
   }
   return (
     <Press
-      label={entry ? "已下载到本机" : "下载到本机"}
+      label={pinned ? "已下载到本机" : "下载到本机"}
       onPress={() => {
-        if (entry) {
-          toast("已在本机", `${size(entry.size)} · 没有网络时也能读`, { label: "删除本机副本", onPress: () => { removeOffline(book.id); toast("已删除本机副本"); } });
+        if (pinned && entry) {
+          toast("已在本机", `${size(entry.size)} · 没有网络时也能读`, { label: "删除本机副本", onPress: () => { removeBook(book.id); toast("已删除本机副本"); } });
           return;
         }
-        void keepOffline(book, file).then(() => toast("已下载到本机", book.title), (e: unknown) => toastError("未能下载到本机", e));
+        void download(bookMeta(book), file, { pin: true }).then(() => toast("已下载到本机", book.title), (e: unknown) => toastError("未能下载到本机", e));
       }}
       style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colors.cardMuted, borderWidth: 1, borderColor: colors.border }}
     >
-      <Ionicons name={entry ? "checkmark-circle" : "arrow-down-circle-outline"} size={24} color={entry ? colors.success : colors.text} />
+      <Ionicons name={pinned ? "checkmark-circle" : "arrow-down-circle-outline"} size={24} color={pinned ? colors.success : colors.text} />
     </Press>
   );
 }

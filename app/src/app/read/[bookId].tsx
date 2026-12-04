@@ -1,13 +1,17 @@
-// Reader for a library book: loads the book, the chosen file, progress, annotations and reader settings,
-// then hands them to the reader bundle (components/reader/ReaderHost.tsx). `?fileId=` picks a format;
-// `?offline=1` opens the copy on this phone.
+// Reader for a library book. A copy on this phone (lib/bookCache.ts) opens at once from the cached book, settings,
+// progress and notes, and the server is asked afterwards (`sync`: newer progress from another device, notes,
+// settings, a changed file). Without a copy the book's data is fetched, the file is downloaded once (with
+// progress) and opened from the phone. Comic page sets that stay on the server use cached pages. `?fileId=` picks
+// a format. Web (automated testing) reads straight from the server.
 import { useCallback } from "react";
 import { useLocalSearchParams } from "expo-router";
-import { DEFAULT_READER_SETTINGS, type OpenBook, type ReaderSettings } from "@shared/reader-protocol";
-import { ReaderHost, type Prepared } from "@/components/reader/ReaderHost";
-import { api, type Annotation, type Book, type BookFile, type Progress } from "@/lib/api";
+import { DEFAULT_READER_SETTINGS, type Locator, type OpenBook, type ReaderSettings } from "@shared/reader-protocol";
+import { ReaderHost, type PrepareCtx, type Prepared, type SyncResult } from "@/components/reader/ReaderHost";
+import { api, deviceName, type Annotation, type Book, type BookFile, type Progress } from "@/lib/api";
 import { getCached, mutate } from "@/lib/query";
-import { offlineEntry } from "@/lib/offline";
+import {
+  bookMeta, cacheSupported, cachePages, canCache, cachedFor, coverUri, download, fileUri, pendingFor, revalidate, touch, type CachedFile,
+} from "@/lib/bookCache";
 
 // Which file opens when a book has several formats (text first, PDF last).
 const PREFERRED = ["epub", "azw3", "mobi", "fb2", "fbz", "txt", "cbz", "cbr", "cb7", "pdf"];
@@ -20,67 +24,119 @@ function pickFile(files: BookFile[], fileId?: number): BookFile {
 }
 
 async function nextInSeries(book: Book): Promise<OpenBook["next"]> {
-  if (!book.series) return null;
+  if (!book.series || book.kind !== "comic") return null;
   const s = await api.series(book.series.id);
   const i = s.books.findIndex((b) => b.id === book.id);
   const n = i >= 0 ? s.books[i + 1] : undefined;
   return n ? { bookId: n.id, title: n.title } : null;
 }
 
+/** Where to open: this phone's unsent progress or the server's, whichever is newer, for this file. */
+function startAt(bookId: number, fileId: number, progress: Progress | null | undefined): { locator?: Locator; at: string } {
+  const pending = pendingFor(bookId);
+  const mine = pending?.fileId === fileId ? pending : undefined;
+  const theirs = progress?.fileId === fileId ? progress : undefined;
+  if (mine && (!theirs || mine.updatedAt >= theirs.updatedAt)) return { locator: mine.locator, at: mine.updatedAt };
+  return theirs ? { locator: theirs.locator, at: theirs.updatedAt } : { at: "" };
+}
+
+const globalOf = (rs: ReaderSettings | null | undefined): ReaderSettings => ({ ...DEFAULT_READER_SETTINGS, ...(rs ?? {}) });
+
+/** Fetch everything the reader shows and keep it for the next (offline) open. */
+async function fetchBookData(bookId: number) {
+  const [book, progress, annotations, rs, over] = await Promise.all([
+    api.book(bookId), api.progress(bookId), api.annotations(bookId), api.readerSettings(), api.bookReaderSettings(bookId),
+  ]);
+  // `global` is null until the user saves once; defaults fill fields older saves lack
+  const global = globalOf(rs.global);
+  mutate(`book:${bookId}`, () => book);
+  mutate(`book:${bookId}:progress`, () => progress);
+  mutate(`book:${bookId}:notes`, () => annotations);
+  mutate("readerSettings", () => global);
+  mutate(`book:${bookId}:readerOverride`, () => over.override);
+  return { book, progress, annotations, global, override: over.override };
+}
+
 export default function ReadBook() {
-  const params = useLocalSearchParams<{ bookId: string; fileId?: string; offline?: string }>();
+  const params = useLocalSearchParams<{ bookId: string; fileId?: string }>();
   const bookId = Number(params.bookId);
   const fileParam = params.fileId ? Number(params.fileId) : undefined;
   const cachedBook = getCached<Book>(`book:${bookId}`);
 
-  const prepare = useCallback(async (offline: boolean): Promise<Prepared> => {
-    if (offline) {
-      const e = offlineEntry(bookId);
-      if (!e) throw new Error("这本书没有下载到本机");
-      const global = getCached<ReaderSettings>("readerSettings") ?? DEFAULT_READER_SETTINGS;
-      const progress = getCached<Progress | null>(`book:${bookId}:progress`);
-      const locator = e.pending?.locator ?? (progress?.fileId === e.fileId ? progress.locator : undefined);
-      return {
-        // CBZ opens through foliate's comic-book support offline: the comic engine needs the server's page API
-        book: { bookId, fileId: e.fileId, title: e.title, format: e.format, engine: e.engine === "comic" ? "foliate" : e.engine, url: e.uri, direction: e.direction, next: null },
-        locator, settings: global, globalSettings: global, override: null, annotations: getCached<Annotation[]>(`book:${bookId}:notes`) ?? [], coverUri: e.coverUri, offline: true,
-      };
-    }
-    const [book, progress, annotations, rs, over] = await Promise.all([
-      api.book(bookId), api.progress(bookId), api.annotations(bookId), api.readerSettings(), api.bookReaderSettings(bookId),
-    ]);
-    mutate(`book:${bookId}`, () => book);
-    mutate(`book:${bookId}:progress`, () => progress);
-    mutate(`book:${bookId}:notes`, () => annotations);
-    // `global` is null until the user saves once; defaults fill fields older saves lack
-    const global: ReaderSettings = { ...DEFAULT_READER_SETTINGS, ...(rs.global ?? {}) };
-    mutate("readerSettings", () => global);
-    const file = pickFile(book.files, fileParam);
+  const prepare = useCallback(async (ctx: PrepareCtx): Promise<Prepared> => {
+    const local = cacheSupported ? cachedFor(bookId, fileParam) : undefined;
+    if (local) return fromPhone(bookId, local);
+
+    const d = await fetchBookData(bookId);
+    const file = pickFile(d.book.files, fileParam);
+    const start = startAt(bookId, file.id, d.progress);
+    const next = await nextInSeries(d.book).catch(() => null);
+    mutate(`book:${bookId}:next`, () => next);
+    let url: string | null = null;
     let pages: OpenBook["pages"];
-    if (file.engine === "comic") {
+    let engine = file.engine;
+    let format = file.format;
+    const link = cacheSupported && canCache(file) ? await api.fileLink(file.id) : null;
+    // a CBZ from a far server opens sooner page by page; from cloud storage the whole file is quick
+    if (link && (file.engine !== "comic" || link.direct)) {
+      ctx.onProgress({ done: 0, total: link.size || file.size });
+      const e = await download(bookMeta(d.book), file, { link, onProgress: ctx.onProgress });
+      if (ctx.cancelled()) throw new Error("已取消");
+      touch(e);
+      url = fileUri(e);
+      engine = e.engine;
+      format = e.format;
+    } else if (file.engine === "comic") {
       const fp = await api.filePages(file.id);
-      pages = { count: fp.count, url: api.pageUrlTemplate(file.id) };
+      const tpl = api.pageUrlTemplate(file.id);
+      const list = Array.from({ length: fp.count }, (_, i) => ({ index: i, url: tpl.replace("{index}", String(i)) }));
+      pages = cacheSupported ? { pages: await cachePages(`f${file.id}`, list, start.locator?.type === "page" ? start.locator.page : 0) } : { count: fp.count, url: tpl };
+    } else {
+      url = api.fileContentUrl(file.id); // web
     }
-    const e = offlineEntry(bookId);
-    const pending = e?.pending && e.pending.fileId === file.id ? e.pending : undefined;
-    const serverNewer = pending && progress && progress.updatedAt > pending.updatedAt;
-    const locator = pending && !serverNewer ? pending.locator : progress?.fileId === file.id ? progress.locator : undefined;
     return {
-      book: {
-        bookId, fileId: file.id, title: book.title, format: file.format, engine: file.engine,
-        url: file.engine === "comic" ? null : api.fileContentUrl(file.id), pages, direction: book.readingDirection,
-        next: book.kind === "comic" ? await nextInSeries(book).catch(() => null) : null,
-      },
-      locator,
-      serverProgress: pending && serverNewer ? progress ?? undefined : undefined,
-      settings: { ...global, ...(over.override ?? {}) },
-      globalSettings: global,
-      override: over.override,
-      annotations,
-      cover: book.cover,
-      offline: false,
+      book: { bookId, fileId: file.id, title: d.book.title, format, engine, url, pages, direction: d.book.readingDirection, next },
+      locator: start.locator,
+      settings: { ...d.global, ...(d.override ?? {}) },
+      globalSettings: d.global,
+      override: d.override,
+      annotations: d.annotations,
+      cover: d.book.cover,
+      local: false,
     };
   }, [bookId, fileParam]);
 
-  return <ReaderHost bookId={bookId} title={cachedBook?.title ?? offlineEntry(bookId)?.title ?? ""} prepare={prepare} initialOffline={params.offline === "1"} />;
+  return <ReaderHost bookId={bookId} title={cachedBook?.title ?? cachedFor(bookId)?.title ?? ""} prepare={prepare} />;
+}
+
+/** Open the copy on this phone from what the app already knows; `sync` asks the server once the book is shown. */
+function fromPhone(bookId: number, local: CachedFile): Prepared {
+  touch(local);
+  const global = globalOf(getCached<ReaderSettings>("readerSettings"));
+  const override = getCached<Partial<ReaderSettings> | null>(`book:${bookId}:readerOverride`) ?? null;
+  const start = startAt(bookId, local.fileId, getCached<Progress | null>(`book:${bookId}:progress`));
+  const book = getCached<Book>(`book:${bookId}`);
+  const sync = async (): Promise<SyncResult> => {
+    const d = await fetchBookData(bookId);
+    const file = d.book.files.find((f) => f.id === local.fileId);
+    if (file) void revalidate(local, bookMeta(d.book), file);
+    const p = d.progress;
+    const newer = p && p.fileId === local.fileId && p.updatedAt > start.at && p.device !== deviceName ? p : undefined;
+    return { progress: newer, annotations: d.annotations, global: d.global, override: d.override };
+  };
+  return {
+    book: {
+      bookId, fileId: local.fileId, title: local.title, format: local.format, engine: local.engine, url: fileUri(local), direction: local.direction,
+      next: getCached<OpenBook["next"]>(`book:${bookId}:next`) ?? null,
+    },
+    locator: start.locator,
+    settings: { ...global, ...(override ?? {}) },
+    globalSettings: global,
+    override,
+    annotations: getCached<Annotation[]>(`book:${bookId}:notes`) ?? [],
+    cover: book?.cover,
+    coverUri: coverUri(local),
+    local: true,
+    sync,
+  };
 }

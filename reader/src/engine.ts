@@ -1,6 +1,7 @@
 // What main.ts and the UI need from an engine (text = foliate-js, comic = our page viewer, also used for PDF).
 import type { Annotation } from "@shared/api-types";
-import type { Locator, OpenBook, ReaderSettings, TocItem } from "@shared/reader-protocol";
+import type { Locator, OpenBook, OpenTiming, ReaderSettings, TocItem } from "@shared/reader-protocol";
+export type { OpenTiming };
 
 export interface Relocation {
   locator: Locator;
@@ -76,12 +77,44 @@ export interface Engine {
   bookmarksHere(list: Annotation[]): Annotation[];
   clearSelection?(): void;
   resize?(): void;
+  /** Set by open(): where the time went. */
+  timing?: OpenTiming | null;
   destroy(): void;
 }
 
 /** Request headers for book files: Bearer in the app, cookie on the web. */
 export function authHeaders(auth?: { header: string }): HeadersInit {
   return auth?.header ? { authorization: auth.header } : {};
+}
+
+
+/**
+ * The book file as a Blob. `file:` URLs (the app's local copy) are read with XMLHttpRequest, which WKWebView allows
+ * for file pages with file access (fetch() does not take file: URLs); `blob:`, `data:` and http(s) use fetch.
+ * `auth` is sent when the host gave it; cookies only go to the reader's own origin (direct links are cross-origin).
+ */
+export async function loadBytes(url: string, auth?: { header: string }): Promise<Blob> {
+  if (url.startsWith("file:")) {
+    return new Promise((resolve, reject) => {
+      const x = new XMLHttpRequest();
+      x.open("GET", url);
+      x.responseType = "blob";
+      x.onload = () => {
+        if ((x.status === 200 || x.status === 0) && x.response instanceof Blob && x.response.size > 0) resolve(x.response);
+        else reject(new ReaderError("local_file", `未能读取本机的书籍文件（${x.status || "空文件"}）`));
+      };
+      x.onerror = () => reject(new ReaderError("local_file", "未能读取本机的书籍文件"));
+      x.send();
+    });
+  }
+  let res: Response;
+  try {
+    res = await fetch(url, { headers: authHeaders(auth), credentials: "same-origin" });
+  } catch (e) {
+    throw new ReaderError("network", `未能下载书籍文件：${(e as Error).message}`);
+  }
+  if (!res.ok) throw new ReaderError("download_failed", `未能下载书籍文件（HTTP ${res.status}）`);
+  return res.blob();
 }
 
 export class ReaderError extends Error {

@@ -91,6 +91,9 @@ jobs:
       - name: Install JS deps
         run: npm ci
 
+      - name: Reader bundle (shipped with the app, docs/READER.md §2)
+        run: ./scripts/sync-reader.sh --build
+
       - name: Typecheck
         run: npx tsc --noEmit
 

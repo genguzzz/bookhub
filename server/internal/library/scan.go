@@ -20,9 +20,10 @@ import (
 	"bookhub/internal/tasks"
 )
 
-// candidate is a book file (or image folder) found on disk.
+// candidate is a book file (or image folder) found in a library's storage.
 type candidate struct {
-	path   string
+	path   string // path in the storage (a local path, or an OpenList path)
+	local  string // readable local copy, resolved by storage.local before reading ("" = not yet)
 	size   int64
 	mtime  int64
 	folder bool
@@ -67,7 +68,7 @@ func (r *scanResult) summary() string {
 }
 
 // scanDir scans the library (dir "" = whole library, else that folder recursively).
-func (m *Manager) scanDir(ctx context.Context, l *libRow, dir string, full bool, h *tasks.Handle) (*scanResult, error) {
+func (m *Manager) scanDir(ctx context.Context, l *libRow, dir string, full, refresh bool, h *tasks.Handle) (*scanResult, error) {
 	lock := m.lockScan(l.ID)
 	lock.Lock()
 	defer lock.Unlock()
@@ -81,15 +82,28 @@ func (m *Manager) scanDir(ctx context.Context, l *libRow, dir string, full bool,
 	if h != nil {
 		h.Message("正在查找文件")
 	}
-	cands, err := walkLibrary(l, scope)
+	st := m.storageFor(l)
+	cands, err := st.walk(ctx, l, scope, refresh)
 	if err != nil {
+		var ue *model.UserError
+		if errors.As(err, &ue) {
+			return nil, err
+		}
 		return nil, model.Errorf(model.CodeInternal, "无法读取文件夹：%s", scope).Wrap(err)
 	}
 	known, err := m.knownFiles(ctx, l.ID, scope)
 	if err != nil {
 		return nil, err
 	}
-	res, err := m.reconcile(ctx, l, cands, known, full, nil, h)
+	existsFn := exists
+	if st.kind() == StorageOpenList { // the listing is authoritative for the scope: no call per file
+		listed := map[string]bool{}
+		for _, c := range cands {
+			listed[c.path] = true
+		}
+		existsFn = func(p string) bool { return listed[p] }
+	}
+	res, err := m.reconcile(ctx, l, st, existsFn, cands, known, full, nil, h)
 	if err != nil {
 		return nil, err
 	}
@@ -191,9 +205,11 @@ func (m *Manager) knownFiles(ctx context.Context, libID int64, scope string) (ma
 	return out, rows.Err()
 }
 
-// reconcile brings the DB in line with the candidates found on disk. hints maps a new file path to
-// the book it must be attached to (import as another format of a book).
-func (m *Manager) reconcile(ctx context.Context, l *libRow, cands []candidate, known map[string]*knownFile, full bool, hints map[string]int64, h *tasks.Handle) (*scanResult, error) {
+// reconcile brings the DB in line with the candidates found in storage. hints maps a new file path to
+// the book it must be attached to (import as another format of a book). existsFn tells whether a
+// known path still exists (missing / move detection).
+func (m *Manager) reconcile(ctx context.Context, l *libRow, st storage, existsFn func(string) bool, cands []candidate, known map[string]*knownFile, full bool, hints map[string]int64, h *tasks.Handle) (*scanResult, error) {
+	remote := st.kind() == StorageOpenList
 	res := &scanResult{series: map[int64]bool{}}
 	seen := map[string]bool{}
 	var fresh, changed []candidate
@@ -204,7 +220,8 @@ func (m *Manager) reconcile(ctx context.Context, l *libRow, cands []candidate, k
 			continue
 		}
 		seen[c.path] = true
-		if full || k.size != c.size || k.mtime != c.mtime || k.status != "ok" {
+		// remote mtimes are not reliable: a remote file changed when its size did
+		if full || k.size != c.size || (!remote && k.mtime != c.mtime) || k.status != "ok" {
 			changed = append(changed, c)
 		}
 	}
@@ -219,17 +236,23 @@ func (m *Manager) reconcile(ctx context.Context, l *libRow, cands []candidate, k
 	}
 	touched := map[int64]bool{}
 	movedRows := map[int64]bool{}
+	var err error
 	for _, c := range fresh {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		step(c.path)
+		if c.local, err = st.local(ctx, c); err != nil {
+			log.Warn("scan: cannot read file", "path", c.path, "err", err)
+			res.failed++
+			continue
+		}
 		pmd5, err := partialMD5(c)
 		if err != nil {
 			log.Warn("scan: cannot read file", "path", c.path, "err", err)
 			continue
 		}
-		if rowID, bookID, err := m.tryMove(ctx, l, c, pmd5); err != nil {
+		if rowID, bookID, err := m.tryMove(ctx, l, c, pmd5, existsFn); err != nil {
 			return nil, err
 		} else if rowID > 0 {
 			movedRows[rowID] = true
@@ -254,6 +277,11 @@ func (m *Manager) reconcile(ctx context.Context, l *libRow, cands []candidate, k
 		}
 		step(c.path)
 		k := known[c.path]
+		if c.local, err = st.local(ctx, c); err != nil {
+			log.Warn("scan: cannot read file", "path", c.path, "err", err)
+			res.failed++
+			continue
+		}
 		pmd5, err := partialMD5(c)
 		if err != nil {
 			log.Warn("scan: cannot read file", "path", c.path, "err", err)
@@ -272,7 +300,7 @@ func (m *Manager) reconcile(ctx context.Context, l *libRow, cands []candidate, k
 	// files that disappeared (rows moved above now point at their new path)
 	gone := map[int64]bool{}
 	for p, k := range known {
-		if seen[p] || k.status == "missing" || movedRows[k.id] || exists(p) {
+		if seen[p] || k.status == "missing" || movedRows[k.id] || existsFn(p) {
 			continue
 		}
 		if _, err := m.db.ExecContext(ctx, `UPDATE book_file SET status = 'missing' WHERE id = ?`, k.id); err != nil {
@@ -335,15 +363,16 @@ func uniq(ids []int64) []int64 {
 
 // partialMD5 is KOReader's document hash (also our move detector together with the size):
 // MD5 over 1 KiB samples at offsets 256 << 2i. Image folders hash their page names and sizes.
+// Reads c.local.
 func partialMD5(c candidate) (string, error) {
 	h := md5.New()
 	if c.folder {
-		names, err := formats.FolderImages(c.path)
+		names, err := formats.FolderImages(c.local)
 		if err != nil {
 			return "", err
 		}
 		for _, n := range names {
-			st, err := os.Stat(filepath.Join(c.path, n))
+			st, err := os.Stat(filepath.Join(c.local, n))
 			if err != nil {
 				return "", err
 			}
@@ -351,7 +380,7 @@ func partialMD5(c candidate) (string, error) {
 		}
 		return hex.EncodeToString(h.Sum(nil)), nil
 	}
-	f, err := os.Open(c.path)
+	f, err := os.Open(c.local)
 	if err != nil {
 		return "", err
 	}
@@ -394,7 +423,7 @@ func FileMD5(p string) (string, error) {
 
 // tryMove matches a new file against a vanished file of the same library (same partial MD5 + size):
 // the row is moved so progress, annotations and edits survive.
-func (m *Manager) tryMove(ctx context.Context, l *libRow, c candidate, pmd5 string) (int64, int64, error) {
+func (m *Manager) tryMove(ctx context.Context, l *libRow, c candidate, pmd5 string, existsFn func(string) bool) (int64, int64, error) {
 	rows, err := m.db.QueryContext(ctx, `SELECT id, book_id, path FROM book_file WHERE library_id = ? AND partial_md5 = ? AND size = ? AND path != ?`, l.ID, pmd5, c.size, c.path)
 	if err != nil {
 		return 0, 0, err
@@ -407,7 +436,7 @@ func (m *Manager) tryMove(ctx context.Context, l *libRow, c candidate, pmd5 stri
 	for rows.Next() {
 		var r row
 		rows.Scan(&r.id, &r.book, &r.path)
-		if !exists(r.path) && match == nil {
+		if match == nil && !existsFn(r.path) {
 			match = &r
 		}
 	}
@@ -434,12 +463,13 @@ type analysis struct {
 	coverID  int64
 }
 
+// analyse reads c.local (resolved by the caller).
 func (m *Manager) analyse(ctx context.Context, c candidate, wantCover bool) analysis {
 	var a analysis
 	if c.folder {
 		a.format = formats.ByID("folder")
 	} else {
-		f, err := formats.Detect(c.path)
+		f, err := formats.Detect(c.local)
 		if err != nil {
 			a.errMsg = model.AsUserError(err).Message
 			a.formatID = strings.TrimPrefix(strings.ToLower(filepath.Ext(c.path)), ".")
@@ -452,7 +482,7 @@ func (m *Manager) analyse(ctx context.Context, c candidate, wantCover bool) anal
 		a.format = f
 	}
 	a.formatID = a.format.ID
-	e, err := a.format.Extract(c.path)
+	e, err := a.format.Extract(c.local)
 	if err != nil {
 		log.Warn("metadata extraction failed", "path", c.path, "format", a.formatID, "err", err)
 		a.errMsg = "无法读取文件内容：" + err.Error()
@@ -465,10 +495,10 @@ func (m *Manager) analyse(ctx context.Context, c candidate, wantCover bool) anal
 	return a
 }
 
-// findCover: embedded cover, else an image next to the book (cover.jpg / <stem>.jpg).
+// findCover: embedded cover, else an image next to the book (cover.jpg / <stem>.jpg; local storage only).
 func (m *Manager) findCover(ctx context.Context, c candidate, f *formats.Format) int64 {
 	if f.Cover != nil {
-		data, ext, err := f.Cover(c.path)
+		data, ext, err := f.Cover(c.local)
 		if err == nil {
 			id, err := m.covers.Save(ctx, data, ext, "embedded")
 			if err == nil {
@@ -479,7 +509,7 @@ func (m *Manager) findCover(ctx context.Context, c candidate, f *formats.Format)
 			log.Warn("cover extraction failed", "path", c.path, "err", err)
 		}
 	}
-	if c.folder {
+	if c.folder || c.local != c.path {
 		return 0
 	}
 	dir := filepath.Dir(c.path)
@@ -846,23 +876,28 @@ func (m *Manager) ScanFolder(ctx context.Context, libraryID int64, dir string) e
 	if dir == l.RootPath {
 		dir = ""
 	}
-	_, err = m.scanDir(ctx, l, dir, false, nil)
+	_, err = m.scanDir(ctx, l, dir, false, false, nil)
 	return err
 }
 
-// scanPaths imports specific files (ingest): exact paths, optional book hints.
-func (m *Manager) scanPaths(ctx context.Context, l *libRow, paths []string, hints map[string]int64) (*scanResult, error) {
+// scanPaths imports specific files (ingest): exact paths (stated by the caller, or stat'ed here),
+// optional book hints.
+func (m *Manager) scanPaths(ctx context.Context, l *libRow, paths []candidate, hints map[string]int64) (*scanResult, error) {
 	lock := m.lockScan(l.ID)
 	lock.Lock()
 	defer lock.Unlock()
+	st := m.storageFor(l)
 	var cands []candidate
 	known := map[string]*knownFile{}
-	for _, p := range paths {
-		st, err := os.Stat(p)
-		if err != nil {
-			return nil, err
+	for _, c := range paths {
+		p := c.path
+		if c.local == "" { // not stated by the caller
+			var err error
+			if c, err = st.stat(ctx, p); err != nil {
+				return nil, err
+			}
 		}
-		cands = append(cands, candidate{path: p, size: st.Size(), mtime: st.ModTime().Unix(), folder: st.IsDir()})
+		cands = append(cands, c)
 		k, err := m.knownFiles(ctx, l.ID, p)
 		if err != nil {
 			return nil, err
@@ -871,5 +906,5 @@ func (m *Manager) scanPaths(ctx context.Context, l *libRow, paths []string, hint
 			known[p] = kf
 		}
 	}
-	return m.reconcile(ctx, l, cands, known, false, hints, nil)
+	return m.reconcile(ctx, l, st, func(p string) bool { return st.exists(ctx, p) }, cands, known, false, hints, nil)
 }

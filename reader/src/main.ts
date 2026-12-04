@@ -6,7 +6,6 @@ import { ComicEngine } from "./comic";
 import type { Engine, EngineContext, EngineEvents, Relocation, SearchHit, SelectionInfo } from "./engine";
 import { TextEngine } from "./text";
 import { effectiveTheme, THEMES } from "./themes";
-import { viewTransitionsSupported } from "./turn/vtTurn";
 import { Chrome, type ReaderApi } from "./ui";
 
 const VERSION = "0.2.0";
@@ -31,6 +30,8 @@ class Reader implements ReaderApi {
   private bookTitle = "";
   private wakeLock: WakeLockSentinel | null = null;
   private opening = 0;
+  private openAt = 0;
+  private loadedInfo: Parameters<EngineEvents["loaded"]>[0] | null = null;
   bookScope = false;
 
   constructor(mount: HTMLElement) {
@@ -108,6 +109,8 @@ class Reader implements ReaderApi {
 
   private async start(m: OpenMsg, locator?: Locator) {
     const my = ++this.opening;
+    this.openAt = performance.now();
+    this.loadedInfo = null;
     this.engine?.destroy();
     this.engine = null;
     this.open = m;
@@ -141,15 +144,15 @@ class Reader implements ReaderApi {
       fx: this.chrome.fx,
       events: this.events(),
     };
-    const engine: Engine = m.book.engine === "foliate" ? new TextEngine(ctx) : new ComicEngine(ctx);
-    this.engine = engine;
-    this.checkTurnMode();
     try {
+      const engine: Engine = m.book.engine === "foliate" ? new TextEngine(ctx) : new ComicEngine(ctx);
+      this.engine = engine;
       await engine.open(start);
       if (my !== this.opening) return;
       engine.setAnnotations(this.notes);
       this.chrome.hideLoading();
       this.applySettings();
+      this.firstPage(engine, my);
       if (server && start && Math.abs(server.locator.fraction - start.fraction) > 0.005 && server.locator !== start) this.offerJump(server);
       this.updateWakeLock();
       if (this.platformName === "ios") send({ type: "brightness", value: this.s.brightness });
@@ -168,7 +171,7 @@ class Reader implements ReaderApi {
       relocate: (r) => this.onRelocate(r),
       loaded: (info) => {
         if (info.title && this.open?.book.engine === "foliate") this.chrome.setTitle(info.title);
-        send({ type: "loaded", toc: info.toc, meta: { title: info.title, authors: info.authors, language: info.language }, pageCount: info.pageCount });
+        this.loadedInfo = info; // sent with the timing once the first page is painted
       },
       tap: (zone) => this.onTap(zone),
       selection: (sel) => (sel ? this.chrome.showSelection(sel) : this.chrome.selectionCleared()),
@@ -203,16 +206,19 @@ class Reader implements ReaderApi {
     this.engine?.applySettings(this.s, this.colors());
   }
 
-  /** Text page turns need View Transitions; without them the reader says so and switches to 无动画. */
-  private checkTurnMode() {
-    if (this.open?.book.engine !== "foliate") return;
-    const m = this.s.turnMode;
-    if ((m === "curl" || m === "slide" || m === "cover") && !viewTransitionsSupported()) {
-      const to = "none" as const;
-      this.chrome.toast("此设备不支持翻页动画，已切换为无动画翻页");
-      send({ type: "turnFallback", from: m, to, reason: "View Transitions API unavailable" });
-      this.setSettings({ ...this.s, turnMode: to });
-    }
+  /** After the first page has painted: mark it, log where the time went and send `loaded`. */
+  private firstPage(engine: Engine, my: number) {
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (my !== this.opening) return;
+        const firstPageMs = Math.round(performance.now() - this.openAt);
+        performance.mark("bh:first-page");
+        const timing = { ...engine.timing, firstPageMs };
+        console.info(`[reader] first page in ${firstPageMs} ms`, timing);
+        const info = this.loadedInfo;
+        if (info) send({ type: "loaded", toc: info.toc, meta: { title: info.title, authors: info.authors, language: info.language }, pageCount: info.pageCount, timing });
+      }),
+    );
   }
 
   settings() {
@@ -228,7 +234,6 @@ class Reader implements ReaderApi {
     if (!Object.keys(changed).length) return;
     this.s = next;
     this.applySettings();
-    if ("turnMode" in changed) this.checkTurnMode();
     if ("keepAwake" in changed) this.updateWakeLock();
     if ("brightness" in changed && this.platformName === "ios") send({ type: "brightness", value: next.brightness });
     send({ type: "settingsChanged", settings: next, scope: comicAuto || this.bookScope ? "book" : "global", changed });

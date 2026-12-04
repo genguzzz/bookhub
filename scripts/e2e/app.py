@@ -27,7 +27,12 @@ with sync_playwright() as pw:
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.on("console", lambda m: m.type == "error" and errs.append(m.text[:200]))
     def login():
-        pg.goto(APP + "/"); pg.wait_for_timeout(5000)
+        # no login gate: signed out, 首页 shows 去设置登录 → 我的 → 账号与服务器
+        pg.goto(APP + "/"); pg.get_by_text("去设置登录").first.wait_for(timeout=20000)
+        pg.screenshot(path=f"{SHOT}/app-signed-out.png")
+        pg.get_by_text("去设置登录").first.click()
+        pg.get_by_text("服务器可以连接").first.wait_for(timeout=15000)
+        pg.screenshot(path=f"{SHOT}/app-account.png")
         pg.get_by_placeholder("用户名").fill("admin")
         pg.get_by_placeholder("密码").fill("bookhub-dev")
         pg.get_by_text("登录", exact=True).last.click()

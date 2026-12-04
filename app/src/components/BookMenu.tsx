@@ -6,7 +6,7 @@ import { ActionSheet, type SheetAction } from "./ActionSheet";
 import { toast, toastError } from "./ui";
 import { api, type BookSummary } from "@/lib/api";
 import { invalidate } from "@/lib/query";
-import { canKeepOffline, keepOffline, offlineEntry, offlineSupported, removeOffline } from "@/lib/offline";
+import { bookMeta, cacheSupported, canCache, download, removeBook, isPinned } from "@/lib/bookCache";
 import { authors } from "@/lib/format";
 
 let current: BookSummary | null = null;
@@ -27,20 +27,20 @@ export function bookActions(b: BookSummary, opts: { detail?: boolean } = {}): Sh
   } else {
     acts.push({ label: "标为已读", icon: "checkmark-done-outline", run: async () => { await api.setFinished(b.id, true); invalidate(`book:${b.id}`); invalidate("home"); invalidate("books"); toast("已标为已读", b.title); } });
   }
-  if (offlineSupported) {
-    if (offlineEntry(b.id)) {
-      acts.push({ label: "删除本机副本", icon: "trash-bin-outline", note: "书库里的书不受影响", run: () => { removeOffline(b.id); toast("已删除本机副本", b.title); } });
+  if (cacheSupported) {
+    if (isPinned(b.id)) {
+      acts.push({ label: "删除本机副本", icon: "trash-bin-outline", note: "书库里的书不受影响", run: () => { removeBook(b.id); toast("已删除本机副本", b.title); } });
     } else {
       acts.push({
         label: "下载到本机",
         icon: "arrow-down-circle-outline",
-        note: "没有网络时也能读",
+        note: "没有网络时也能读，不会被自动清理",
         run: async () => {
           const book = await api.book(b.id);
-          const file = book.files.find(canKeepOffline);
-          if (!file) throw new Error("这本书只有 PDF，暂不支持离线阅读");
+          const file = book.files.find(canCache);
+          if (!file) throw new Error("这本书的格式只能在线逐页阅读");
           toast("正在下载到本机", book.title);
-          void keepOffline(book, file).then(
+          void download(bookMeta(book), file, { pin: true }).then(
             () => toast("已下载到本机", book.title),
             (e: unknown) => toast("未能下载到本机", e instanceof Error ? e.message : String(e), { label: "重试", onPress: () => set(b) }, true),
           );

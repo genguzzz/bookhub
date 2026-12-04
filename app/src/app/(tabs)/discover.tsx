@@ -11,6 +11,7 @@ import { api, type Kind, type SourceInfo } from "@/lib/api";
 import { searchableSources } from "@shared/api-client";
 import { useQuery } from "@/lib/query";
 import { colors, radius } from "@/lib/theme";
+import { signedInOnly } from "@/components/SignedOut";
 
 const PREVIEW = 5;
 
@@ -49,7 +50,7 @@ function SourceResults({ s, q }: { s: SourceInfo; q: string }) {
   );
 }
 
-export default function Discover() {
+function Discover() {
   const params = useLocalSearchParams<{ q?: string }>();
   const [kind, setKind] = useState<Kind>("ebook");
   const [text, setText] = useState(params.q ?? "");
@@ -120,3 +121,5 @@ export default function Discover() {
     </ScrollView>
   );
 }
+
+export default signedInOnly("发现", "登录书库服务器后可以搜索书源、下载到书库。", Discover);

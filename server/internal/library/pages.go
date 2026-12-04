@@ -68,15 +68,23 @@ func (m *Manager) cacheDir(f *FileRow) string {
 	return m.cfg.Path("cache", "pages", fmt.Sprintf("%d-%d", f.ID, f.Mtime))
 }
 
-// openPages opens the page images of a comic file.
-func (m *Manager) openPages(f *FileRow) (formats.PageSource, error) {
+// openPages opens the page images of a comic file (remote files are read from the file cache).
+func (m *Manager) openPages(ctx context.Context, f *FileRow) (formats.PageSource, error) {
 	switch f.Format {
 	case "cbz", "folder":
-		return formats.OpenPages(f.Path, f.Format)
+		p, err := m.localFile(ctx, f)
+		if err != nil {
+			return nil, err
+		}
+		return formats.OpenPages(p, f.Format)
 	case "cbr":
 		dir := filepath.Join(m.cacheDir(f), "raw")
 		if !exists(dir) {
-			if err := formats.ExtractRarImages(f.Path, dir); err != nil {
+			p, err := m.localFile(ctx, f)
+			if err != nil {
+				return nil, err
+			}
+			if err := formats.ExtractRarImages(p, dir); err != nil {
 				return nil, model.Errorf(model.CodeInternal, "未能解压 CBR 文件").Wrap(err)
 			}
 		}
@@ -93,7 +101,7 @@ func (m *Manager) Pages(ctx context.Context, fileID int64) (*FilePages, error) {
 	if p := m.pages.get(f.ID, f.Mtime); p != nil {
 		return p, nil
 	}
-	ps, err := m.openPages(f)
+	ps, err := m.openPages(ctx, f)
 	if err != nil {
 		return nil, err
 	}
@@ -128,7 +136,7 @@ func (m *Manager) Page(ctx context.Context, fileID int64, index, w int) ([]byte,
 			return b, "image/jpeg", nil
 		}
 	}
-	ps, err := m.openPages(f)
+	ps, err := m.openPages(ctx, f)
 	if err != nil {
 		return nil, "", err
 	}
@@ -171,15 +179,16 @@ func (m *Manager) Page(ctx context.Context, fileID int64, index, w int) ([]byte,
 	return out, "image/jpeg", nil
 }
 
-// ContentPath returns the file to stream for a book file and its MIME type: the file itself, or
-// for TXT an EPUB converted once and cached (the reader opens EPUB).
+// ContentPath returns the local file to stream for a book file and its MIME type: the file itself
+// (remote files: the cached copy, filled on a miss), or for TXT an EPUB converted once and cached
+// (the reader opens EPUB).
 func (m *Manager) ContentPath(ctx context.Context, fileID int64) (*FileRow, string, string, error) {
 	f, err := m.File(ctx, fileID)
 	if err != nil {
 		return nil, "", "", err
 	}
-	if f.Status == "missing" || !exists(f.Path) {
-		return nil, "", "", model.Errorf(model.CodeNotFound, "文件已不在磁盘上：%s", filepath.Base(f.Path))
+	if f.Status == "missing" {
+		return nil, "", "", model.Errorf(model.CodeNotFound, "文件已不在书库中：%s", filepath.Base(f.Path))
 	}
 	ff := formats.ByID(f.Format)
 	if ff == nil {
@@ -188,17 +197,24 @@ func (m *Manager) ContentPath(ctx context.Context, fileID int64) (*FileRow, stri
 	if f.Format == "folder" {
 		return nil, "", "", model.Errorf(model.CodeBadRequest, "图片文件夹请按页读取")
 	}
-	if f.Format != "txt" {
-		return f, f.Path, ff.MIME, nil
-	}
 	out := m.cfg.Path("cache", "txt", fmt.Sprintf("%d-%d.epub", f.ID, f.Mtime))
-	if !exists(out) {
+	if f.Format == "txt" && exists(out) {
+		return f, out, "application/epub+zip", nil
+	}
+	local, err := m.localFile(ctx, f)
+	if err != nil {
+		return nil, "", "", err
+	}
+	if f.Format != "txt" {
+		return f, local, ff.MIME, nil
+	}
+	{
 		var title string
 		var author string
 		m.db.QueryRowContext(ctx, `SELECT title FROM book WHERE id = ?`, f.BookID).Scan(&title)
 		m.db.QueryRowContext(ctx, `SELECT p.name FROM book_person bp JOIN person p ON p.id = bp.person_id WHERE bp.book_id = ? AND bp.role = 'author' ORDER BY bp.position LIMIT 1`, f.BookID).Scan(&author)
 		os.MkdirAll(filepath.Dir(out), 0o755)
-		if err := formats.TxtToEPUB(f.Path, out, title, author); err != nil {
+		if err := formats.TxtToEPUB(local, out, title, author); err != nil {
 			return nil, "", "", model.Errorf(model.CodeInternal, "未能转换 TXT").Wrap(err)
 		}
 	}

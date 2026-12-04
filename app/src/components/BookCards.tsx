@@ -12,7 +12,7 @@ import { colors } from "@/lib/theme";
 import type { BookSummary, SeriesSummary } from "@/lib/api";
 import { authors, bookLine, pct, progressText } from "@/lib/format";
 import { displayTitle } from "@shared/api-client";
-import { useOffline } from "@/lib/offline";
+import { usePinnedBook } from "@/lib/bookCache";
 
 function ZoomLink({ href, children, onLongPress, style, label }: { href: Href; children: ReactNode; onLongPress?: () => void; style?: StyleProp<ViewStyle>; label: string }) {
   // Link's Slot does not merge a style function, so the pressed scale lives on an inner Animated.View.
@@ -34,8 +34,7 @@ function ZoomLink({ href, children, onLongPress, style, label }: { href: Href; c
 }
 
 function OfflineDot({ bookId }: { bookId: number }) {
-  const { entry } = useOffline(bookId);
-  if (!entry) return null;
+  if (!usePinnedBook(bookId)) return null;
   return (
     <View style={{ position: "absolute", top: 6, right: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: "rgba(0,0,0,0.55)", alignItems: "center", justifyContent: "center" }}>
       <Ionicons name="arrow-down-circle" size={16} color="#fff" />

@@ -12,11 +12,12 @@ The HTTP contract is [API.md](API.md); the reader bundle and its host protocol a
 ## 1. Components
 
 ```
- web SPA (React, /)  ─┐                       ┌─ libraries on disk  (fsnotify)
+ web SPA (React, /)  ─┐                       ┌─ libraries on disk  (fsnotify) or in OpenList (115; scanned)
  iPhone app (Expo)  ──┼─ HTTPS /api, SSE ──▶ server (Go, one binary) ─┼─ SQLite (+FTS5)  data/bookhub.db
  KOReader / OPDS app ─┘  /opds, /kosync        │                      ├─ data/covers, data/cache, data/staging
                                                │                      └─ online sources (zlib, annas, libgen, mangadex, opds, venera:*)
- reader bundle (/reader/reader.html) ◀─ iframe (web) / WebView (app), postMessage protocol
+ reader bundle ◀─ iframe of /reader/reader.html (web) / WebView of a local file copy (app), postMessage protocol
+ iPhone app ── GET /api/files/{id}/link ──▶ signed OpenList /d/ link ──302──▶ storage CDN (book bytes, no server hop)
 ```
 
 | Dir | What | Built with |
@@ -26,6 +27,20 @@ The HTTP contract is [API.md](API.md); the reader bundle and its host protocol a
 | `reader/` | reader bundle: foliate-js (vendored) for text formats + own comic/PDF viewer + page-turn engine | Vite → `dist/reader.html` (+ lazy `dist/pdf/`) |
 | `web/` | SPA: library, book pages, search & download, tasks, settings, reader host | Vite + React + TS |
 | `app/` | iPhone app: same features, reader in a WebView | Expo SDK 58, RN 0.88, expo-router |
+
+**How each client gets a book.** The web reader reads `/api/files/{id}/content` from the server (for OpenList files
+the server serves its cached copy). The app never loads the reader or the book from the server at open time:
+
+- The reader bundle ships inside every app JS bundle (`app/scripts/sync-reader.sh` → `app/assets/reader`, updated by
+  OTA with the JS). `app/src/lib/readerBundle.ts` copies it once per version to `<documents>/bookhub/reader/<ver>/`
+  and the WebView loads `reader.html` from there (`file://`).
+- Book files live in `<documents>/bookhub/books/<fileId>-<etag>.<fmt>` (`app/src/lib/bookCache.ts`). A missing file
+  is downloaded from `GET /api/files/{id}/link`: OpenList files straight from the CDN (`direct`, no auth header),
+  local-library files from the server with the Bearer token. An open with a cached copy needs no network; progress,
+  annotations and settings are synced after the first page, and the etag is rechecked in the background. Pinned
+  books (下载到本机) stay; other copies and comic page sets are evicted oldest-opened first above 2 GB.
+- The app opens without a login screen. Server address, sign-in and sign-out are in 我的 → 设置 → 账号与服务器; the
+  token is kept in the keychain. Signed out, the server tabs show 去设置登录 and the books already on the phone.
 
 The server embeds `server/internal/webui/dist` (web build output) at `/` and `server/internal/webui/reader`
 (reader build output) at `/reader/`. In development the web dev server proxies `/api`, `/reader`, `/opds` to
@@ -50,6 +65,10 @@ real environment wins). Full list in `server/internal/config/config.go` (single 
 | `ZLIB_MIRRORS`, `ANNAS_MIRRORS`, `LIBGEN_MIRRORS` | built-in lists | ordered mirror lists, comma-separated |
 | `ANNAS_ARCHIVE_KEY` | empty | members key for `fast_download.json` |
 | `BOOKHUB_LOG_LEVEL` | `info` | `debug` / `info` / `warn` |
+| `OPENLIST_URL` | empty | OpenList API base the server uses for openlist libraries (an internal address is fine) |
+| `OPENLIST_PUBLIC_URL` | `OPENLIST_URL` | base of the signed `/d/` links handed to clients (`/api/files/{id}/link`) |
+| `OPENLIST_TOKEN` / `OPENLIST_TOKEN_FILE` | empty | OpenList token, or a file holding it (bare or `OPENLIST_TOKEN=…`, read at use time) |
+| `BOOKHUB_FILE_CACHE_MB` | `2048` | local copies of remote book files (`data/cache/files`), least recently used removed first |
 
 Data dir layout:
 
@@ -57,7 +76,7 @@ Data dir layout:
 data/
   bookhub.db            SQLite (WAL)
   covers/ab/abcdef….jpg  cover originals by content hash; thumbs in covers/thumbs/<w>/…
-  cache/                 metadata HTTP cache, page cache, tmp
+  cache/                 metadata HTTP cache, page cache, tmp; files/ = copies of remote (OpenList) book files
   staging/<taskId>/      downloads in progress and finished downloads waiting for import
   inbox/                 drop folder (BookDrop): files placed here become ingest items
   sources/<id>/          per-source state: cookies.json (0600), scripts (venera), session files
@@ -75,7 +94,8 @@ All ids are `INTEGER PRIMARY KEY`; times are unix seconds in the DB and RFC 3339
 - `user(id, name UNIQUE, password_hash, role[admin|user], created_at)`;
   `token(id, user_id, name, hash UNIQUE, kind[session|api], created_at, last_used_at)` — opaque random tokens,
   only the SHA-256 is stored. `kosync_user(user_id, username UNIQUE, key_hash)` for KOReader.
-- `library(id, name, kind[ebook|comic], root_path UNIQUE, watch, naming_pattern, auto_import, created_at, scanned_at)`.
+- `library(id, name, kind[ebook|comic], root_path UNIQUE, watch, naming_pattern, auto_import, created_at, scanned_at,
+  storage[local|openlist])`.
 - `book(id, library_id, kind[ebook|comic], title, sort_title, subtitle, description, language, publisher,
   published_date, series_id, series_index REAL, cover_id, page_count, reading_direction[ltr|rtl],
   status[ok|missing|error], error_message, locked_fields JSON, added_at, updated_at, deleted_at)`.
@@ -136,6 +156,26 @@ cannot be read) still becomes a book with `status=error` and the reason, so the 
 pure-Go `nwaples/rardecode`.
 
 ## 5. Library: scan, watch, ingest
+
+- **Storage** (`library.storage`, fixed at creation; `server/internal/library/storage.go`):
+  - `local` — the root is a folder on the server host; files are read in place and watched with fsnotify.
+  - `openlist` — the root is an OpenList path (the owner's 115 mount in 302 mode, e.g. `/115/书库/书籍` for ebooks and
+    `/115/书库/漫画` for comics); `book_file.path` holds OpenList paths. The server host keeps only the DB, metadata,
+    covers and a bounded file cache (`data/cache/files`, `BOOKHUB_FILE_CACHE_MB`, LRU). There is no watch: scans list the
+    folder recursively with `fs/list` — on demand (重新扫描 also refreshes OpenList's directory cache), at startup and every
+    6 h — import new files and report missing ones. A new or changed remote file (changed = other size; remote mtimes are
+    not trusted) is downloaded into the cache once for analysis (format, metadata, embedded cover, page count, partial MD5).
+    `/content`, comic pages and OPDS downloads read the cached copy and fill it on a miss (fills slower than 3 s are
+    logged). Clients download through `GET /api/files/{id}/link`: a signed public OpenList `/d/` link that redirects to
+    the storage CDN (115 links are bound to the User-Agent that asked `/d/`, so the phone follows the redirect itself).
+    Ingest uploads with `fs/put` (folders made with `fs/mkdir`), checks the size with `fs/get` and keeps the staging file
+    as the cached copy; deleting a book with its files calls `fs/remove`. Image folders are not read from OpenList (a
+    scan skips them with a log line; pack them as CBZ). The OpenList client is `server/internal/openlist`; it uses the
+    proxy of id `openlist` (`BOOKHUB_SOURCE_PROXY=openlist=direct` to bypass).
+  - `bookhub migrate-library --library <id> --to-openlist <path>` (server stopped) uploads every file of a local library,
+    verifies each size, then switches `root_path`/`book_file.path`/`storage` in one transaction (book ids, progress,
+    annotations and edits stay) and only then deletes the local files. Files already uploaded with the same size are
+    skipped, so a failed run can be repeated.
 
 - **Watch**: one fsnotify watcher per library with `watch=1`, registered recursively (new dirs re-registered).
   Events are debounced per folder: the folder is rescanned (recursively) 5 s after its last event, so a copy in

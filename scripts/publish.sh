@@ -28,9 +28,12 @@ echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "usage: $0 X.Y.Z
 [ -n "$OUT" ] || instance_require PUBLISH_URL PUBLISH_SSH_HOST PUBLISH_TOKEN_CMD
 REPO=$(instance_repo)
 
+TAG_SHA=$(git rev-list -n 1 "v$VERSION")
 echo "waiting for the v$VERSION build on $REPO…"
 for i in $(seq 1 30); do
-  RUN=$(gh run list -R "$REPO" --workflow ios.yml --branch "v$VERSION" --limit 1 --json databaseId -q '.[0].databaseId' 2>/dev/null || true)
+  # Match the tag's commit: a re-tagged version also has older (e.g. cancelled) runs on the same ref.
+  RUN=$(gh run list -R "$REPO" --workflow ios.yml --branch "v$VERSION" --limit 10 --json databaseId,headSha \
+    -q ".[] | select(.headSha == \"$TAG_SHA\") | .databaseId" 2>/dev/null | head -1 || true)
   [ -n "$RUN" ] && break
   sleep 10
 done

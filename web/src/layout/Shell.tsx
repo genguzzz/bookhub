@@ -87,7 +87,7 @@ export function Shell() {
     <div className="shell">
       <aside className="sidebar">
         <div className="brand">
-          <span className="logo">书</span>书库
+          <img className="logo" src="/icon-192.png" alt="" />书库
         </div>
         {item("/", "home", "首页", 0, true)}
         {item("/collections", "collection", "书单")}

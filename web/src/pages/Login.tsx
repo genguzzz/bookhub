@@ -37,7 +37,7 @@ export function Login() {
         }}
       >
         <div className="brand">
-          <span className="logo">书</span>书库
+          <img className="logo" src="/icon-192.png" alt="" />书库
         </div>
         <p className="lead">{setup ? "第一次使用：创建管理员账号" : "登录后继续阅读"}</p>
         <Field label="用户名">

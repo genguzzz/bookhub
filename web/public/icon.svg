@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d49a32"/><stop offset="1" stop-color="#8a5a10"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.38" r="0.6">
+      <stop offset="0" stop-color="#ffe2a3" stop-opacity="0.45"/><stop offset="1" stop-color="#ffe2a3" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pageL" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#e9dcc0"/><stop offset="0.12" stop-color="#fbf5e8"/><stop offset="1" stop-color="#fffaf0"/>
+    </linearGradient>
+    <linearGradient id="pageR" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#e9dcc0"/><stop offset="0.12" stop-color="#fbf5e8"/><stop offset="1" stop-color="#fffaf0"/>
+    </linearGradient>
+    <linearGradient id="curl" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fffdf7"/><stop offset="0.55" stop-color="#efe2c4"/><stop offset="1" stop-color="#d9c49a"/>
+    </linearGradient>
+    <linearGradient id="curlShadow" x1="1" y1="1" x2="0.4" y2="0.4">
+      <stop offset="0" stop-color="#5a3a08" stop-opacity="0.35"/><stop offset="1" stop-color="#5a3a08" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="drop" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="22" stdDeviation="22" flood-color="#3d2604" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#glow)"/>
+  <g filter="url(#drop)">
+    <!-- cover edge -->
+    <path d="M152 318 Q330 262 512 322 Q694 262 872 318 L872 772 Q694 716 512 776 Q330 716 152 772 Z" fill="#6b4208"/>
+    <!-- left page -->
+    <path d="M182 290 Q340 238 512 296 L512 748 Q340 692 182 742 Z" fill="url(#pageL)"/>
+    <!-- right page with a lifted bottom corner -->
+    <path d="M512 296 Q684 238 842 290 L842 600 Q770 640 716 724 Q610 712 512 748 Z" fill="url(#pageR)"/>
+    <!-- shadow under the curl -->
+    <path d="M842 600 Q770 640 716 724 Q760 700 842 690 Z" fill="url(#curlShadow)"/>
+    <!-- the curled corner (back of the page) -->
+    <path d="M842 600 Q790 612 716 724 Q800 676 842 600 Z" fill="url(#curl)"/>
+    <!-- text lines -->
+    <g stroke="#cdb88f" stroke-width="16" stroke-linecap="round" fill="none" opacity="0.9">
+      <path d="M244 378 Q340 350 452 380"/><path d="M244 446 Q340 418 452 448"/>
+      <path d="M244 514 Q340 486 452 516"/><path d="M244 582 Q320 560 400 576"/>
+      <path d="M572 380 Q660 354 720 364"/><path d="M572 448 Q684 418 780 446"/>
+      <path d="M572 516 Q660 490 740 506"/>
+    </g>
+    <!-- spine -->
+    <path d="M512 296 L512 748" stroke="#c9ab72" stroke-width="6"/>
+    <!-- bookmark ribbon -->
+    <path d="M752 262 L808 250 L808 402 L780 378 L752 410 Z" fill="#c0392b"/>
+    <path d="M752 262 L808 250 L808 268 L752 280 Z" fill="#962d22"/>
+  </g>
+</svg>

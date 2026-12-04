@@ -92,6 +92,8 @@ export function createApi(opts: ClientOptions) {
     changePassword: (old: string, next: string) => put<void>("/api/me/password", { old, new: next }),
     tokens: () => get<T.ApiToken[]>("/api/me/tokens"),
     createToken: (name: string) => post<{ token: string; info: T.ApiToken }>("/api/me/tokens", { name }),
+    feedbackList: () => get<T.Feedback[]>("/api/feedback"),
+    createFeedback: (b: { kinds: string[]; text: string; logId?: string; bookId?: number; title?: string }) => post<T.Feedback>("/api/feedback", b),
     deleteToken: (id: T.Id) => del(`/api/me/tokens/${id}`),
     kosyncAccount: () => get<{ username: string | null }>("/api/me/kosync"),
     setKosyncAccount: (username: string, password: string) => put<void>("/api/me/kosync", { username, password }),

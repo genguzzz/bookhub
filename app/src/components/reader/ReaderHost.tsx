@@ -415,6 +415,7 @@ export function ReaderHost({ bookId, title, prepare }: { bookId: number | null; 
   const fg = THEME_FG[theme];
   // the page and the books live under one root, so one read-access grant covers both
   const localDir = native && cacheRoot ? cacheRoot.uri : undefined;
+  useEffect(() => { log.info("frame", { bookId, page: pageUri?.startsWith("file:") ? "local" : pageUri, localDir: !!localDir }); }, [pageUri, localDir]); // eslint-disable-line react-hooks/exhaustive-deps
   const pct = dl && dl.total > 0 ? Math.min(1, dl.done / dl.total) : 0;
 
   return (

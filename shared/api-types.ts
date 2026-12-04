@@ -551,3 +551,9 @@ export type ServerEvent =
   | { type: "ingest.changed"; pending: number; itemId: Id | null }
   | { type: "progress.updated"; bookId: Id; percentage: number; device: string; updatedAt: Time }
   | { type: "source.status"; sourceId: string; status: SourceStatus };
+
+/** POST /api/feedback, GET /api/feedback (docs/API.md §Logs and feedback). */
+export interface Feedback {
+  id: string; at: string; user: string; status: "open" | "done" | "wontfix";
+  kinds: string[]; text: string; bookId?: number; title?: string; logId?: string; version?: string; note?: string;
+}

@@ -51,6 +51,7 @@ func (s *Server) Router() http.Handler {
 		r.Get("/auth/state", s.authState)
 		r.Post("/auth/setup", s.authSetup)
 		r.Post("/auth/login", s.authLogin)
+		r.Post("/logs", s.logUpload) // works signed out too: a crash can happen before login
 
 		r.Group(func(r chi.Router) {
 			r.Use(s.requireAuth)
@@ -60,6 +61,9 @@ func (s *Server) Router() http.Handler {
 			r.Put("/me/password", handle(s.changePassword))
 			r.Get("/me/tokens", handle(s.tokens))
 			r.Post("/me/tokens", handle(s.tokenCreate))
+			r.Get("/feedback/kinds", handle(s.feedbackKindsList))
+			r.Get("/feedback", handle(s.feedbackList))
+			r.Post("/feedback", handle(s.feedbackCreate))
 			r.Delete("/me/tokens/{id}", withID("id", s.tokenDelete))
 			r.Get("/me/kosync", handle(s.kosyncGet))
 			r.Put("/me/kosync", handle(s.kosyncPut))
@@ -171,6 +175,8 @@ func (s *Server) Router() http.Handler {
 				r.Get("/system", handle(s.system))
 				r.Post("/admin/updates", handle(s.updatePublish))
 				r.Get("/admin/updates", handle(s.updateList))
+				r.Get("/admin/logs", handle(s.logList))
+				r.Get("/admin/logs/{id}", s.logGet)
 				r.Post("/system/cache/clear", handle(s.cacheClear))
 			})
 		})

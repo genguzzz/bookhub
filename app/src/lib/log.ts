@@ -51,7 +51,7 @@ function write(level: Level, tag: string, msg: string, data?: unknown) {
   if (!fsOk) return;
   pending.push(line);
   if (level === "error") void flush();
-  else if (!flushTimer) flushTimer = setTimeout(() => void flush(), 2000);
+  else if (!flushTimer) flushTimer = setTimeout(() => void flush(), 250); // short: a native crash loses only what is still pending
 }
 
 export async function flush(): Promise<void> {
@@ -63,7 +63,7 @@ export async function flush(): Promise<void> {
   try {
     const f = dayFile();
     if (!f.exists) f.create({ intermediates: true });
-    await f.write(chunk, { append: true });
+    f.writeSync(chunk, { append: true }); // sync: the lines are on disk before a crash can take them
   } catch (e) {
     memory.push(`${new Date().toISOString()} ERROR [${sessionId}] log: flush failed ${stringify(e)}`);
   }
@@ -123,6 +123,7 @@ export function installGlobalHandlers() {
     const prev = g.ErrorUtils.getGlobalHandler();
     g.ErrorUtils.setGlobalHandler((e, fatal) => {
       write("error", "crash", fatal ? "fatal JS error" : "JS error", e);
+      if (fatal) markSession("crashed");
       void flush();
       prev(e, fatal);
     });
@@ -136,4 +137,37 @@ export function installGlobalHandlers() {
     write("warn", "console", args.map((a) => (typeof a === "string" ? a : stringify(a))).join(" ").slice(0, 2000));
     origWarn(...args);
   };
+}
+
+// ---------- abnormal-exit detection ----------
+// documents/logs/session.json holds the state of the last session: "active" while the app is in the
+// foreground, "background" once it leaves it, "crashed" after a fatal JS error. Finding "active" or
+// "crashed" at launch means the previous run ended abnormally (a native crash, a watchdog kill, or a
+// JS crash); lib/feedback.ts then uploads the log automatically.
+type SessionState = "active" | "background" | "crashed";
+
+function sessionFile(): File {
+  return new File(logDir(), "session.json");
+}
+
+export function markSession(state: SessionState) {
+  if (!fsOk) return;
+  try {
+    const f = sessionFile();
+    if (!f.exists) f.create({ intermediates: true });
+    f.writeSync(JSON.stringify({ state, session: sessionId, at: new Date().toISOString() }));
+  } catch (e) {
+    memory.push(`${new Date().toISOString()} WARN  [${sessionId}] log: session marker failed ${stringify(e)}`);
+  }
+}
+
+// The previous session's end state, read once at launch before this session overwrites it.
+export function previousSession(): { state: SessionState; session: string; at: string } | null {
+  if (!fsOk) return null;
+  try {
+    const f = sessionFile();
+    return f.exists ? JSON.parse(f.textSync()) : null;
+  } catch {
+    return null;
+  }
 }

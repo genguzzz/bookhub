@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Platform, useColorScheme, View } from "react-native";
-import { Stack } from "expo-router";
+import { Stack, router, type Href } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -10,6 +10,7 @@ import { ToastHost, toast } from "@/components/ui";
 import { BookMenuHost } from "@/components/BookMenu";
 import { loadSettings, useSettings, useSettingsLoaded } from "@/lib/settings";
 import { applyTheme, colors, useReaderOpen, type Scheme } from "@/lib/theme";
+import { startSessionTracking } from "@/lib/feedback";
 import { logRunningUpdate, restartToApply, startForegroundChecks, useUpdates } from "@/lib/updates";
 import { installGlobalHandlers, logger, pruneLogs } from "@/lib/log";
 import { onServerEvent, startEvents, stopEvents } from "@/lib/events";
@@ -52,6 +53,14 @@ export default function RootLayout() {
   useEffect(() => {
     if (isUpdatePending) toast("新版本已就绪", "重启后生效", { label: "立即重启", onPress: () => void restartToApply() });
   }, [isUpdatePending]);
+
+  // Previous run ended abnormally → its log was uploaded; tell the user the id to quote.
+  useEffect(() => {
+    if (!loaded) return;
+    void startSessionTracking().then((r) => {
+      if (r) toast("上次异常退出，已自动上传日志", `日志编号 ${r.logId}，反馈问题时会带上`, { label: "反馈问题", onPress: () => router.push(`/feedback?logId=${r.logId}` as Href) });
+    });
+  }, [loaded]);
 
   useEffect(() => {
     if (!loaded) return;

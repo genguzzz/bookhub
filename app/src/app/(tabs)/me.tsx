@@ -3,7 +3,7 @@
 // updates, logs. Works signed out: the card and the rows that need the server point to 账号与服务器.
 import { useState } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import * as Application from "expo-application";
 import * as Clipboard from "expo-clipboard";
@@ -160,6 +160,10 @@ export default function Me() {
             <ListItem icon="key-outline" title="修改密码" onPress={() => setSheet("password")} last />
           </Group>
         ) : null}
+
+        <Group title="帮助">
+          <ListItem icon="chatbubble-ellipses-outline" title="反馈问题" detail="可附带日志" onPress={() => router.push("/feedback" as Href)} last />
+        </Group>
 
         <Group title="关于">
           <ListItem icon="information-circle-outline" title="版本" detail={`${Application.nativeApplicationVersion ?? "web"} · ${runningLabel()}`} />

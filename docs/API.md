@@ -505,3 +505,9 @@ Base `/kosync`, headers `x-auth-user`, `x-auth-key` (MD5 of the KOReader passwor
 `POST /kosync/users/create` → 402 `{"message":"请在书库设置里创建 KOReader 账号"}` · `GET /kosync/users/auth` → 200 `{"authorized":"OK"}` / 401 ·
 `PUT /kosync/syncs/progress` `{ document, progress, percentage, device, device_id }` → `{ document, timestamp }` ·
 `GET /kosync/syncs/progress/{document}` → `{ document, progress, percentage, device, device_id, timestamp }` or `{}`.
+
+## Logs and feedback
+
+- `POST /api/logs` `{ log: string, meta: object }` → `{ id }` (8 hex). No login needed (a crash can happen before sign-in); a valid token adds the user name. Max 4 MiB (keeps the tail). Stored as `$DATA_DIR/logs/<id>.log` + `<id>.json`. The app uploads automatically on the launch after an abnormal exit (session marker in `documents/logs/session.json`, see `app/src/lib/feedback.ts`) and from 我的 → 反馈问题.
+- 🔒 `GET /api/admin/logs` → newest 50 uploads (meta: at, user, reason, app, running, device, bytes). 🔒 `GET /api/admin/logs/{id}?grep=&tail=2000` → text/plain.
+- `GET /api/feedback/kinds` → `string[]`. `POST /api/feedback` `{ kinds, text, logId?, bookId?, title? }` → `Feedback`; `GET /api/feedback` → the caller's reports (admins: all). Stored as `$DATA_DIR/feedback/<id>.json`; set `status`/`note` by editing the file.

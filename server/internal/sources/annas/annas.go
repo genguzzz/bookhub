@@ -6,8 +6,9 @@
 //	        "fast"   members API {mirror}/dyn/api/fast_download.json?md5=&key=ANNAS_ARCHIVE_KEY
 //	        "libgen" the MD5 through the LibGen source's mirror (libgen.Resolve)
 //
-// The mirrors answer behind DDoS-Guard: the first request gets a 302 to ?check=1 with __ddg cookies,
-// which a cookie-keeping plain client passes. Item and variant ids are the file MD5.
+// The mirrors answer behind DDoS-Guard (302 to ?check=1, then a 403 JS challenge). Page requests go
+// through the Chrome-fingerprinted client and the challenge solver (transport.go). Item and variant ids
+// are the file MD5.
 package annas
 
 import (
@@ -17,19 +18,22 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"net/http/cookiejar"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/net/html"
 
 	"bookhub/internal/config"
 	"bookhub/internal/model"
+	"bookhub/internal/sources/cookiestore"
 	"bookhub/internal/sources/httpx"
 	"bookhub/internal/sources/libgen"
+	"bookhub/internal/sources/solver"
 	"bookhub/internal/sources/srcutil"
 )
 
@@ -46,8 +50,10 @@ var libgenMirrors = []string{"https://libgen.li", "https://libgen.vg", "https://
 type Deps struct {
 	Config   *config.Config
 	Store    model.SourceStore
+	Dir      string // data/sources/annas: cookies.json + browser.json ("" = in memory)
 	OnStatus func(model.SourceStatus)
 	Log      *slog.Logger
+	Solver   solver.Solver // nil = none configured (a DDoS-Guard challenge then reports needs_setup)
 }
 
 type Source struct {
@@ -55,21 +61,34 @@ type Source struct {
 	settings *srcutil.Settings
 	mirrors  *srcutil.Mirrors
 	lgMirror *srcutil.Mirrors
-	client   *http.Client
+	jar      *cookiestore.Jar
 	dl       *http.Client
+
+	mu       sync.Mutex
+	br       *httpx.Browser
+	state    string // "" or the challenge state (needs_setup / needs_verification) of the last request
+	stateMsg string
+
+	solveMu  sync.Mutex
+	solvedAt time.Time
 }
 
-func New(d Deps) *Source {
+func New(d Deps) (*Source, error) {
 	st := srcutil.LoadSettings(context.Background(), d.Store, ID)
-	jar, _ := cookiejar.New(nil)
-	c := httpx.Plain(d.Config, ID, 40*time.Second)
-	c.Jar = jar
+	jarPath := ""
+	if d.Dir != "" {
+		jarPath = filepath.Join(d.Dir, "cookies.json")
+	}
+	jar, err := cookiestore.Open(jarPath)
+	if err != nil {
+		return nil, fmt.Errorf("annas cookies: %w", err)
+	}
 	dl := httpx.Plain(d.Config, ID, 0)
 	dl.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	lgSettings := srcutil.LoadSettings(context.Background(), d.Store, libgen.ID)
-	return &Source{d: d, settings: st, client: c, dl: dl,
+	return &Source{d: d, settings: st, jar: jar, dl: dl,
 		mirrors:  srcutil.NewMirrors(d.Config.AnnasMirrors, defaultMirrors, st),
-		lgMirror: srcutil.NewMirrors(d.Config.LibgenMirrors, libgenMirrors, lgSettings)}
+		lgMirror: srcutil.NewMirrors(d.Config.LibgenMirrors, libgenMirrors, lgSettings)}, nil
 }
 
 func (s *Source) Info() model.SourceInfo {
@@ -113,10 +132,23 @@ func (s *Source) Status(ctx context.Context) model.SourceStatus {
 		strat = "会员快速下载"
 	}
 	details = append(details, model.LabelValue{Label: "下载方式", Value: strat})
+	verif := "未配置（FLARESOLVERR_URL）"
+	if s.d.Solver != nil {
+		verif = s.d.Solver.Name()
+	}
+	details = append(details, model.LabelValue{Label: "DDoS-Guard 验证", Value: verif})
+	s.mu.Lock()
+	state, msg := s.state, s.stateMsg
+	s.mu.Unlock()
 	var st model.SourceStatus
-	if s.strategy() == "fast" && s.d.Config.AnnasArchiveKey == "" {
+	switch {
+	case state == model.SourceNeedsSetup:
+		st = srcutil.Status(state, msg, details, srcutil.ActCheck)
+	case state != "":
+		st = srcutil.Status(state, msg, details, srcutil.ActVerify, srcutil.ActCheck)
+	case s.strategy() == "fast" && s.d.Config.AnnasArchiveKey == "":
 		st = srcutil.Status(model.SourceNeedsSetup, "下载方式为会员快速下载，但未设置 ANNAS_ARCHIVE_KEY", details, srcutil.ActCheck)
-	} else {
+	default:
 		st = srcutil.Status(model.SourceOK, "", details, srcutil.ActCheck)
 	}
 	st.CheckedAt = s.mirrors.CheckedAt()
@@ -155,6 +187,12 @@ func (s *Source) ApplySettings(values map[string]*string) error {
 }
 
 func (s *Source) RunAction(ctx context.Context, action string) (model.SourceStatus, error) {
+	if action == "verify" {
+		if err := s.verify(ctx); err != nil {
+			return model.SourceStatus{}, s.fail("verify", err)
+		}
+		return s.Status(ctx), nil
+	}
 	if action != "check" {
 		return model.SourceStatus{}, srcutil.UnknownAction(action)
 	}
@@ -181,14 +219,6 @@ func (s *Source) fail(op string, err error) error {
 	ue := httpx.NetError(name, err)
 	s.d.Log.Warn("annas failed", "op", op, "mirror", s.mirrors.Current(), "code", ue.Code, "err", err)
 	return ue
-}
-
-func (s *Source) get(ctx context.Context, rawURL string) ([]byte, error) {
-	b, _, err := httpx.Get(ctx, s.client, rawURL, map[string]string{"User-Agent": httpx.BrowserUA, "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8"})
-	if err == nil && isParked(b) {
-		return nil, fmt.Errorf("mirror %s is a parked domain", rawURL)
-	}
-	return b, err
 }
 
 func isParked(b []byte) bool {
@@ -432,17 +462,13 @@ func (s *Source) fetchFast(ctx context.Context, md5 string) (*model.Download, er
 	}
 	base := s.mirrors.Current()
 	v := url.Values{"md5": {md5}, "key": {key}}
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, base+"/dyn/api/fast_download.json?"+v.Encode(), nil)
-	req.Header.Set("User-Agent", httpx.BrowserUA)
-	resp, err := s.client.Do(req)
+	p, err := s.fetch(ctx, base+"/dyn/api/fast_download.json?"+v.Encode(), httpx.XHR)
 	if err != nil {
 		return nil, s.fail("fast_download", err)
 	}
-	defer resp.Body.Close()
-	body, _ := httpx.ReadAll(resp.Body, 1<<20)
 	var fr fastResponse
-	if err := json.Unmarshal(body, &fr); err != nil {
-		return nil, s.fail("fast_download", fmt.Errorf("HTTP %d: %s", resp.StatusCode, httpx.Snippet(body)))
+	if err := json.Unmarshal(p.body, &fr); err != nil {
+		return nil, s.fail("fast_download", fmt.Errorf("HTTP %d: %s", p.status, httpx.Snippet(p.body)))
 	}
 	if fr.DownloadURL == nil || *fr.DownloadURL == "" {
 		msg := fr.Error

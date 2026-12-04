@@ -38,7 +38,7 @@ limits the set; downloads read only the first 64 KB and test one Range resume). 
   `BOOKHUB_SOLVER_COMMAND="xvfb-run -a bash <shield-bypass>/scripts/bypass.sh export {url} --format json"`
   (cleared DiamWall in 7 s on the dev machine; the 1 h clearance cookie is `__Host-dw_session_v2`). The registry builds the solver
   once and passes it in `Deps.Solver`. No source needs it today (Z-Library's EAPI passes with the TLS profile); it is
-  the documented path for Anna's Archive behind DDoS-Guard (not wired yet).
+  used by Anna's Archive behind DDoS-Guard (see the annas section; its manual captcha currently defeats FlareSolverr).
 - `srcutil/` — HTML helpers (skip `<template>` content: Z-Library hides bot-trap `/dl/` links there), id encoding,
   sizes, persisted settings, status builders, and `Mirrors`: an ordered mirror list (config list or built-in),
   current mirror = setting `mirror`; requests use only the current mirror; the `check` action probes all mirrors,
@@ -100,8 +100,7 @@ reworked onto the JSON **eapi** the official apps use (reference: the owner's `e
 
 ## annas — Anna's Archive
 
-Code: `server/internal/sources/annas/`. Plain client with a cookie jar (DDoS-Guard answers the first request with a
-302 to `?check=1` and `__ddg*` cookies).
+Code: `server/internal/sources/annas/` (`annas.go` parsing + strategies, `transport.go` DDoS-Guard flow).
 
 - Search `GET {mirror}/search?q=&ext=&lang=&sort=&page=` → result blocks parsed by the title link
   (`a.js-vim-focus` → `/md5/{md5}`), author/publisher links (icons `mdi--user-edit` / `mdi--company`) and the info line
@@ -111,11 +110,28 @@ Code: `server/internal/sources/annas/`. Plain client with a cookie jar (DDoS-Gua
   `GET /dyn/api/fast_download.json?md5=&key=` → `download_url`; "no downloads left" → `source_limit`).
 - Mirrors: `ANNAS_MIRRORS`, default `annas-archive.gl`, `.pk`, `.gd` (2026-12-04: `.org`/`.se`/`.in`/`.pm` do not
   resolve or connect, `.li` is a parked domain — detected and reported as a mirror failure).
-- Status rows: 当前镜像, mirror check results, 会员密钥 (set, N chars), 下载方式. Action `check`.
-- **Live 2026-12-04:** curl from the dev machine passed DDoS-Guard (search 50 results, `/md5/` page) in the morning; the Go
-  client later got **HTTP 403 "DDoS-Guard"** for search. Surfaced as `source_error` "Anna's Archive 拒绝了访问（HTTP
-  403），可能被防护拦截" with a log line. Next step (not done): re-test on the server host; if DDoS-Guard still refuses, route
-  search pages through `solver` (FlareSolverr) as the research recommends.
+- **DDoS-Guard.** Every mirror request (search, `/md5/`, `fast_download.json`) goes through `httpx.Browser` (Chrome TLS
+  profile) with a `cookiestore` jar in `data/sources/annas/cookies.json` and the solver's User-Agent + client hints in
+  `browser.json` (both 0600; the clearance is bound to them). A challenge is the `302` to `?check=1` with
+  `server: ddos-guard`, or a page titled DDoS-Guard / under `/.well-known/ddos-guard/` (JS challenge 403, manual captcha).
+  Flow on a challenge: solve once with the configured solver (session `bookhub-annas`, the source's proxy passed along),
+  merge its cookies, rebuild the client with its headers, repeat the request once (info log lines "challenge, solving" /
+  "cleared"). Concurrent requests share one solve. Failures, no further retries:
+  - no solver → `unavailable` "需要配置 FLARESOLVERR_URL 才能通过 Anna's Archive 的 DDoS-Guard", action settings; status `needs_setup`;
+  - solver error, or the browser itself ends on the DDoS-Guard page (manual captcha) → `source_needs_verification`
+    "DDoS-Guard 要求人工验证，自动验证未通过" / "…验证失败", action verify; status `needs_verification`;
+  - still challenged after the repeat → `source_needs_verification` "…验证后仍被拦截".
+  Action `verify` solves the current mirror explicitly. The state clears on the next request that gets through.
+- Mode: cookie reuse in the Go client, not FlareSolverr-fetched HTML. The live test could not compare the two (no
+  solve succeeded, below); cookie reuse is what `solver.Solution` exposes, and it keeps one parser/transport path.
+- Status rows: 当前镜像, mirror check results, 会员密钥 (set, N chars), 下载方式, DDoS-Guard 验证 (solver name or 未配置).
+  Actions `check`, `verify`.
+- **Live 2026-12-04 (server host, direct egress):** curl and the Go client get `302 → ?check=1 → 403` JS challenge.
+  FlareSolverr 3.5.2 (Chrome 152, headless) "solves" in ~14 s but ends on DDoS-Guard's **manual captcha** ("could not
+  verify your browser automatically") on `.gl` and `.pk` (`.gd` timed out), also through the Cox residential proxy —
+  so it is browser detection, not the IP. shield-bypass (Patchright) from the dev machine also stayed on the DDoS-Guard
+  page. Search/detail therefore return `source_needs_verification` today. `FLARESOLVERR_URL` is the base URL
+  (`http://172.18.0.1:8191` on the server host); the solver appends `/v1`.
 
 ## libgen — Library Genesis
 

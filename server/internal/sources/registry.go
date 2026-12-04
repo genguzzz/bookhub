@@ -76,7 +76,8 @@ var factories = []Factory{
 			Log: d.logger(zlib.ID), Solver: d.Solver})
 	},
 	func(d Deps) (model.Source, error) {
-		return annas.New(annas.Deps{Config: d.Config, Store: d.Store, OnStatus: d.onStatus(annas.ID), Log: d.logger(annas.ID)}), nil
+		return annas.New(annas.Deps{Config: d.Config, Store: d.Store, Dir: d.DataDir(annas.ID), OnStatus: d.onStatus(annas.ID),
+			Log: d.logger(annas.ID), Solver: d.Solver})
 	},
 	func(d Deps) (model.Source, error) {
 		return libgen.New(libgen.Deps{Config: d.Config, Store: d.Store, OnStatus: d.onStatus(libgen.ID), Log: d.logger(libgen.ID)}), nil

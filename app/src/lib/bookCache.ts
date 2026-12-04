@@ -207,8 +207,11 @@ export function download(meta: BookMeta, file: BookFile, opts: { pin?: boolean; 
     const task = File.createDownloadTask(link.url, part, {
       headers: link.direct ? {} : authHeaders(),
       onProgress: (p) => {
-        progress.done = p.bytesWritten;
-        progress.total = p.totalBytes > 0 ? p.totalBytes : link.size || file.size;
+        // iOS reports these as BigInt; Math.min/division on a BigInt throws and takes the screen down
+        const written = Number(p.bytesWritten);
+        const total = Number(p.totalBytes);
+        progress.done = written;
+        progress.total = total > 0 ? total : link.size || file.size;
         opts.onProgress?.(progress);
         emitProgress();
       },
@@ -227,7 +230,7 @@ export function download(meta: BookMeta, file: BookFile, opts: { pin?: boolean; 
     const dest = new File(booksDir, name);
     if (dest.exists) dest.delete();
     part.moveSync(dest);
-    const size = dest.size ?? link.size;
+    const size = Number(dest.size ?? link.size);
     log.info("download done", { bookId: meta.id, fileId: file.id, size, ms: Date.now() - t0, kbps: Math.round(size / Math.max(1, Date.now() - t0)) });
     const now = new Date().toISOString();
     const entry: CachedFile = {
@@ -394,7 +397,7 @@ export async function cachePages(key: string, pages: { index: number; url: strin
     const part = new File(dir, `${p.index}.part`);
     await File.downloadFileAsync(p.url, part, { headers: p.url.startsWith(server) ? authHeaders() : {}, idempotent: true });
     part.moveSync(f);
-    set.bytes += f.size ?? 0;
+    set.bytes += Number(f.size ?? 0);
   };
   const head = pages.slice(Math.max(0, start), Math.max(0, start) + first);
   const t0 = Date.now();

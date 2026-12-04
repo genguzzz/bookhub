@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Platform, useColorScheme, View } from "react-native";
+import { ActivityIndicator, Platform, Text, useColorScheme, View } from "react-native";
 import { Stack, router, type Href } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { FullWindowOverlay } from "react-native-screens";
-import { ToastHost, toast } from "@/components/ui";
+import { PillButton, ToastHost, toast } from "@/components/ui";
 import { BookMenuHost } from "@/components/BookMenu";
 import { loadSettings, useSettings, useSettingsLoaded } from "@/lib/settings";
 import { applyTheme, colors, useReaderOpen, type Scheme } from "@/lib/theme";
@@ -102,5 +102,23 @@ export default function RootLayout() {
         {loaded ? (Platform.OS === "ios" ? <FullWindowOverlay><ToastHost /></FullWindowOverlay> : <ToastHost />) : null}
       </SafeAreaProvider>
     </GestureHandlerRootView>
+  );
+}
+
+// A render error anywhere below shows this instead of killing the app (expo-router picks up the export).
+// The error is logged (lib/log.ts), and 反馈问题 uploads the log with it.
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  useEffect(() => {
+    logger("crash").error("render error", error);
+  }, [error]);
+  return (
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32, gap: 14, backgroundColor: colors.bg }}>
+      <Text style={{ fontSize: 18, fontWeight: "700", color: colors.text }}>页面出错了</Text>
+      <Text style={{ fontSize: 13, color: colors.textSoft, textAlign: "center" }} selectable>{error.message}</Text>
+      <View style={{ flexDirection: "row", gap: 10, marginTop: 8 }}>
+        <PillButton label="重试" icon="refresh-outline" onPress={() => void retry()} />
+        <PillButton variant="soft" label="反馈问题" icon="chatbubble-ellipses-outline" onPress={() => router.push("/feedback" as Href)} />
+      </View>
+    </View>
   );
 }

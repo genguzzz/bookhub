@@ -15,6 +15,13 @@ instance_load
 MESSAGE="${1:-$(git -C "$ROOT" log -1 --format=%s 2>/dev/null || echo update)}"
 
 cd "$ROOT/app"
+# Expo ships only an x86-64 hermesc for Linux; on arm64 hosts run it through qemu-user.
+HC=node_modules/hermes-compiler/hermesc/linux64-bin/hermesc
+if [ "$(uname -m)" = aarch64 ] && [ -f "$HC" ] && head -c 4 "$HC" | grep -q ELF; then
+  command -v qemu-x86_64-static >/dev/null || { echo "需要 qemu-x86_64-static 来运行 hermesc" >&2; exit 1; }
+  mv "$HC" "$HC.x86_64"
+  printf '#!/bin/sh\nexec qemu-x86_64-static "$(dirname "$0")/hermesc.x86_64" "$@"\n' > "$HC"; chmod +x "$HC"
+fi
 RV=$(npx expo config --json --type public 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).runtimeVersion))')
 COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo none)$( [ -z "$(git status --porcelain -- . 2>/dev/null)" ] || echo "-dirty")
 # the reader page ships inside the bundle (app/assets/reader, docs/READER.md §2): always the current reader build

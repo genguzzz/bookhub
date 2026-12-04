@@ -1,0 +1,35 @@
+{
+ "success": 1,
+ "book": {
+  "id": 11327746,
+  "content_type": "book",
+  "title": "平面国:多维空间传奇往事(多维空间“启蒙书”,阿西莫夫称它是理解维度的绝佳途径。剑桥天才献给世界的脑洞神作,早于《三体》100年谈“降维”的神学家)(果麦经典)",
+  "author": "埃德温·艾勃特 [埃德温·艾勃特]",
+  "volume": "",
+  "year": 2020,
+  "edition": null,
+  "publisher": "上海文化出版社",
+  "identifier": "9787553520643,7553520640,B08H58KBDF",
+  "language": "Chinese",
+  "pages": 0,
+  "series": "",
+  "cover": "https://s3proxy-alp2-covers.cdn-zlib.sk/covers299/collections/userbooks/fa230c11325d35825688c3058d097ef74fbe7c9719027c47c921577a071bbee4.jpg",
+  "active": 1,
+  "deleted": 0,
+  "filesize": 382189,
+  "filesizeString": "373 KB",
+  "extension": "epub",
+  "md5": "418faf26094babc6647dd13b2d194085",
+  "sha256": "2d68c928be43eb82d7ca61ba789826a99a1dbfc427e8db445c241e8cdb06a5e5",
+  "hash": "fea447",
+  "kindleAvailable": false,
+  "sendToEmailAvailable": false,
+  "interestScore": "5.0",
+  "qualityScore": "5.0",
+  "description": "",
+  "categories": {
+   "575": "Science Fiction - High Tech & Hard Sci-Fi"
+  },
+  "readOnlineAvailable": true
+ }
+}

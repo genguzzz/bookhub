@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>阅读器调试宿主</title>
+  </head>
+  <body style="margin:0;font-family:system-ui">
+    <!-- Stand-in host: lists books from the API and opens one in an iframe of reader.html (docs/READER.md §7). -->
+    <div id="host"></div>
+    <script type="module" src="./src/dev-host.ts"></script>
+  </body>
+</html>

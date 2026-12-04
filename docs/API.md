@@ -1,0 +1,484 @@
+# 书库 API contract
+
+The single contract between the server and every client (web, app, reader host). TypeScript shapes are
+`shared/api-types.ts`, the typed client (one function per endpoint) is `shared/api-client.ts`; those files and
+this document change together, in one commit, and the Go structs in `server/internal/model` follow them.
+Anything not written here does not exist.
+
+## Conventions
+
+- Base path `/api`. JSON bodies, `Content-Type: application/json; charset=utf-8`. Field names camelCase.
+- Auth: `Authorization: Bearer <token>` or the `bookhub_token` cookie. All endpoints need auth except
+  `GET /api/health`, `GET /api/auth/state`, `POST /api/auth/setup`, `POST /api/auth/login`.
+  🔒 = admin only.
+- Ids: entity ids are integers (`number`). Source item / variant / chapter ids are opaque URL-safe strings.
+- Times: RFC 3339 UTC strings (`"2026-12-04T08:00:00Z"`). Sizes in bytes.
+- `DELETE` requests may carry a JSON body where noted (`/collections/{id}/items`, `/trash`).
+- Lists: `?offset=0&limit=50` (limit ≤ 200) → `Paged<T> = { items: T[], total: number, offset: number, limit: number }`.
+- Errors: non-2xx with
+
+```json
+{ "error": { "code": "not_found", "message": "未找到这本书", "action": { "kind": "retry", "label": "重试" } } }
+```
+
+  `action` is optional. `action.kind` ∈ `retry` | `verify` (重新验证, `POST /api/sources/{id}/actions/verify`) |
+  `login` (go to source login) | `settings` (open source/system settings) | `reauth` (log in to 书库 again) |
+  `open_task` (`taskId` field present). Codes:
+
+  | HTTP | code | meaning |
+  |---|---|---|
+  | 400 | `bad_request` | invalid body or parameters (`message` says which) |
+  | 401 | `unauthorized` | missing/invalid token (`action.kind=reauth`) |
+  | 403 | `forbidden` | not admin |
+  | 404 | `not_found` | |
+  | 409 | `conflict` | duplicate name/path, setup already done, task not retryable |
+  | 413 | `too_large` | upload too big |
+  | 422 | `unsupported_format` | file is not a supported format (message names the detected type) |
+  | 424 | `source_error` | the online source failed (message from the source, action from the source) |
+  | 424 | `source_needs_verification` | challenge not solved / session invalid (`action.kind=verify`) |
+  | 424 | `source_needs_login` | (`action.kind=login`) |
+  | 424 | `source_limit` | daily download limit reached |
+  | 429 | `rate_limited` | |
+  | 500 | `internal` | |
+  | 501 | `not_implemented` | stub not built yet |
+  | 503 | `unavailable` | dependency not configured (e.g. a source's account or challenge solver), `action.kind=settings` |
+
+## 1. Health and auth
+
+`GET /api/health` → `{ "ok": true, "version": "0.1.0", "time": "…" }`
+
+`GET /api/auth/state` → `{ "setupRequired": boolean }`
+
+`POST /api/auth/setup` (only when no user exists, else 409)
+`{ "username": "alice", "password": "…" }` → `LoginResult`
+
+`POST /api/auth/login` `{ "username", "password", "device": "iPhone 书库" }` → sets cookie, returns
+
+```ts
+LoginResult = { token: string, user: User }
+User = { id: number, name: string, role: "admin" | "user", createdAt: string }
+```
+
+`POST /api/auth/logout` → 204 (revokes the calling token, clears cookie)
+
+`GET /api/me` → `User`
+`PUT /api/me/password` `{ "old": "…", "new": "…" }` → 204
+`GET /api/me/tokens` → `ApiToken[]`; `POST /api/me/tokens` `{ "name": "KOReader" }` → `{ token: string, info: ApiToken }`
+(the token value is shown once); `DELETE /api/me/tokens/{id}` → 204
+
+```ts
+ApiToken = { id: number, name: string, kind: "session" | "api", createdAt: string, lastUsedAt: string | null, current: boolean }
+```
+
+`PUT /api/me/kosync` `{ "username": "…", "password": "…" }` → 204 (KOReader sync account; password stored as hash of its MD5)
+`GET /api/me/kosync` → `{ "username": string | null }`
+
+🔒 `GET /api/users` → `User[]`; 🔒 `POST /api/users` `{ username, password, role }` → `User`;
+🔒 `DELETE /api/users/{id}` → 204 (not yourself)
+
+## 2. Libraries
+
+```ts
+Library = {
+  id: number, name: string, kind: "ebook" | "comic", rootPath: string,
+  watch: boolean, autoImport: boolean, namingPattern: string,
+  bookCount: number, seriesCount: number,
+  scannedAt: string | null,
+  state: "idle" | "scanning" | "watch_error" | "missing_root",
+  stateMessage: string | null           // e.g. "未能监听文件夹：inotify 数量不足"
+}
+```
+
+`GET /api/formats` → `{ id, label, kind, extensions }[]`: the format registry (`server/internal/formats`), for
+clients' format filters and pickers (`id` is lower case, as in `BookFile.format`; `label` is what the UI shows).
+`GET /api/libraries` → `Library[]`
+🔒 `POST /api/libraries` `{ name, kind, rootPath, watch?: true, autoImport?: true, namingPattern?: string }` → `Library`
+(root must exist and lie under `BOOKHUB_LIBRARY_ROOTS` if set; 409 if another library uses it)
+`GET /api/libraries/{id}` → `Library`
+🔒 `PATCH /api/libraries/{id}` any of `{ name, watch, autoImport, namingPattern }` → `Library`
+🔒 `DELETE /api/libraries/{id}` → 204 (removes the library from 书库; files on disk are never touched)
+🔒 `POST /api/libraries/{id}/scan` `{ "full"?: boolean }` → `Task` (kind `scan`)
+🔒 `GET /api/fs/dirs?path=/srv/books` → `{ path: string, parent: string | null, dirs: string[] }` (folder picker,
+limited to `BOOKHUB_LIBRARY_ROOTS` when set)
+
+## 3. Books, series, people, tags
+
+```ts
+BookSummary = {
+  id: number, libraryId: number, kind: "ebook" | "comic",
+  title: string, subtitle: string | null,
+  authors: PersonRef[],                 // role "author" only, in order
+  series: { id: number, name: string, index: number | null } | null,
+  cover: CoverRef | null,
+  formats: string[],                    // ["epub","pdf"]
+  progress: ProgressBrief | null,       // calling user's
+  status: "ok" | "missing" | "error",
+  addedAt: string, updatedAt: string
+}
+PersonRef = { id: number, name: string, role: "author" | "translator" | "illustrator" | "editor" }
+CoverRef = { url: string, width: number, height: number, color: string | null }
+  // url = "/api/covers/{coverId}?v={hash8}"; append "&w=160|320|640" for a thumbnail; color = dominant colour "#RRGGBB"
+ProgressBrief = { percentage: number, finished: boolean, updatedAt: string }   // percentage 0..1
+
+Book = BookSummary & {
+  sortTitle: string, description: string | null, language: string | null,
+  publisher: string | null, publishedDate: string | null,   // "2008", "2008-01" or "2008-01-15"
+  isbn: string | null, pageCount: number | null,
+  readingDirection: "ltr" | "rtl",
+  people: PersonRef[],                  // all roles
+  tags: string[],
+  files: BookFile[],
+  externalIds: { provider: string, value: string, url: string | null }[],
+  sourceLinks: SourceLink[],
+  lockedFields: string[],               // field names of Book that metadata refresh must not change
+  collections: { id: number, name: string }[],
+  errorMessage: string | null,
+  deletedAt: string | null
+}
+BookFile = {
+  id: number, format: string, size: number, path: string,     // path relative to the library root
+  engine: "foliate" | "comic" | "pdf",                         // which reader opens it (from the format registry)
+  pageCount: number | null, status: "ok" | "missing" | "error", errorMessage: string | null
+}
+SourceLink = { sourceId: string, sourceName: string, itemId: string, chapterId: string | null, url: string | null }
+```
+
+`GET /api/books` → `Paged<BookSummary>`. Query:
+`library`, `kind`, `series`, `person`, `tag`, `collection` (ids/names), `status` = `unread|reading|finished`,
+`format`, `sort` = `added|title|updated|recent|series` (recent = last read by me), `order` = `asc|desc`
+(default `desc` for dates, `asc` for title/series), `offset`, `limit`.
+
+`GET /api/books/{id}` → `Book`
+`PATCH /api/books/{id}` partial `{ title, subtitle, sortTitle, description, language, publisher, publishedDate,
+isbn, readingDirection, seriesId | seriesName, seriesIndex, authors: string[], people: {name, role}[], tags: string[],
+lockedFields: string[] }` → `Book`. Every field set here is added to `lockedFields` unless `lockedFields` is sent.
+`DELETE /api/books/{id}?files=true|false` → 204. `files=false` (default) moves the book to the trash only;
+`files=true` 🔒 also deletes its files from disk.
+`PUT /api/books/{id}/cover` multipart `file` (image) or JSON `{ "url": "https://…" }`, query `source=upload|client`
+→ `CoverRef`. `upload` replaces the cover and locks it; `client` (the reader's rendered PDF page) only fills a missing
+cover and otherwise returns the current one. `DELETE /api/books/{id}/cover` → 204 (back to the embedded cover).
+`GET /api/covers/{coverId}?w=320` → image (immutable cache headers; `v` makes the URL change with the content)
+
+Metadata:
+
+```ts
+MetadataSearch = { results: ProviderResult[] }
+ProviderResult = { provider: string, providerName: string, ok: boolean, error: string | null, candidates: Candidate[] }
+Candidate = {
+  provider: string, id: string, title: string, subtitle: string | null,
+  authors: string[], publisher: string | null, publishedDate: string | null, isbn: string | null,
+  description: string | null, coverUrl: string | null, language: string | null,
+  series: { name: string, index: number | null } | null, tags: string[], url: string | null,
+  score: number                          // 0..1 match confidence
+}
+```
+
+`POST /api/books/{id}/metadata/search` `{ query?: string, providers?: string[] }` → `MetadataSearch`
+(all providers for the book's kind and language when `providers` is absent; each provider reports its own error)
+`POST /api/books/{id}/metadata/apply` `{ provider, candidateId, fields: string[] }` (`fields` ⊂ title, subtitle,
+authors, description, publisher, publishedDate, isbn, series, tags, cover, language) → `Book`
+`POST /api/books/{id}/refresh` → `Task` (kind `metadata`, re-reads files and providers; locked fields kept)
+`GET /api/metadata/providers` → `{ id, name, kinds: ("ebook"|"comic")[], languages: string[], needsKey: boolean, configured: boolean }[]`
+
+Series:
+
+```ts
+SeriesSummary = { id: number, libraryId: number, kind: "ebook" | "comic", name: string, cover: CoverRef | null,
+  bookCount: number, unreadCount: number, status: "ongoing" | "completed" | "unknown", authors: PersonRef[], updatedAt: string }
+Series = SeriesSummary & { sortName: string, originalName: string | null, description: string | null,
+  totalCount: number | null, tags: string[], sourceLinks: SourceLink[], lockedFields: string[],
+  books: BookSummary[] }               // ordered by seriesIndex
+```
+
+`GET /api/series` → `Paged<SeriesSummary>` (`library`, `kind`, `person`, `tag`, `sort=name|added|updated`, `order`, `offset`, `limit`)
+`GET /api/series/{id}` → `Series`
+`PATCH /api/series/{id}` `{ name, sortName, originalName, description, status, totalCount, tags, lockedFields }` → `Series`
+`POST /api/series/{id}/check-updates` → `Task` (kind `update_check`; finds new chapters at the linked source)
+
+People and tags:
+`GET /api/persons?role=author&q=&offset&limit` → `Paged<{ id, name, bookCount }>`
+`GET /api/persons/{id}` → `{ id, name, sortName, originalName, roles: string[], bookCount }` (books via `GET /api/books?person=`)
+`GET /api/tags` → `{ name: string, bookCount: number }[]`
+
+Home and search:
+
+`GET /api/home` →
+```ts
+{ continueReading: BookSummary[],      // my books in 在读 (progress > 0, not finished), last read first (max 20)
+  recentlyAdded: BookSummary[],        // max 20
+  recentSeries: SeriesSummary[],       // series with new books, max 20
+  libraries: Library[] }
+```
+
+`GET /api/search?q=三体&library=&kind=&limit=20` →
+```ts
+{ books: BookSummary[], series: SeriesSummary[], persons: { id: number, name: string, bookCount: number }[] }
+```
+Matches title, subtitle, series, people, tags, publisher, ISBN and pinyin (full and initials). `q` shorter than
+one character → 400.
+
+## 4. Collections
+
+```ts
+Collection = { id: number, name: string, kind: "manual" | "smart", shared: boolean, rule: SmartRule | null,
+  bookCount: number, covers: CoverRef[] /* up to 4 */, updatedAt: string }
+SmartRule = { all: RuleTerm[] }     // all terms must match
+RuleTerm = { field: "tag" | "person" | "series" | "library" | "format" | "language" | "status" | "addedWithinDays",
+  op: "is" | "not", value: string | number }
+```
+
+Values: `library` is a library id or name, `series` a series id or name, `format` a format id (any case),
+`status` `unread | reading | finished`. The web client offers pickers for library, format and status.
+
+`GET /api/collections` → `Collection[]` (mine + shared); `POST /api/collections` `{ name, kind, shared?, rule? }` → `Collection`
+`PATCH /api/collections/{id}` `{ name, shared, rule }` → `Collection`; `DELETE /api/collections/{id}` → 204
+`POST /api/collections/{id}/items` `{ bookIds: number[] }` → 204; `DELETE /api/collections/{id}/items` `{ bookIds }` → 204
+`PUT /api/collections/{id}/order` `{ bookIds }` → 204 (manual only). Books: `GET /api/books?collection={id}`.
+
+## 5. Trash
+
+`GET /api/trash` → `Paged<BookSummary & { deletedAt: string }>`
+`POST /api/trash/{bookId}/restore` → `BookSummary`
+🔒 `DELETE /api/trash` `{ bookIds?: number[] }` → 204 (purge from the DB; files of missing books are already gone,
+files of books trashed by the user are deleted from disk)
+
+## 6. Reading
+
+File content (used by the reader):
+`GET /api/files/{fileId}/content` → the file with `Content-Type` from the format registry, `Accept-Ranges: bytes`,
+`ETag`. TXT is served converted to EPUB (`Content-Type: application/epub+zip`).
+`GET /api/files/{fileId}/download` → same bytes with `Content-Disposition: attachment` (original filename).
+
+Comic pages (CBZ, image folders; PDF pages are rendered by the client):
+`GET /api/files/{fileId}/pages` (CBZ, CBR, image folders) → `{ count: number, pages: { index: number, width: number, height: number, name: string }[] }`
+`GET /api/files/{fileId}/pages/{index}?w=` → image (0-based index; optional width resize; immutable cache)
+
+Progress:
+
+```ts
+Locator =
+  | { type: "cfi", cfi: string, href?: string, fraction: number }
+  | { type: "page", page: number, pages: number, fraction: number }        // page is 0-based
+Progress = { bookId: number, fileId: number, locator: Locator, percentage: number, finished: boolean,
+  device: string, updatedAt: string }
+```
+
+`GET /api/books/{id}/progress` → `Progress | null`
+`PUT /api/books/{id}/progress` `{ fileId, locator, percentage, finished?, device, updatedAt }` →
+`{ accepted: boolean, progress: Progress }` — accepted=false when the stored `updatedAt` is newer; the client then
+offers to jump to `progress`. Publishes `progress.updated`.
+`DELETE /api/books/{id}/progress` → 204 (mark unread). `POST /api/books/{id}/finished` `{ finished: boolean }` → `Progress`
+
+Annotations (bookmarks, highlights, notes):
+
+```ts
+Annotation = { id: number, bookId: number, fileId: number, kind: "bookmark" | "highlight" | "note",
+  locator: Locator, text: string | null,      // selected text, or the page excerpt for bookmarks
+  note: string | null, color: "yellow" | "red" | "green" | "blue" | "purple" | null,
+  style: "highlight" | "underline" | "squiggly" | null,
+  chapter: string | null, createdAt: string, updatedAt: string }
+```
+For highlights the locator is `{type:"cfi", cfi:<range CFI>, fraction}`.
+
+`GET /api/books/{id}/annotations` → `Annotation[]`
+`POST /api/books/{id}/annotations` `Omit<Annotation, "id"|"bookId"|"createdAt"|"updatedAt">` → `Annotation`
+`PATCH /api/annotations/{id}` `{ note, color, style }` → `Annotation`; `DELETE /api/annotations/{id}` → 204
+`GET /api/annotations?offset&limit` → `Paged<Annotation & { bookTitle: string }>` (all my notes, newest first)
+
+Reader settings (shape `ReaderSettings` is defined in `shared/reader-protocol.ts`, see READER.md):
+`GET /api/me/reader-settings` → `{ global: ReaderSettings | null, updatedAt: string | null }` — CHANGED by server-core:
+`global` is `null` until the user saves once; clients then use `DEFAULT_READER_SETTINGS` (`shared/reader-protocol.ts`, the
+only copy of the defaults). The server stores both shapes as sent and does not validate their fields.
+`PUT /api/me/reader-settings` `ReaderSettings` → 204
+`GET /api/books/{id}/reader-settings` → `{ override: Partial<ReaderSettings> | null }`
+`PUT /api/books/{id}/reader-settings` `Partial<ReaderSettings>` → 204; `DELETE` → 204
+
+## 7. Online sources
+
+```ts
+SourceInfo = {
+  id: string,                    // "zlib", "annas", "libgen", "mangadex", "opds:1", "venera:copymanga", "sample"
+  name: string, kind: "ebook" | "comic", version: string,
+  hosts: string[],
+  caps: { search: boolean, explore: boolean, login: boolean, download: boolean, pages: boolean },
+  filters: SourceFilter[],       // extra search filters this source understands
+  enabled: boolean,
+  status: SourceStatus
+}
+SourceFilter = { key: string, label: string, type: "select" | "multi" | "text" | "number",
+  options?: { value: string, label: string }[] }
+SourceStatus = {
+  state: "ok" | "needs_setup" | "needs_verification" | "needs_login" | "error" | "disabled",
+  message: string | null,        // "未配置 Z-Library 账号（ZLIB_ENV_FILE）" / "验证已过期"
+  details: { label: string, value: string }[],   // 验证有效至 / 登录状态 / 今日下载 3/10 / 当前镜像
+  actions: SourceAction[],       // buttons the UI shows at the top of the source page
+  checkedAt: string | null
+}
+SourceAction = { id: string, label: string, destructive?: boolean }   // ids: verify, login, logout, check
+SourceSetting = { key: string, label: string, type: "text" | "password" | "select" | "bool" | "number",
+  value: string | null,          // password values are never returned: null + "set": true
+  set?: boolean, options?: { value: string, label: string }[], help?: string }
+
+Query (search params) = q, page (1-based), plus filter keys from SourceInfo.filters
+SourceItem = {
+  sourceId: string, id: string, kind: "ebook" | "comic",
+  title: string, authors: string[], coverUrl: string | null,   // coverUrl is a /api/sources/... proxy URL or an https URL
+  description: string | null, year: number | null, language: string | null, publisher: string | null,
+  formats: string[],              // ebook: ["epub","pdf"]
+  size: number | null,            // largest/only variant
+  latestChapter: string | null,   // comic
+  tags: string[], url: string | null,
+  inLibrary: { bookId: number | null, seriesId: number | null } | null   // matched by source link / md5 / isbn
+}
+SourcePage = { items: SourceItem[], page: number, hasMore: boolean, total: number | null }
+SourceDetail = SourceItem & {
+  variants: Variant[],            // ebook sources
+  chapters: Chapter[],            // comic sources, oldest first
+  extra: { label: string, value: string }[]
+}
+Variant = { id: string, format: string, size: number | null, language: string | null, label: string,  // "EPUB · 2.1 MB · 中文"
+  note: string | null }
+Chapter = { id: string, title: string, number: number | null, volume: number | null, group: string | null,
+  date: string | null, pages: number | null, downloaded: { bookId: number } | null }
+```
+
+`GET /api/sources` → `SourceInfo[]` (registry order)
+`GET /api/sources/{id}` → `SourceInfo & { settings: SourceSetting[] }`
+🔒 `PUT /api/sources/{id}/settings` `{ values: Record<string, string | null> }` → `SourceInfo` (null = clear)
+🔒 `POST /api/sources/{id}/enabled` `{ enabled: boolean }` → `SourceInfo`
+🔒 `POST /api/sources/{id}/actions/{actionId}` `{}` → `SourceStatus` (verify / login / logout / check; may take ~30 s)
+`GET /api/sources/{id}/search?q=&page=1&<filter>=…` → `SourcePage` (errors use the `source_*` codes)
+`GET /api/sources/{id}/explore` → `{ sections: { id: string, title: string }[] }`;
+`GET /api/sources/{id}/explore/{sectionId}?page=1` → `SourcePage`
+`GET /api/sources/{id}/items/{itemId}` → `SourceDetail`
+`GET /api/sources/{id}/items/{itemId}/chapters/{chapterId}/pages` → `{ pages: { index: number, url: string }[] }`
+(url = `/api/sources/{id}/page?ref=…` — online reading before download, comic reader only)
+`GET /api/sources/{id}/page?ref=…` → image (the server fetches it with the source's headers)
+`GET /api/sources/{id}/cover?ref=…` → image (cover proxy for sources whose covers need headers)
+
+Source search is per source: clients call each enabled source of the chosen kind in parallel and show each
+source's own result or error. There is no aggregate endpoint.
+
+Venera scripts (comic sources run in the goja sandbox):
+🔒 `POST /api/sources/scripts` `{ url: string }` → `SourceInfo` (downloads, validates, registers as `venera:<key>`)
+🔒 `DELETE /api/sources/{id}` → 204 (scripts only)
+
+## 8. Downloads, tasks, ingest
+
+```ts
+Task = {
+  id: number,
+  kind: "download" | "scan" | "metadata" | "import" | "update_check",
+  status: "queued" | "running" | "done" | "failed" | "canceled",
+  title: string,                          // "下载《三体》EPUB" / "扫描 书库·小说"
+  progress: { done: number, total: number | null, unit: "bytes" | "pages" | "files" | "chapters" } | null,
+  speed: number | null,                   // bytes/s while downloading
+  steps: { key: string, label: string, state: "pending" | "active" | "done" | "error" | "skipped" }[],
+    // download: download 下载 → verify 校验 → import 入库 → metadata 元数据 → index 索引
+  message: string | null,                 // current step in words: "正在下载 12.3/48.0 MB"
+  error: { code: string, message: string, action?: ErrorAction } | null,
+  source: { sourceId: string, itemId: string, title: string } | null,
+  result: { bookIds: number[], seriesId: number | null, ingestItemIds: number[] } | null,
+  createdAt: string, updatedAt: string, finishedAt: string | null
+}
+```
+`updatedAt` has millisecond precision and is identical in `GET /api/tasks/{id}` and SSE `task.updated`; clients keep
+the copy with the newest `updatedAt` (an event can arrive after a read that already saw a later state).
+
+`POST /api/downloads` →
+```ts
+// request
+{ sourceId: string, itemId: string,
+  variantId?: string,            // ebook: required
+  chapterIds?: string[],         // comic: one task per request, chapters packed one CBZ each
+  libraryId?: number,            // default: first library of the item's kind
+  autoImport?: boolean,          // default true; false = wait in 待入库
+  title?: string }               // display title (the client already knows it)
+// response 202
+Task
+```
+`GET /api/tasks?state=active|recent&kind=&limit=50` → `Task[]` (active = queued+running; recent = last 7 days)
+`GET /api/tasks/{id}` → `Task`
+`POST /api/tasks/{id}/cancel` → `Task`; `POST /api/tasks/{id}/retry` → `Task` (failed/canceled only, resumes)
+`DELETE /api/tasks/{id}` → 204 (finished tasks only; staging files of failed downloads are deleted)
+`DELETE /api/tasks?state=finished` → 204 (clear history)
+
+Ingest queue (待入库):
+
+```ts
+IngestItem = {
+  id: number, taskId: number | null, filename: string, format: string, size: number,
+  origin: "download" | "inbox" | "upload",
+  detected: { title: string | null, authors: string[], series: string | null, seriesIndex: number | null,
+    language: string | null, isbn: string | null, pageCount: number | null },
+  source: { sourceId: string, itemId: string, title: string } | null,
+  metadata: Candidate | null,              // best provider match, if looked up
+  coverUrl: string | null,                 // /api/ingest/{id}/cover
+  libraryId: number | null,                // proposed target
+  targetPath: string | null,               // where import would put it (relative to the library root)
+  duplicateOf: { bookId: number, title: string } | null,  // same md5 or isbn already in a library
+  status: "pending" | "approved" | "rejected" | "imported" | "failed",
+  message: string | null, createdAt: string
+}
+```
+`GET /api/ingest?status=pending` → `IngestItem[]`
+`POST /api/ingest/upload` multipart `file` (repeatable), optional `libraryId` → `IngestItem[]` (CHANGED by server-core: a file
+that is not a supported format is returned as an item with `status: "failed"`, `format: "unknown"` and the reason in
+`message`, so one bad file does not fail the whole upload; reject it to delete it. Items whose target library has
+`autoImport` and that are not duplicates start an import task at once.)
+`PATCH /api/ingest/{id}` `{ libraryId?, title?, authors?, series?, seriesIndex? }` → `IngestItem` (edits the import proposal)
+`POST /api/ingest/{id}/approve` `{ libraryId?: number, addAsFormatOf?: number }` → `Task` (kind `import`;
+`addAsFormatOf` = attach as another file of that book)
+`POST /api/ingest/{id}/reject` → 204 (staging file deleted)
+`GET /api/ingest/{id}/cover` → image
+
+## 9. Events (SSE)
+
+`GET /api/events` → `text/event-stream`. Each event:
+
+```
+id: 1234
+data: {"type":"task.updated","task":{…Task}}
+
+```
+`: ping` comments every 20 s. Reconnect with `Last-Event-ID` (header, or `?lastEventId=` for EventSource
+fallbacks) to replay missed events (ring of 500); if the id is too old the server first sends `{"type":"resync"}`
+and clients refetch what they show. Event union (`ServerEvent` in `shared/api-types.ts`):
+
+| type | payload | sent when |
+|---|---|---|
+| `hello` | `{ serverTime: string, version: string }` | on connect |
+| `resync` | `{}` | replay gap |
+| `task.updated` | `{ task: Task }` | any task change (throttled to ≥ 250 ms per task while running) |
+| `task.removed` | `{ taskId: number }` | task deleted |
+| `library.changed` | `{ libraryId: number, bookIds: number[], seriesIds: number[], change: "added" \| "updated" \| "removed" }` | scan / import / edit |
+| `library.scan` | `{ libraryId: number, state: Library["state"], message: string \| null }` | scan start/end, watch errors |
+| `ingest.changed` | `{ pending: number, itemId: number \| null }` | queue changed |
+| `progress.updated` | `{ bookId: number, percentage: number, device: string, updatedAt: string }` | progress saved (only to the same user) |
+| `source.status` | `{ sourceId: string, status: SourceStatus }` | source state changed |
+
+## 10. System (🔒)
+
+`GET /api/system` → `{ version, dataDir, dbSize, coversSize, cacheSize, freeDisk, libraries: Library[],
+  flaresolverr: { configured: boolean, url: string | null },  // optional challenge solver (FLARESOLVERR_URL)
+  proxy: string | null, startedAt }`
+`POST /api/system/cache/clear` → `{ freed: number }`
+
+🔒 `POST /api/admin/updates` multipart `bundle` (.tar.gz of `expo export` + `expoConfig.json`), `runtimeVersion`,
+`message`, `commit` → `{ id, createdAt, platforms }`; `GET /api/admin/updates?runtimeVersion=` → stored updates.
+Public: `GET /updates/manifest` (Expo Updates protocol v1 headers; multipart manifest or 204) and
+`GET /updates/assets/{runtime}/{id}/{path}` (docs/DEV.md "App OTA").
+
+## 11. OPDS (Basic auth: username + password or API token)
+
+`GET /opds` navigation feed · `/opds/recent` · `/opds/continue` · `/opds/libraries/{id}` · `/opds/series` ·
+`/opds/series/{id}` · `/opds/authors` · `/opds/authors/{id}` · `/opds/search?q=` · `/opds/search.xml` (OpenSearch) ·
+acquisition link `/opds/files/{fileId}` · cover `/opds/covers/{coverId}` · PSE `/opds/files/{fileId}/pages/{index}`.
+Atom, `application/atom+xml;profile=opds-catalog`, 50 entries per page with `next` links.
+
+## 12. KOSync (KOReader progress sync)
+
+Base `/kosync`, headers `x-auth-user`, `x-auth-key` (MD5 of the KOReader password), `Accept: application/vnd.koreader.v1+json`.
+`POST /kosync/users/create` → 402 `{"message":"请在书库设置里创建 KOReader 账号"}` · `GET /kosync/users/auth` → 200 `{"authorized":"OK"}` / 401 ·
+`PUT /kosync/syncs/progress` `{ document, progress, percentage, device, device_id }` → `{ document, timestamp }` ·
+`GET /kosync/syncs/progress/{document}` → `{ document, progress, percentage, device, device_id, timestamp }` or `{}`.

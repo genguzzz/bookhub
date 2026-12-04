@@ -1,0 +1,185 @@
+// Package api is the HTTP layer: every route of docs/API.md, registered here and nowhere else.
+// Handlers decode, call a service package and encode; logic lives in the services.
+package api
+
+import (
+	"database/sql"
+	"net/http"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+
+	"bookhub/internal/auth"
+	"bookhub/internal/config"
+	"bookhub/internal/kosync"
+	"bookhub/internal/library"
+	"bookhub/internal/logx"
+	"bookhub/internal/metadata"
+	"bookhub/internal/opds"
+	"bookhub/internal/sources"
+	"bookhub/internal/tasks"
+	"bookhub/internal/updates"
+	"bookhub/internal/webui"
+)
+
+var log = logx.Logger("api")
+
+type Server struct {
+	Version   string
+	StartedAt time.Time
+	Cfg       *config.Config
+	DB        *sql.DB
+	Auth      *auth.Service
+	Hub       *tasks.Hub
+	Tasks     *tasks.Manager
+	Library   *library.Manager
+	Meta      *metadata.Registry
+	Sources   *sources.Registry
+	OPDS      *opds.Handler
+	KOSync    *kosync.Handler
+	Updates   *updates.Store
+}
+
+func (s *Server) Router() http.Handler {
+	r := chi.NewRouter()
+	r.Use(middleware.RealIP, middleware.Recoverer, requestLog)
+
+	r.Route("/api", func(r chi.Router) {
+		// public
+		r.Get("/health", s.health)
+		r.Get("/auth/state", s.authState)
+		r.Post("/auth/setup", s.authSetup)
+		r.Post("/auth/login", s.authLogin)
+
+		r.Group(func(r chi.Router) {
+			r.Use(s.requireAuth)
+
+			r.Post("/auth/logout", s.authLogout)
+			r.Get("/me", s.me)
+			r.Put("/me/password", handle(s.changePassword))
+			r.Get("/me/tokens", handle(s.tokens))
+			r.Post("/me/tokens", handle(s.tokenCreate))
+			r.Delete("/me/tokens/{id}", withID("id", s.tokenDelete))
+			r.Get("/me/kosync", handle(s.kosyncGet))
+			r.Put("/me/kosync", handle(s.kosyncPut))
+			r.Get("/me/reader-settings", handle(s.readerSettingsGet))
+			r.Put("/me/reader-settings", handle(s.readerSettingsPut))
+
+			r.Get("/events", s.events)
+
+			// libraries
+			r.Get("/formats", handle(s.formatList))
+			r.Get("/libraries", handle(s.libraries))
+			r.Get("/libraries/{id}", withID("id", s.libraryGet))
+
+			// books, series, people, tags, home, search
+			r.Get("/home", handle(s.home))
+			r.Get("/search", handle(s.search))
+			r.Get("/books", handle(s.books))
+			r.Get("/books/{id}", withID("id", s.bookGet))
+			r.Patch("/books/{id}", withID("id", s.bookPatch))
+			r.Delete("/books/{id}", withID("id", s.bookDelete))
+			r.Put("/books/{id}/cover", withID("id", s.bookCoverPut))
+			r.Delete("/books/{id}/cover", withID("id", s.bookCoverDelete))
+			r.Post("/books/{id}/metadata/search", withID("id", s.metadataSearch))
+			r.Post("/books/{id}/metadata/apply", withID("id", s.metadataApply))
+			r.Post("/books/{id}/refresh", withID("id", s.bookRefresh))
+			r.Get("/books/{id}/progress", s.progressGet)
+			r.Put("/books/{id}/progress", withID("id", s.progressPut))
+			r.Delete("/books/{id}/progress", withID("id", s.progressDelete))
+			r.Post("/books/{id}/finished", withID("id", s.finished))
+			r.Get("/books/{id}/annotations", withID("id", s.annotations))
+			r.Post("/books/{id}/annotations", withID("id", s.annotationCreate))
+			r.Get("/books/{id}/reader-settings", withID("id", s.bookSettingsGet))
+			r.Put("/books/{id}/reader-settings", withID("id", s.bookSettingsPut))
+			r.Delete("/books/{id}/reader-settings", withID("id", s.bookSettingsDelete))
+			r.Get("/annotations", handle(s.allAnnotations))
+			r.Patch("/annotations/{id}", withID("id", s.annotationUpdate))
+			r.Delete("/annotations/{id}", withID("id", s.annotationDelete))
+			r.Get("/covers/{coverId}", s.coverGet)
+			r.Get("/metadata/providers", s.metadataProviders)
+
+			r.Get("/files/{fileId}/content", s.fileContent(false))
+			r.Get("/files/{fileId}/download", s.fileContent(true))
+			r.Get("/files/{fileId}/pages", withID("fileId", s.filePages))
+			r.Get("/files/{fileId}/pages/{index}", s.filePage)
+
+			r.Get("/series", handle(s.seriesList))
+			r.Get("/series/{id}", withID("id", s.seriesGet))
+			r.Patch("/series/{id}", withID("id", s.seriesPatch))
+			r.Post("/series/{id}/check-updates", withID("id", s.seriesCheck))
+			r.Get("/persons", handle(s.persons))
+			r.Get("/persons/{id}", withID("id", s.personGet))
+			r.Get("/tags", handle(s.tags))
+
+			// collections, trash
+			r.Get("/collections", handle(s.collections))
+			r.Post("/collections", handle(s.collectionCreate))
+			r.Patch("/collections/{id}", withID("id", s.collectionUpdate))
+			r.Delete("/collections/{id}", withID("id", s.collectionDelete))
+			r.Post("/collections/{id}/items", withID("id", s.collectionAdd))
+			r.Delete("/collections/{id}/items", withID("id", s.collectionRemove))
+			r.Put("/collections/{id}/order", withID("id", s.collectionOrder))
+			r.Get("/trash", handle(s.trash))
+			r.Post("/trash/{bookId}/restore", withID("bookId", s.trashRestore))
+
+			// online sources
+			r.Get("/sources", s.sourcesList)
+			r.Get("/sources/{id}", s.sourceGet)
+			r.Get("/sources/{id}/search", handle(s.sourceSearch))
+			r.Get("/sources/{id}/explore", handle(s.sourceSections))
+			r.Get("/sources/{id}/explore/{sectionId}", handle(s.sourceExplore))
+			r.Get("/sources/{id}/items/{itemId}", handle(s.sourceItem))
+			r.Get("/sources/{id}/items/{itemId}/chapters/{chapterId}/pages", handle(s.sourceChapterPages))
+			r.Get("/sources/{id}/page", s.sourcePage)
+			r.Get("/sources/{id}/cover", s.sourceCover)
+
+			// downloads, tasks, ingest
+			r.Post("/downloads", s.download)
+			r.Get("/tasks", s.tasksList)
+			r.Get("/tasks/{id}", withID("id", s.taskGet))
+			r.Post("/tasks/{id}/cancel", withID("id", s.taskCancel))
+			r.Post("/tasks/{id}/retry", withID("id", s.taskRetry))
+			r.Delete("/tasks/{id}", withID("id", s.taskDelete))
+			r.Delete("/tasks", handle(s.tasksClear))
+			r.Get("/ingest", handle(s.ingestList))
+			r.Post("/ingest/upload", handle(s.ingestUpload))
+			r.Patch("/ingest/{id}", withID("id", s.ingestPatch))
+			r.Post("/ingest/{id}/approve", withID("id", s.ingestApprove))
+			r.Post("/ingest/{id}/reject", withID("id", s.ingestReject))
+			r.Get("/ingest/{id}/cover", s.ingestCover)
+
+			// admin only
+			r.Group(func(r chi.Router) {
+				r.Use(requireAdmin)
+				r.Get("/users", handle(s.users))
+				r.Post("/users", handle(s.userCreate))
+				r.Delete("/users/{id}", withID("id", s.userDelete))
+				r.Post("/libraries", handle(s.libraryCreate))
+				r.Patch("/libraries/{id}", withID("id", s.libraryUpdate))
+				r.Delete("/libraries/{id}", withID("id", s.libraryDelete))
+				r.Post("/libraries/{id}/scan", withID("id", s.libraryScan))
+				r.Get("/fs/dirs", handle(s.fsDirs))
+				r.Delete("/trash", handle(s.trashPurge))
+				r.Put("/sources/{id}/settings", handle(s.sourceSettingsPut))
+				r.Post("/sources/{id}/enabled", handle(s.sourceEnabled))
+				r.Post("/sources/{id}/actions/{actionId}", handle(s.sourceAction))
+				r.Post("/sources/scripts", handle(s.sourceScriptInstall))
+				r.Delete("/sources/{id}", handle(s.sourceRemove))
+				r.Get("/system", handle(s.system))
+				r.Post("/admin/updates", handle(s.updatePublish))
+				r.Get("/admin/updates", handle(s.updateList))
+				r.Post("/system/cache/clear", handle(s.cacheClear))
+			})
+		})
+	})
+
+	r.Mount("/opds", s.basicAuth(s.OPDS.Routes()))
+	r.Mount("/kosync", s.KOSync.Routes())
+	r.Get("/updates/manifest", s.Updates.ServeManifest)
+	r.Handle("/updates/assets/*", http.StripPrefix("/updates/assets", s.Updates.ServeAssets()))
+	r.Handle("/reader/*", http.StripPrefix("/reader", webui.Reader()))
+	r.Handle("/*", webui.SPA())
+	return r
+}

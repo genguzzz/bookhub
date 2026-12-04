@@ -1,0 +1,538 @@
+// Types of every shape in docs/API.md. This file and API.md change together, in one commit.
+// Plain TypeScript, no imports from packages: web, reader and app all import it.
+import type { Locator, ReaderSettings } from "./reader-protocol";
+
+export type { Locator, ReaderSettings };
+
+export type Id = number;
+export type Time = string; // RFC 3339 UTC
+export type Kind = "ebook" | "comic";
+
+export interface Paged<T> {
+  items: T[];
+  total: number;
+  offset: number;
+  limit: number;
+}
+
+// ---- errors ----
+export type ErrorActionKind = "retry" | "verify" | "login" | "settings" | "reauth" | "open_task";
+export interface ErrorAction {
+  kind: ErrorActionKind;
+  label: string;
+  taskId?: Id;
+}
+export type ErrorCode =
+  | "bad_request" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "too_large"
+  | "unsupported_format" | "source_error" | "source_needs_verification" | "source_needs_login"
+  | "source_limit" | "rate_limited" | "internal" | "not_implemented" | "unavailable";
+export interface ApiErrorBody {
+  error: { code: ErrorCode; message: string; action?: ErrorAction };
+}
+
+// ---- auth ----
+export interface User {
+  id: Id;
+  name: string;
+  role: "admin" | "user";
+  createdAt: Time;
+}
+export interface LoginResult {
+  token: string;
+  user: User;
+}
+export interface ApiToken {
+  id: Id;
+  name: string;
+  kind: "session" | "api";
+  createdAt: Time;
+  lastUsedAt: Time | null;
+  current: boolean;
+}
+export interface Health {
+  ok: boolean;
+  version: string;
+  time: Time;
+}
+
+// ---- libraries ----
+/** One entry of the server's format registry (GET /api/formats). */
+export interface FormatInfo {
+  id: string; // "epub", "cbz", … (lower case, as in BookFile.format)
+  label: string; // "EPUB"
+  kind: Kind;
+  extensions: string[];
+}
+
+export interface Library {
+  id: Id;
+  name: string;
+  kind: Kind;
+  rootPath: string;
+  watch: boolean;
+  autoImport: boolean;
+  namingPattern: string;
+  bookCount: number;
+  seriesCount: number;
+  scannedAt: Time | null;
+  state: "idle" | "scanning" | "watch_error" | "missing_root";
+  stateMessage: string | null;
+}
+export interface DirListing {
+  path: string;
+  parent: string | null;
+  dirs: string[];
+}
+
+// ---- books ----
+export type PersonRole = "author" | "translator" | "illustrator" | "editor";
+export interface PersonRef {
+  id: Id;
+  name: string;
+  role: PersonRole;
+}
+export interface CoverRef {
+  url: string; // "/api/covers/{id}?v=hash"; add "&w=160|320|640" for thumbnails
+  width: number;
+  height: number;
+  color: string | null;
+}
+export interface ProgressBrief {
+  percentage: number; // 0..1
+  finished: boolean;
+  updatedAt: Time;
+}
+export interface BookSummary {
+  id: Id;
+  libraryId: Id;
+  kind: Kind;
+  title: string;
+  subtitle: string | null;
+  authors: PersonRef[];
+  series: { id: Id; name: string; index: number | null } | null;
+  cover: CoverRef | null;
+  formats: string[];
+  progress: ProgressBrief | null;
+  status: "ok" | "missing" | "error";
+  addedAt: Time;
+  updatedAt: Time;
+}
+export type ReaderEngine = "foliate" | "comic" | "pdf";
+export interface BookFile {
+  id: Id;
+  format: string;
+  size: number;
+  path: string;
+  engine: ReaderEngine;
+  pageCount: number | null;
+  status: "ok" | "missing" | "error";
+  errorMessage: string | null;
+}
+export interface SourceLink {
+  sourceId: string;
+  sourceName: string;
+  itemId: string;
+  chapterId: string | null;
+  url: string | null;
+}
+export interface Book extends BookSummary {
+  sortTitle: string;
+  description: string | null;
+  language: string | null;
+  publisher: string | null;
+  publishedDate: string | null;
+  isbn: string | null;
+  pageCount: number | null;
+  readingDirection: "ltr" | "rtl";
+  people: PersonRef[];
+  tags: string[];
+  files: BookFile[];
+  externalIds: { provider: string; value: string; url: string | null }[];
+  sourceLinks: SourceLink[];
+  lockedFields: string[];
+  collections: { id: Id; name: string }[];
+  errorMessage: string | null;
+  deletedAt: Time | null;
+}
+export interface BookPatch {
+  title?: string;
+  subtitle?: string | null;
+  sortTitle?: string;
+  description?: string | null;
+  language?: string | null;
+  publisher?: string | null;
+  publishedDate?: string | null;
+  isbn?: string | null;
+  readingDirection?: "ltr" | "rtl";
+  seriesId?: Id | null;
+  seriesName?: string | null;
+  seriesIndex?: number | null;
+  authors?: string[];
+  people?: { name: string; role: PersonRole }[];
+  tags?: string[];
+  lockedFields?: string[];
+}
+export interface BookQuery {
+  library?: Id;
+  kind?: Kind;
+  series?: Id;
+  person?: Id;
+  tag?: string;
+  collection?: Id;
+  status?: "unread" | "reading" | "finished";
+  format?: string;
+  sort?: "added" | "title" | "updated" | "recent" | "series";
+  order?: "asc" | "desc";
+  offset?: number;
+  limit?: number;
+}
+
+// ---- metadata ----
+export interface Candidate {
+  provider: string;
+  id: string;
+  title: string;
+  subtitle: string | null;
+  authors: string[];
+  publisher: string | null;
+  publishedDate: string | null;
+  isbn: string | null;
+  description: string | null;
+  coverUrl: string | null;
+  language: string | null;
+  series: { name: string; index: number | null } | null;
+  tags: string[];
+  url: string | null;
+  score: number;
+}
+export interface ProviderResult {
+  provider: string;
+  providerName: string;
+  ok: boolean;
+  error: string | null;
+  candidates: Candidate[];
+}
+export interface MetadataSearch {
+  results: ProviderResult[];
+}
+export type MetadataField =
+  | "title" | "subtitle" | "authors" | "description" | "publisher" | "publishedDate"
+  | "isbn" | "series" | "tags" | "cover" | "language";
+export interface MetadataProviderInfo {
+  id: string;
+  name: string;
+  kinds: Kind[];
+  languages: string[];
+  needsKey: boolean;
+  configured: boolean;
+}
+
+// ---- series, people, tags ----
+export interface SeriesSummary {
+  id: Id;
+  libraryId: Id;
+  kind: Kind;
+  name: string;
+  cover: CoverRef | null;
+  bookCount: number;
+  unreadCount: number;
+  status: "ongoing" | "completed" | "unknown";
+  authors: PersonRef[];
+  updatedAt: Time;
+}
+export interface Series extends SeriesSummary {
+  sortName: string;
+  originalName: string | null;
+  description: string | null;
+  totalCount: number | null;
+  tags: string[];
+  sourceLinks: SourceLink[];
+  lockedFields: string[];
+  books: BookSummary[];
+}
+export interface PersonSummary {
+  id: Id;
+  name: string;
+  bookCount: number;
+}
+export interface Person extends PersonSummary {
+  sortName: string;
+  originalName: string | null;
+  roles: PersonRole[];
+}
+export interface TagCount {
+  name: string;
+  bookCount: number;
+}
+export interface Home {
+  continueReading: BookSummary[];
+  recentlyAdded: BookSummary[];
+  recentSeries: SeriesSummary[];
+  libraries: Library[];
+}
+export interface SearchResult {
+  books: BookSummary[];
+  series: SeriesSummary[];
+  persons: PersonSummary[];
+}
+
+// ---- collections ----
+export interface RuleTerm {
+  field: "tag" | "person" | "series" | "library" | "format" | "language" | "status" | "addedWithinDays";
+  op: "is" | "not";
+  value: string | number;
+}
+export interface SmartRule {
+  all: RuleTerm[];
+}
+export interface Collection {
+  id: Id;
+  name: string;
+  kind: "manual" | "smart";
+  shared: boolean;
+  rule: SmartRule | null;
+  bookCount: number;
+  covers: CoverRef[];
+  updatedAt: Time;
+}
+
+// ---- reading ----
+export interface PageInfo {
+  index: number;
+  width: number;
+  height: number;
+  name: string;
+}
+export interface FilePages {
+  count: number;
+  pages: PageInfo[];
+}
+export interface Progress {
+  bookId: Id;
+  fileId: Id;
+  locator: Locator;
+  percentage: number;
+  finished: boolean;
+  device: string;
+  updatedAt: Time;
+}
+export interface ProgressPut {
+  fileId: Id;
+  locator: Locator;
+  percentage: number;
+  finished?: boolean;
+  device: string;
+  updatedAt: Time;
+}
+export interface ProgressPutResult {
+  accepted: boolean;
+  progress: Progress;
+}
+export type HighlightColor = "yellow" | "red" | "green" | "blue" | "purple";
+export interface Annotation {
+  id: Id;
+  bookId: Id;
+  fileId: Id;
+  kind: "bookmark" | "highlight" | "note";
+  locator: Locator;
+  text: string | null;
+  note: string | null;
+  color: HighlightColor | null;
+  style: "highlight" | "underline" | "squiggly" | null;
+  chapter: string | null;
+  createdAt: Time;
+  updatedAt: Time;
+}
+export type AnnotationInput = Omit<Annotation, "id" | "bookId" | "createdAt" | "updatedAt">;
+export type AnnotationPatch = Partial<Pick<Annotation, "note" | "color" | "style">>;
+
+// ---- sources ----
+export type SourceState = "ok" | "needs_setup" | "needs_verification" | "needs_login" | "error" | "disabled";
+export interface SourceAction {
+  id: string; // verify | login | logout | check
+  label: string;
+  destructive?: boolean;
+}
+export interface SourceStatus {
+  state: SourceState;
+  message: string | null;
+  details: { label: string; value: string }[];
+  actions: SourceAction[];
+  checkedAt: Time | null;
+}
+export interface SourceFilter {
+  key: string;
+  label: string;
+  type: "select" | "multi" | "text" | "number";
+  options?: { value: string; label: string }[];
+}
+export interface SourceInfo {
+  id: string;
+  name: string;
+  kind: Kind;
+  version: string;
+  hosts: string[];
+  caps: { search: boolean; explore: boolean; login: boolean; download: boolean; pages: boolean };
+  filters: SourceFilter[];
+  enabled: boolean;
+  status: SourceStatus;
+}
+export interface SourceSetting {
+  key: string;
+  label: string;
+  type: "text" | "password" | "select" | "bool" | "number";
+  value: string | null;
+  set?: boolean;
+  options?: { value: string; label: string }[];
+  help?: string;
+}
+export interface SourceInfoWithSettings extends SourceInfo {
+  settings: SourceSetting[];
+}
+export interface SourceItem {
+  sourceId: string;
+  id: string;
+  kind: Kind;
+  title: string;
+  authors: string[];
+  coverUrl: string | null;
+  description: string | null;
+  year: number | null;
+  language: string | null;
+  publisher: string | null;
+  formats: string[];
+  size: number | null;
+  latestChapter: string | null;
+  tags: string[];
+  url: string | null;
+  inLibrary: { bookId: Id | null; seriesId: Id | null } | null;
+}
+export interface SourcePage {
+  items: SourceItem[];
+  page: number;
+  hasMore: boolean;
+  total: number | null;
+}
+export interface Variant {
+  id: string;
+  format: string;
+  size: number | null;
+  language: string | null;
+  label: string;
+  note: string | null;
+}
+export interface Chapter {
+  id: string;
+  title: string;
+  number: number | null;
+  volume: number | null;
+  group: string | null;
+  date: Time | null;
+  pages: number | null;
+  downloaded: { bookId: Id } | null;
+}
+export interface SourceDetail extends SourceItem {
+  variants: Variant[];
+  chapters: Chapter[];
+  extra: { label: string; value: string }[];
+}
+export interface ExploreSections {
+  sections: { id: string; title: string }[];
+}
+export interface ChapterPages {
+  pages: { index: number; url: string }[];
+}
+
+// ---- tasks, downloads, ingest ----
+export type TaskKind = "download" | "scan" | "metadata" | "import" | "update_check";
+export type TaskStatus = "queued" | "running" | "done" | "failed" | "canceled";
+export type StepState = "pending" | "active" | "done" | "error" | "skipped";
+export interface TaskStep {
+  key: string;
+  label: string;
+  state: StepState;
+}
+export interface Task {
+  id: Id;
+  kind: TaskKind;
+  status: TaskStatus;
+  title: string;
+  progress: { done: number; total: number | null; unit: "bytes" | "pages" | "files" | "chapters" } | null;
+  speed: number | null;
+  steps: TaskStep[];
+  message: string | null;
+  error: { code: ErrorCode; message: string; action?: ErrorAction } | null;
+  source: { sourceId: string; itemId: string; title: string } | null;
+  result: { bookIds: Id[]; seriesId: Id | null; ingestItemIds: Id[] } | null;
+  createdAt: Time;
+  updatedAt: Time;
+  finishedAt: Time | null;
+}
+export interface DownloadRequest {
+  sourceId: string;
+  itemId: string;
+  variantId?: string;
+  chapterIds?: string[];
+  libraryId?: Id;
+  autoImport?: boolean;
+  title?: string;
+}
+export interface IngestItem {
+  id: Id;
+  taskId: Id | null;
+  filename: string;
+  format: string;
+  size: number;
+  origin: "download" | "inbox" | "upload";
+  detected: {
+    title: string | null;
+    authors: string[];
+    series: string | null;
+    seriesIndex: number | null;
+    language: string | null;
+    isbn: string | null;
+    pageCount: number | null;
+  };
+  source: { sourceId: string; itemId: string; title: string } | null;
+  metadata: Candidate | null;
+  coverUrl: string | null;
+  libraryId: Id | null;
+  targetPath: string | null;
+  duplicateOf: { bookId: Id; title: string } | null;
+  status: "pending" | "approved" | "rejected" | "imported" | "failed";
+  message: string | null;
+  createdAt: Time;
+}
+export interface IngestPatch {
+  libraryId?: Id;
+  title?: string;
+  authors?: string[];
+  series?: string | null;
+  seriesIndex?: number | null;
+}
+
+// ---- system ----
+export interface SystemInfo {
+  version: string;
+  dataDir: string;
+  dbSize: number;
+  coversSize: number;
+  cacheSize: number;
+  freeDisk: number;
+  libraries: Library[];
+  flaresolverr: { configured: boolean; url: string | null };
+  proxy: string | null;
+  startedAt: Time;
+}
+
+// ---- events (SSE) ----
+export type ServerEvent =
+  | { type: "hello"; serverTime: Time; version: string }
+  | { type: "resync" }
+  | { type: "task.updated"; task: Task }
+  | { type: "task.removed"; taskId: Id }
+  | { type: "library.changed"; libraryId: Id; bookIds: Id[]; seriesIds: Id[]; change: "added" | "updated" | "removed" }
+  | { type: "library.scan"; libraryId: Id; state: Library["state"]; message: string | null }
+  | { type: "ingest.changed"; pending: number; itemId: Id | null }
+  | { type: "progress.updated"; bookId: Id; percentage: number; device: string; updatedAt: Time }
+  | { type: "source.status"; sourceId: string; status: SourceStatus };

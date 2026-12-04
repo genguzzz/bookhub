@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+# Expo web app e2e against the real Go server (via Metro's dev proxy on :8081): scripts/dev.sh up --app first.
+# Needs Python Playwright with its Chromium; screenshots go to $BOOKHUB_SHOTS (default /tmp/bookhub-shots).
+import json, sys, urllib.request, urllib.parse, os
+from playwright.sync_api import sync_playwright
+APP = "http://127.0.0.1:8081"
+SHOT = os.environ.get("BOOKHUB_SHOTS", "/tmp/bookhub-shots"); os.makedirs(SHOT, exist_ok=True)
+o = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+def api(m, p, b=None, tok=None):
+    r = urllib.request.Request("http://127.0.0.1:8090"+p, data=json.dumps(b).encode() if b is not None else None, method=m, headers={"content-type":"application/json", **({"authorization":"Bearer "+tok} if tok else {})})
+    x = o.open(r, timeout=60).read(); return json.loads(x) if x else {}
+T = api("POST", "/api/auth/login", {"username":"admin","password":"bookhub-dev","device":"app-e2e"})["token"]
+for it in api("GET", "/api/sources/sample/search?q="+urllib.parse.quote("桃花"), tok=T)["items"]:
+    if it.get("inLibrary"): api("DELETE", f"/api/books/{it['inLibrary']['bookId']}?files=true", tok=T)
+item = [i for i in api("GET", "/api/sources/sample/search?q="+urllib.parse.quote("桃花"), tok=T)["items"] if "epub" in i["formats"]][0]
+api("DELETE", "/api/tasks?state=finished", tok=T)
+errs, fails = [], []
+def step(name, fn):
+    try:
+        fn(); print("ok  ", name, flush=True)
+    except Exception as e:
+        fails.append(name); print("FAIL", name, str(e).splitlines()[0][:200], flush=True)
+        pg.screenshot(path=f"{SHOT}/app-fail-{len(fails)}.png")
+with sync_playwright() as pw:
+    br = pw.chromium.launch(args=["--no-proxy-server"])
+    pg = br.new_page(viewport={"width": 393, "height": 852}, device_scale_factor=2)
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.on("console", lambda m: m.type == "error" and errs.append(m.text[:200]))
+    def login():
+        pg.goto(APP + "/"); pg.wait_for_timeout(5000)
+        pg.get_by_placeholder("用户名").fill("admin")
+        pg.get_by_placeholder("密码").fill("bookhub-dev")
+        pg.get_by_text("登录", exact=True).last.click()
+        pg.get_by_text("最近添加").first.wait_for(timeout=20000)
+        pg.wait_for_timeout(1500); pg.screenshot(path=f"{SHOT}/app-home.png")
+    step("login → 首页", login)
+    def download():
+        pg.goto(APP + f"/item/sample/{item['id']}"); pg.wait_for_timeout(3000)
+        pg.get_by_role("button", name="下载", exact=True).first.click()
+        pg.get_by_text("已入库").first.wait_for(timeout=30000)
+        pg.wait_for_timeout(800); pg.screenshot(path=f"{SHOT}/app-download.png")
+    step("source item → 下载 → 已入库 (SSE)", download)
+    bid = None
+    def openbook():
+        global bid
+        srch = api("GET", "/api/sources/sample/search?q="+urllib.parse.quote("桃花"), tok=T)
+        bid = [i for i in srch["items"] if i.get("inLibrary")][0]["inLibrary"]["bookId"]
+        pg.goto(APP + f"/book/{bid}"); pg.get_by_text("开始阅读").first.wait_for(timeout=15000)
+        pg.screenshot(path=f"{SHOT}/app-book.png")
+        pg.get_by_text("开始阅读").first.click()
+        pg.wait_for_timeout(6000)
+        pg.screenshot(path=f"{SHOT}/app-reader.png")
+    step("book page → 开始阅读 → reader", openbook)
+    def readalice():
+        b = [x for x in api("GET", "/api/books?limit=50", tok=T)["items"] if "Wonderland" in x["title"]][0]
+        api("DELETE", f"/api/books/{b['id']}/progress", tok=T)
+        pg.goto(APP + f"/read/{b['id']}"); pg.wait_for_timeout(7000)
+        for _ in range(5):
+            pg.mouse.click(370, 430); pg.wait_for_timeout(800)
+        pg.wait_for_timeout(3000)
+        pg.screenshot(path=f"{SHOT}/app-reader-alice.png")
+        p = api("GET", f"/api/books/{b['id']}/progress", tok=T)
+        print("     progress", p and (round(p["percentage"], 3), p["device"]))
+        assert p and 0 < p["percentage"] < 1, "progress not saved"
+    step("reader page turns → progress saved", readalice)
+    def comic():
+        b = [x for x in api("GET", "/api/books?limit=50", tok=T)["items"] if x["kind"] == "comic"][0]
+        pg.goto(APP + f"/read/{b['id']}"); pg.wait_for_timeout(6000)
+        pg.screenshot(path=f"{SHOT}/app-comic.png")
+    step("comic reader", comic)
+    def tabs():
+        for path, text in (("/discover", "电子书"), ("/tasks", "进行中"), ("/me", "外观"), ("/libraries-tab", None)):
+            if text is None: continue
+            pg.goto(APP + path); pg.get_by_text(text).first.wait_for(timeout=15000)
+            pg.wait_for_timeout(1200); pg.screenshot(path=f"{SHOT}/app{path.replace('/','-')}.png")
+    step("tabs 发现/任务/我的", tabs)
+    def search():
+        pg.goto(APP + "/search"); pg.wait_for_timeout(2500)
+        pg.locator("input").first.fill("libai"); pg.keyboard.press("Enter"); pg.wait_for_timeout(2500)
+        pg.screenshot(path=f"{SHOT}/app-search.png")
+        pg.get_by_text("李白诗选").first.wait_for(timeout=10000)
+    step("library search (pinyin)", search)
+    br.close()
+print("errors", errs[:8]); print("fails", fails)
+sys.exit(1 if fails or errs else 0)

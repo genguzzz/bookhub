@@ -1,0 +1,1003 @@
+﻿<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+	<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+	<META HTTP-EQUIV="CACHE-CONTROL" CONTENT="max-age=604800, must-revalidate">
+	<meta name="rating" content="general">
+	<!--<link href="/rss/index.php" rel="alternate" type="application/rss+xml" title="News" />-->
+	<link rel="shortcut icon" href="/img/favicon.ico" type="image/x-icon">
+	<title>Library Genesis</title>
+		
+	<!--[if IE 6]>
+	<style>
+		body {behavior: url("/csshover3.htc");}
+		#menu li .drop {background:url("img/drop.gif") no-repeat right 8px; 
+	</style>
+	<![endif]-->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/css/bootstrap.min.css">	
+	
+<link href="/css/font.min.css" rel="stylesheet">	
+<style>
+nav.navbar .dropdown:hover > .dropdown-menu {
+ display: block; 
+}
+.bd-placeholder-img {
+	font-size: 1.125rem;
+	text-anchor: middle;
+	-webkit-user-select: none;
+	-moz-user-select: none;
+	-ms-user-select: none;
+	user-select: none;
+}
+@media (min-width: 768px) {
+			.bd-placeholder-img-lg {
+			font-size: 3.5rem;
+		}
+	}
+
+.panel-heading .accordion-toggle:after {
+    font-family: "Glyphicons Halflings";  
+    content: "\e114";    
+    float: right;       
+    color: grey;         
+}
+.panel-heading .accordion-toggle.collapsed:after {
+    content: "\e080";   
+}
+.tooltip-inner {
+    max-width: 350px;
+    width: 350px; 
+}
+h1 {
+	display: block; 
+	font-size: 1.8rem; 
+	font-weight: bold; 
+	font-family: Georgia, "Times New Roman", Times, serif;  color: #A00000; 
+}
+#tablelibgen td { 
+	font-family: "Pt Sans", Tahoma, Helvetica, sans-serif; 
+	margin: 0; 
+	padding: 0em 3px; 
+	font-size: 1rem;
+}
+
+#tablelibgen1 td { 
+	font-family: "Pt Sans", Tahoma, Helvetica, sans-serif; 
+	margin: 0; 
+	padding: 0em 3px; 
+	font-size: 1rem;
+}
+
+.taghide {
+    display: none; 
+}
+.taghide + label ~ div {
+    display: none;
+}
+/* оформляем текст label */
+.taghide + label {
+    display: inline-block; 
+}
+/* вид текста label при активном переключателе */
+
+/* когда чекбокс активен показываем блоки с содержанием  */
+.taghide:checked + label + div {
+    display: block; 
+}
+
+
+
+/*.navbar {
+	background-color: #BBBBBB;
+}*/
+	</style>
+
+	<link rel="stylesheet" href="/css/dark-mode.css">
+	
+<link rel="stylesheet" type="text/css" href="../css/paginator3000.css" />
+
+
+
+
+
+</head>
+<body>    
+<nav class="navbar navbar-expand-md navbar-dark bg-secondary  mb-1">
+  
+   <a class="navbar-brand" href="/index.php">
+    <img src="/img/logo.png"  height="30" alt="">
+  </a>
+  <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation">
+    <span class="navbar-toggler-icon"></span>
+  </button>
+  <div class="collapse navbar-collapse" id="navbarCollapse">
+    <ul class="navbar-nav mr-auto">
+      <li class="nav-item active">
+        <a class="nav-link" href="/community/app.php/article/news">NEWS <span class="sr-only">(current)</span></a>
+      </li>
+      <li class="nav-item active">
+        <a class="nav-link" href="/community/">FORUM <span class="sr-only">(current)</span></a>
+      </li>
+	
+      <li class="nav-item dropdown">
+<a class="btn btn-secondary dropdown-toggle" href="/community/ucp.php?mode=login" role="button" id="dropdownMenuLink"  aria-haspopup="true" aria-expanded="false">
+          LOGIN
+        </a>
+        <div class="dropdown-menu" aria-labelledby="dropdown01">    
+          <a class="dropdown-item" href="/community/ucp.php?mode=register">Register</a>
+        </div>
+      </li>
+      <li class="nav-item dropdown">
+        <a class="btn btn-secondary dropdown-toggle" href="#" role="button" id="dropdownMenuLink"  aria-haspopup="true" aria-expanded="false">
+          DOWNLOAD
+        </a>
+        <div class="dropdown-menu" aria-labelledby="dropdown01">      
+
+          <a class="dropdown-item" href="/mirrors.php">Mirrors</a>
+          <a class="dropdown-item" href="http://libgenfrialc7tguyjywa36vtrdcplwpxaw43h6o63dmmwhvavo5rqqd.onion/">TOR</a>
+
+	<div class="dropdown-divider"></div>
+         <h6 class="dropdown-header">P2P</h6>
+          <a class="dropdown-item" href="/torrents/">Torrents</a>
+          <a class="dropdown-item" href="https://ipdl.cat/data/torrents.html">Torrents status</a>
+          <a class="dropdown-item" href="/nzb/">Usenet (*.nzb)</a>
+          <a class="dropdown-item" href="/soft/">Soft</a>
+	<!--https://phillm.net/libgen-stats-table.php-->
+
+
+
+
+	<div class="dropdown-divider"></div>
+         <h6 class="dropdown-header">DB Dumps</h6>
+          <a class="dropdown-item" href="/dirlist.php?dir=dbdumps">Libgen</a>
+          <a class="dropdown-item" href="http://libgen.rs/dbdumps/">libgen.rs (gen.lib.rus.ec)</a>
+
+	<!--<div class="dropdown-divider"></div>
+ 	 <a class="dropdown-item" href="/magz0/">Unsorted magz</a>
+ 	 <a class="dropdown-item" href="/fict0/">Unsorted fiction</a>
+
+	 <a class="dropdown-item" href="/comics4/">Unsorted comics</a>
+        </div>-->
+
+      </li>
+
+      <li class="nav-item dropdown">
+        <a class="btn btn-secondary dropdown-toggle" href="librarian.php" role="button" id="dropdownMenuLink"  aria-haspopup="true" aria-expanded="false">
+          UPLOAD
+        </a>
+        <div class="dropdown-menu" aria-labelledby="dropdown01">  
+          <a class="dropdown-item" href="ftp://ftp.libgen.bz/upload/">FTP</a> 
+        </div>
+      </li>
+
+      <li class="nav-item dropdown">
+        <a class="btn btn-secondary dropdown-toggle" href="/index.php?req=fmode:last&topics1=all" role="button" id="dropdownMenuLink"  aria-haspopup="true" aria-expanded="false">
+          LAST
+        </a>
+
+        <div class="dropdown-menu" aria-labelledby="dropdown01">
+	<a class="dropdown-item" href="/index.php?req=fmode:last&topics1=all"><b>Files</b></a>
+
+          <a class="dropdown-item" href="/index.php?req=fmode:last&topics%5B%5D=l">Libgen</a>
+          <a class="dropdown-item" href="/index.php?req=fmode:last&topics%5B%5D=a">Scientific Articles</a> 
+          <a class="dropdown-item" href="/index.php?req=fmode:last&topics%5B%5D=f">Fiction</a> 
+          <a class="dropdown-item" href="/index.php?req=fmode:last&topics%5B%5D=c">Comics</a> 
+          <a class="dropdown-item" href="/index.php?req=fmode:last&topics%5B%5D=m">Magazines</a> 
+          <a class="dropdown-item" href="/index.php?req=fmode:last&topics%5B%5D=s">Standards</a> 
+          <a class="dropdown-item" href="/index.php?req=fmode:last&topics%5B%5D=r">Fiction RUS</a>
+	<div class="dropdown-divider"></div>
+          <a class="dropdown-item" href="/index.php?req=mode:last&curtab=e">Editions</a> 
+          <a class="dropdown-item" href="/index.php?req=mode:last&curtab=s">Series</a>
+          <a class="dropdown-item" href="/index.php?req=mode:last&curtab=p">Publishers</a> 
+        <!--  <a class="dropdown-item" href="/index.php?req=mode:last&curtab=f">Files</a> -->
+          <a class="dropdown-item" href="/index.php?req=mode:last&curtab=a">Authors</a> 
+          <a class="dropdown-item" href="/index.php?req=mode:last&curtab=w">Works</a>
+
+
+  
+        </div>
+
+
+      </li>
+
+      <li class="nav-item dropdown">
+        <a class="btn btn-secondary dropdown-toggle" href="#" role="button" id="dropdownMenuLink"  aria-haspopup="true" aria-expanded="false">
+          OTHERS
+        </a>
+
+        <div class="dropdown-menu" aria-labelledby="dropdown01">  
+          <a class="dropdown-item" href="json.php">API</a> 
+          <a class="dropdown-item" href="rss.php">RSS</a> 
+          <a class="dropdown-item" href="top.php">Top 100 users</a> 
+          <a class="dropdown-item" href="stat.php">Stats</a>
+
+	<a class="dropdown-item" href="topics.php">Topics</a>
+
+          <a class="dropdown-item" href="batchsearchindex.php">Batch search</a>  
+          <a class="dropdown-item" href="biblioservice.php">Bibliographic services</a>
+          <a class="dropdown-item" href="https://wiki.mhut.org/software:libgen_desktop">Libgen librarian for desktop</a>
+
+
+          <a class="dropdown-item" href="/code/">Source (PHP)</a>
+          <a class="dropdown-item" href="/soft/">LG soft</a>
+          <!--<a class="dropdown-item" href="/import/">Import local files in LG format</a>-->
+          <a class="dropdown-item" href="https://z-library.se/fulltext/">Full text search</a>
+
+
+
+        </div>
+      </li>
+
+
+
+     <!-- <li class="nav-item dropdown">
+        <a class="btn btn-secondary dropdown-toggle" href="topics.php" role="button" id="dropdownMenuLink"  aria-haspopup="true" aria-expanded="false">
+          Topics
+        </a>
+      </li>
+-->
+
+      <li class="nav-item dropdown">
+        <a class="btn btn-secondary dropdown-toggle" href="#" role="button" id="dropdownMenuLink"  aria-haspopup="true" aria-expanded="false">
+          LINKS
+        </a>
+
+        <div class="dropdown-menu" aria-labelledby="dropdown01">  
+
+
+          
+          <a class="dropdown-item" href="http://sci-hub.ru">Sci-hub</a> 
+          <a class="dropdown-item" href="http://magzdb.org">Magzdb.org</a>
+
+          <a class="dropdown-item" href="http://nlr.ru/rlin/Periodika_rus.php">РНБ</a>
+          <a class="dropdown-item" href="http://rsl.ru/">РГБ</a>
+          <a class="dropdown-item" href="http://loc.gov/">LOC</a>
+          <a class="dropdown-item" href="https://comicvine.gamespot.com/">ComicVine</a>
+          <a class="dropdown-item" href="http://cyberleninka.ru/">Cyberleninka</a>
+          <a class="dropdown-item" href="http://lib.rus.ec/">Lib.rus.ec</a>
+          <a class="dropdown-item" href="http://flibusta.is/">Flibusta.is</a>
+          <a class="dropdown-item" href="http://goodreads.com/">Goodreads.com</a>
+          <a class="dropdown-item" href="http://worldcat.org/">Worldcat.org</a>
+          <a class="dropdown-item" href="https://wiki.archiveteam.org/">Archive team</a>
+          <a class="dropdown-item" href="https://www.reddit.com/r/libgen/">Reddit</a>
+          <a class="dropdown-item" href="http://annas-archive.org/">Anna's Archive</a>
+          <a class="dropdown-item" href="https://welib.org/">Welib</a>
+          <a class="dropdown-item" href="https://open-slum.org/">The Shadow Library Uptime Monitor</a>
+
+        </div>
+
+      </li>
+
+
+      <li class="nav-item dropdown">
+        <a class="btn btn-secondary" href="index.php?req=mode:req&curtab=e" role="button" id="dropdownMenuLink"  aria-haspopup="true" aria-expanded="false">
+          WANTED
+        </a>
+      </li>
+
+    </ul>
+  </div>
+
+  <div class="nav-link">
+
+    <div class="custom-control custom-switch">
+      <input type="checkbox" class="custom-control-input" id="darkSwitch">
+      <label class="custom-control-label" for="darkSwitch">🌓</label>
+    </div>
+    
+  </div>
+   <a class="navbar-brand" href="setlang.php?req=%E4%B8%89%E4%BD%93&res=25&columns%5B%5D=t&columns%5B%5D=a&objects%5B%5D=f&topics%5B%5D=l&topics%5B%5D=f&topics%5B%5D=c&lang=ru">RU</a>
+</nav>
+<form class="card p-2 needs-validation" novalidate id="formlibgen" action="index.php" enctype="multipart/form-data" METHOD="GET">
+<div class="input-group mb-3" >
+	<input autofocus type="text" class="form-control" placeholder="Input value" name="req" aria-label="input text" aria-describedby="button-addon2" value="三体" required>
+	<div class="input-group-append">
+	<button class="btn btn-outline-secondary"  id="button-addon2" type="submit">&nbsp;&nbsp;&nbsp;&nbsp;&#128269;&nbsp;&nbsp;&nbsp;&nbsp;</button>
+	</div>
+
+	<div class="invalid-feedback">Input value</div>
+</div>
+
+<div class="container-fluid">
+	<div class="row">
+		<div class="col-8">	
+			<div class="d-block" id="topic">
+				<strong>Search in fields:</strong>
+				<input type="checkbox" checked class="column-input" id="colt" name="columns[]" value="t">
+				<label class="column-label" for="coltitle">Title</label>
+				<input type="checkbox" checked class="column-input" id="cola" name="columns[]" value="a">
+				<label class="column-label" for="colauthor">Author(s)</label>
+				<input type="checkbox"  class="column-input" id="cols" name="columns[]" value="s">
+				<label class="column-label" for="colseries">Series</label>
+				<input type="checkbox"  class="column-input" id="coly" name="columns[]" value="y">
+				<label class="column-label" for="colyear">Year</label>
+				<input type="checkbox"  class="column-input" id="colp" name="columns[]" value="p">
+				<label class="column-label" for="colpublisher">Publisher</label>
+				<input type="checkbox"  class="column-input" id="coli" name="columns[]" value="i">
+				<label class="column-label" for="colisbn">ISBN</label>
+	  		</div>
+	
+	  		<div class="d-block" id="object">
+				<strong>Search in objects:</strong>
+				<input type="checkbox" checked class="column-input" id="objf" name="objects[]" value="f">
+				<label class="column-label" for="objf">Files</label>
+				<input type="checkbox"  class="column-input" id="obje" name="objects[]" value="e">
+				<label class="column-label" for="obje">Editions</label>
+				<input type="checkbox"  class="column-input" id="objs" name="objects[]" value="s">
+				<label class="column-label" for="objs">Series</label>
+				<input type="checkbox"  class="column-input" id="obja" name="objects[]" value="a">
+				<label class="column-label" for="obja">Authors</label>
+				<input type="checkbox"  class="column-input" id="objp" name="objects[]" value="p">
+				<label class="column-label" for="objp">Publishers</label>
+				<input type="checkbox"  class="column-input" id="objw" name="objects[]" value="w">
+				<label class="column-label" for="objw">Works</label>
+			</div>
+			<div class="d-block" id="column">
+				<strong>Search in topics :</strong>
+				<input type="checkbox" checked class="column-input" id="topl" name="topics[]" value="l" >
+				<label class="column-label" for="topl">Libgen</label>
+				<input type="checkbox" checked class="column-input" id="topc" name="topics[]" value="c" >
+				<label class="column-label" for="topc">Comics</label>
+				<input type="checkbox" checked class="column-input" id="topf" name="topics[]" value="f" >
+				<label class="column-label" for="topf">Fiction</label>
+				<input type="checkbox"  class="column-input" id="topa" name="topics[]" value="a" >
+				<label class="column-label" for="topa">Scientific Articles</label>
+				<input type="checkbox"  class="column-input" id="topm" name="topics[]" value="m" >
+				<label class="column-label" for="topm">Magazines</label>
+				<input type="checkbox"  class="column-input" id="topr" name="topics[]" value="r" >
+				<label class="column-label" for="topr">Fiction RUS</label>
+				<input type="checkbox"  class="column-input" id="tops" name="topics[]" value="s" >
+				<label class="column-label" for="tops">Standards</label>
+			</div>
+ 		</div>
+		<div class="col-4">
+
+			<!--<div >
+				<strong>Results per page:</strong>
+
+				<div class="custom-control custom-radio custom-control-inline">
+				<input type="radio" id="res25" name="res" class="custom-control-input" value="25" checked>
+				<label class="custom-control-label" for="res25">25</label>
+				</div>
+				<div class="custom-control custom-radio custom-control-inline">
+				<input type="radio" id="res50" name="res" class="custom-control-input" value="50" >
+				<label class="custom-control-label" for="res50">50</label>
+				</div>
+				<div class="custom-control custom-radio custom-control-inline">
+				<input type="radio" id="res100" name="res" class="custom-control-input" value="100" >
+				<label class="custom-control-label" for="res100">100</label>
+
+				</div>
+ 			</div>
+			-->
+			<div class="d-block">
+				<table><tr><td>
+					<div class="custom-control custom-switch">
+						<input type="checkbox" class="custom-control-input" id="covers" name="covers" >
+						<label class="custom-control-label" for="covers"><strong>Show Covers</strong></label>
+						
+					</div>
+					</td><td> 
+					<div class="custom-control custom-switch">
+						<input type="checkbox" class="custom-control-input" id="showch" name="showch" >
+						<label class="custom-control-label" for="showch"><strong>Show chapters</strong></label>
+						
+					</div>
+				</td></tr></table>
+
+ 			</div>
+
+			<div class="d-block">
+
+				<div class="custom-control custom-switch">
+					<input type="checkbox" class="custom-control-input" id="gmode" name="gmode" >
+					<label class="custom-control-label" for="gmode" ><strong>Google mode <a href="#" data-toggle="modal" data-target="#googlemodemodal">?</a></strong></label>
+					
+					
+				</div>
+ 			</div>
+
+			<div >
+
+
+				<strong>Seach in files:</strong>
+
+				<div class="custom-control custom-radio custom-control-inline">
+				<input type="radio" id="all" name="filesuns" class="custom-control-input" value="all" checked>
+				<label class="custom-control-label" for="all">All</label>
+				</div>
+				<div class="custom-control custom-radio custom-control-inline">
+				<input type="radio" id="sort" name="filesuns" class="custom-control-input" value="sort" >
+				<label class="custom-control-label" for="sort">Only sorted</label>
+				</div>
+				<div class="custom-control custom-radio custom-control-inline">
+				<input type="radio" id="unsort" name="filesuns" class="custom-control-input" value="unsort" >
+				<label class="custom-control-label" for="unsort">Only uns.</label>
+				</div>
+
+
+
+ 			</div>
+
+ 		</div>
+	</div>
+</div>
+</form><ul class="nav nav-tabs "><li class="nav-item">
+ <a class="nav-link active " href="/index.php?req=%E4%B8%89%E4%BD%93&res=25&columns%5B%5D=t&columns%5B%5D=a&objects%5B%5D=f&topics%5B%5D=l&topics%5B%5D=f&topics%5B%5D=c&curtab=f">Files <span class="badge badge-primary">571</span></a>
+</li><li class="nav-item">
+ <a class="nav-link  " href="/index.php?req=%E4%B8%89%E4%BD%93&res=25&columns%5B%5D=t&columns%5B%5D=a&objects%5B%5D=f&topics%5B%5D=l&topics%5B%5D=f&topics%5B%5D=c&curtab=e">Editions</a>
+</li><li class="nav-item">
+ <a class="nav-link  " href="/index.php?req=%E4%B8%89%E4%BD%93&res=25&columns%5B%5D=t&columns%5B%5D=a&objects%5B%5D=f&topics%5B%5D=l&topics%5B%5D=f&topics%5B%5D=c&curtab=s">Series</a>
+</li><li class="nav-item">
+ <a class="nav-link  " href="/index.php?req=%E4%B8%89%E4%BD%93&res=25&columns%5B%5D=t&columns%5B%5D=a&objects%5B%5D=f&topics%5B%5D=l&topics%5B%5D=f&topics%5B%5D=c&curtab=a">Authors</a>
+</li><li class="nav-item">
+ <a class="nav-link  " href="/index.php?req=%E4%B8%89%E4%BD%93&res=25&columns%5B%5D=t&columns%5B%5D=a&objects%5B%5D=f&topics%5B%5D=l&topics%5B%5D=f&topics%5B%5D=c&curtab=p">Publishers</a>
+</li><li class="nav-item">
+ <a class="nav-link  " href="/index.php?req=%E4%B8%89%E4%BD%93&res=25&columns%5B%5D=t&columns%5B%5D=a&objects%5B%5D=f&topics%5B%5D=l&topics%5B%5D=f&topics%5B%5D=c&curtab=w">Works</a>
+</li><li class="navbar-right" style="float: right !important;"><a class="nav-link" href="/json.php?object=f&ids=107104428,100977221,101339300,101595343,101648526,101648527,101731516,101731533,101731895,101731911,101802771,101802772,101849426,101849428,102096148,106344289,106385981,106385982,106385983,113174023,114424215,100667573,100934416,101061242,101392242,101647194,101647198,101694024,101831676,101847464,93397263,93399833,93399836,93515806,93549818,96620170,98509556,98509557,98574914,98574915,98574916,98590331,98591958,98593981,98968417,98968418,98968419,98968420,98974301,98997989,98998514,99560142,99605533,99629806,99630719,99677002,99680994,99687424,99691887,99700368,99722088,99740882,99740883,99740893,99740894,99740895,99752632,99753240,99756396,99908109,99941049,100034757,100065696,100119516,100167718,100175166,100215142,100241900,100246050,100251833,100251838,100251920,100251955,100252457,100252458,100252738,100252995,100252996,100252997,100294070,100503905,100629462,100630878,100658867,100658868,100664982,100664983,100672300,100672301,100676395,100682475,100682477,100683767,100683769,100737740,100739783,100743414,100766212,100773340,100805064,100805065,100806059,100806060,100806161,100806199,100810141,100814181,100831444,100920105,100927437,100933609,100934411,100934414,100934415,100977212,100978437,100978438,100978440,100978441,100978966,100978967,100978968,100978969,100980518,100980519,100980520,100980521,100985623,100989753,100989754,100989981,100989982,100996963,101061656,101061657,101061658,101062703,101062704,101062778,101062779,101062782,101066781,101066904,101066906,101068823,101068824,101068826,101199106,101215585,101222057,101222993,101229670,101230410,101232380,101277440,101293554,101298658,101302146,101328424,101393644,101427590,101429515,101429516,101457821,101475862,101486489,101492801,101522416,101542091,101542093,101558075,101558905,101568511,101568514,101569555,101570552,101580524,101580547,101580820,101580822,101593618,101593620,101594636,101613486,101613487,101623351,101623354,101627186,101627197,101653110,101653111,101680572,101682555,101682556,101691363,101719891,101719892,101721079,101721080,101721081,101721082,101724264,101725337,101732184,101732250,101756064,101756098,101763619,101763620,101765581,101765582,101766182,101766183,101772586,101776577,101781305,101781365,101782460,101782578,101786159,101786197,101793750,101793751,101819959,101819960,101826468,101826469,101861761,101861762,101866129,101866131,101876165,101876295,101894148,101895038,101903232,101903393,101913402,101919121,101920559,101923317,101923321,101936357,101936358,101936359,101952950,101952951,101953686,101953695,101956724,101956729,101988989,101989843,101989961,101990627,101997127,101997130,101998413,102001807,102015496,102015497,102015551,102016300,102016419,102024519,102025317,102025519,102031234,102032592,102032593,102032991,102032992,102034378,102034379,102052003,102052500,102053114,102066250,102094575,102097515,102137379,102153741,102153742,102161394,102161395,102161397,102161398,102162033,102162546,102162547,102162548,102162549,102167381,102180390,102181367,102185303,102186505,102186689,102221769,102228267,102228796,102232104,102235307,102236385,102239454,102243459,102247142,102252302,102254984,102255499,102255545,102256931,102258858,102287875,102294040,102294041,102294042,102326409,102331693,102331694,102333591,102339969,102346598,102348128,102348598,102348838,102355475,102357196,102357990,102360269,102360485,102361149,102362069,102362140,102403590,102403591,102403592,102403593,102405227,102405228,102405229,102453461,102499930,102510267,102539733,102539861,102549578,102551911,102568383,102568384,102568385,102581996,102608227,102614703,102614705,102614710,102653670,102696646,102703229,102703230,102703231,102712998,102744864,102787032,104779119,106108013,106150290,106193672,106250709,106250710,106293862,106293866,106293867,106293881,106295664,106295836,106326013,106343985,106371640,106371642,106371643,106479194,106479195,106489928,106494575,106503223,106503226,106503228,106512988,106512989,106523069,106523072,106527164,106539148,106539149,106539150,106539151,106539152,106565574,106567145,106567146,106567147,106593297,106595317,106601157,106601171,106601172,106620515,106622382,106625817,106627808,106628313,106628430,106631666,106636968,106636969,106636970,106688658,106696417,107011969,107037370,107061343,107061344,107061345,107074935,107074936,107074937,107116190,112246643,112276795,112319581,112323309,112326179,112326183,112337639,112349941,112350737,112351224,112369082,112369346,112370720,112371047,112372029,112372394,112449527,112449579,112461150,112476735,112476778,112476783,112484304,112547198,112614987,112615053,112685289,112693427,112693782,112694867,112695195,112696008,112696130,112696535,112708786,112764354,112764355,112764358,112764360,112767160,112767162,112842184,112842186,112855600,112911310,112911311,112982197,112988337,113045175,113045176,113045177,113045181,113048609,113048655,113048936,113051923,113052916,113052989,113204544,113255540,113271890,113272039,113314887,113366748,113366749,113366750,113366751,113559363,113608782,113690215,113690216,113708567,113837796,113837797,113874932,113880998,113881000,113899815,113899816,113986717,113986754,113987230,113987342,113987872,113987889,113988602,113988612,114128256,114145273,114161543,114161560,114161587,114161589,114207365,114207742,114294712,114300366,114300367,114300368,114300369,114300370,114300371,114300497,114300498,114300499,114300500,114424210,114424212,114424216,114424217,114470878,114471895,114543874,114653918,114664591,114664592,114664593,114676305,114676308,114676310,114676313,114697789,114697790,114737345,114998200,115017007,115520277,115520496,115520922,115537802,115549484,115581986,115582436"><font color="black">JSON</font></a></li> </ul><div style="text-align: center;" class="paginator" id="paginator_example_top"></div><script type="text/javascript">paginator_example_top = new Paginator("paginator_example_top", 23, 25, 1, "/index.php?req=%E4%B8%89%E4%BD%93&res=25&columns%5B%5D=t&columns%5B%5D=a&objects%5B%5D=f&topics%5B%5D=l&topics%5B%5D=f&topics%5B%5D=c&curtab=f&order=&ordermode=desc&filesuns=all&page=" );</script><table class="table  table-striped" id="tablelibgen"><thead><tr>
+
+<th scope="col" class="first_col"><nobr>
+ID <a href="/index.php?req=%E4%B8%89%E4%BD%93&res=25&columns%5B%5D=t&columns%5B%5D=a&objects%5B%5D=f&topics%5B%5D=l&topics%5B%5D=f&topics%5B%5D=c&curtab=f&order=f_id&ordermode=asc">&#8597</a> 
+Time add. <a href="/index.php?req=%E4%B8%89%E4%BD%93&res=25&columns%5B%5D=t&columns%5B%5D=a&objects%5B%5D=f&topics%5B%5D=l&topics%5B%5D=f&topics%5B%5D=c&curtab=f&order=time_added&ordermode=asc">&#8597</a> 
+Title <a href="/index.php?req=%E4%B8%89%E4%BD%93&res=25&columns%5B%5D=t&columns%5B%5D=a&objects%5B%5D=f&topics%5B%5D=l&topics%5B%5D=f&topics%5B%5D=c&curtab=f&order=title&ordermode=asc">&#8597</a> 
+Series <a href="/index.php?req=%E4%B8%89%E4%BD%93&res=25&columns%5B%5D=t&columns%5B%5D=a&objects%5B%5D=f&topics%5B%5D=l&topics%5B%5D=f&topics%5B%5D=c&curtab=f&order=series&ordermode=asc">&#8597</a></nobr></th>
+<th scope="col"><nobr>Author(s) <a href="/index.php?req=%E4%B8%89%E4%BD%93&res=25&columns%5B%5D=t&columns%5B%5D=a&objects%5B%5D=f&topics%5B%5D=l&topics%5B%5D=f&topics%5B%5D=c&curtab=f&order=author&ordermode=asc">&#8597</a></nobr></th>
+<th scope="col"><nobr>Publisher <a href="/index.php?req=%E4%B8%89%E4%BD%93&res=25&columns%5B%5D=t&columns%5B%5D=a&objects%5B%5D=f&topics%5B%5D=l&topics%5B%5D=f&topics%5B%5D=c&curtab=f&order=publisher&ordermode=asc">&#8597</a></nobr></th>
+<th scope="col"><nobr>Year <a href="/index.php?req=%E4%B8%89%E4%BD%93&res=25&columns%5B%5D=t&columns%5B%5D=a&objects%5B%5D=f&topics%5B%5D=l&topics%5B%5D=f&topics%5B%5D=c&curtab=f&order=year&ordermode=asc">&#8597</a></nobr></th>
+<th scope="col">Language</th>
+<th scope="col">Pages</th>
+<th scope="col"><nobr>Size  <a href="/index.php?req=%E4%B8%89%E4%BD%93&res=25&columns%5B%5D=t&columns%5B%5D=a&objects%5B%5D=f&topics%5B%5D=l&topics%5B%5D=f&topics%5B%5D=c&curtab=f&order=filesize&ordermode=asc">&#8597</a></nobr></th>
+<th scope="col"><nobr>Ext. <a href="/index.php?req=%E4%B8%89%E4%BD%93&res=25&columns%5B%5D=t&columns%5B%5D=a&objects%5B%5D=f&topics%5B%5D=l&topics%5B%5D=f&topics%5B%5D=c&curtab=f&order=extension&ordermode=asc">&#8597</a></nobr></th>
+<th scope="col">Mirrors</th>
+</tr></thead><tbody><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2024-10-13/2024-10-16; ID: 107104428<br>刘慈欣 三体 - 三体 明信片 (2022, )" href="edition.php?id=149791364">三体 明信片 <i></i></a> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">l 6249954</span></nobr>
+
+</td>
+<td>刘慈欣 三体</td>
+<td></td>
+<td><nobr>2022</nobr></td>
+<td>Chinese</td>
+<td>20 / 20</td>
+<td><nobr><a href="/file.php?id=107104428">31 MB</a></nobr></td>
+<td>pdf</td>
+<td><nobr><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=7bb85ad72dc753fce2af1e228d3b769d"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.xyz" href="https://libgen.xyz/book/7bb85ad72dc753fce2af1e228d3b769d?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/7bb85ad72dc753fce2af1e228d3b769d?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/7bb85ad72dc753fce2af1e228d3b769d?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="randombook.org" href="https://randombook.org/book/7bb85ad72dc753fce2af1e228d3b769d?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </nobr></td>
+</tr><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2023-07-12/2023-07-17; ID: 100977221<br>我爱学习 - 三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） (2014, )" href="edition.php?id=144727943">三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） <i></i></a> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">f 5370385</span></nobr>
+
+</td>
+<td>我爱学习</td>
+<td></td>
+<td><nobr>2014</nobr></td>
+<td>Chinese</td>
+<td>0</td>
+<td><nobr><a href="/file.php?id=100977221">833 kB</a></nobr></td>
+<td>mobi</td>
+<td><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=6378174fc6397dbc72466040de129328"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Randombook" href="https://randombook.org/book/6378174fc6397dbc72466040de129328?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/6378174fc6397dbc72466040de129328?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/6378174fc6397dbc72466040de129328?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.me" href="https://libgen.me/book/6378174fc6397dbc72466040de129328?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </td>
+</tr><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2023-07-12/2023-07-17; ID: 101339300<br>刘慈欣 - 三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） (2014, )" href="edition.php?id=145089869">三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） <i></i></a> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">f 5627144</span></nobr>
+
+</td>
+<td>刘慈欣</td>
+<td></td>
+<td><nobr>2014</nobr></td>
+<td>Chinese</td>
+<td>56</td>
+<td><nobr><a href="/file.php?id=101339300">606 kB</a></nobr></td>
+<td>epub</td>
+<td><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=d824d9a91e976312789da4ed20927a58"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Randombook" href="https://randombook.org/book/d824d9a91e976312789da4ed20927a58?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/d824d9a91e976312789da4ed20927a58?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/d824d9a91e976312789da4ed20927a58?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.me" href="https://libgen.me/book/d824d9a91e976312789da4ed20927a58?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </td>
+</tr><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2023-07-12/2023-07-18; ID: 101595343<br>刘慈欣 elib.cc - 三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》）(elib.cc) (2014, )" href="edition.php?id=145345996">三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） <i></i></a> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">f 5822955</span></nobr>
+
+</td>
+<td>刘慈欣</td>
+<td></td>
+<td><nobr>2014</nobr></td>
+<td>Chinese</td>
+<td>57</td>
+<td><nobr><a href="/file.php?id=101595343">569 kB</a></nobr></td>
+<td>epub</td>
+<td><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=1f2b796d63de0bd8f7eeda8d5d5493cf"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Randombook" href="https://randombook.org/book/1f2b796d63de0bd8f7eeda8d5d5493cf?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/1f2b796d63de0bd8f7eeda8d5d5493cf?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/1f2b796d63de0bd8f7eeda8d5d5493cf?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.me" href="https://libgen.me/book/1f2b796d63de0bd8f7eeda8d5d5493cf?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </td>
+</tr><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2023-07-12/2023-07-18; ID: 101648526<br>刘慈欣 - 三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） (2014, chenjin5.com 万千书友聚集地)" href="edition.php?id=145399178">三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） <i></i></a> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">f 5859884</span></nobr>
+
+</td>
+<td>刘慈欣</td>
+<td>万千书友聚集地</td>
+<td><nobr>2014</nobr></td>
+<td>Chinese</td>
+<td>61</td>
+<td><nobr><a href="/file.php?id=101648526">572 kB</a></nobr></td>
+<td>epub</td>
+<td><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=237a959de97bee47076391afcaa20fbe"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Randombook" href="https://randombook.org/book/237a959de97bee47076391afcaa20fbe?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/237a959de97bee47076391afcaa20fbe?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/237a959de97bee47076391afcaa20fbe?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.me" href="https://libgen.me/book/237a959de97bee47076391afcaa20fbe?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </td>
+</tr><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2023-07-12/2023-07-18; ID: 101648527<br>刘慈欣  &amp; chenjin5.com - 三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） (2014, chenjin5.com 万千书友聚集地)" href="edition.php?id=145399179">三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） <i></i></a> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">f 5859885</span></nobr>
+
+</td>
+<td>刘慈欣</td>
+<td>万千书友聚集地</td>
+<td><nobr>2014</nobr></td>
+<td>Chinese</td>
+<td>0</td>
+<td><nobr><a href="/file.php?id=101648527">819 kB</a></nobr></td>
+<td>mobi</td>
+<td><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=0b48e8c359eed863a7dcc16704d651a6"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Randombook" href="https://randombook.org/book/0b48e8c359eed863a7dcc16704d651a6?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/0b48e8c359eed863a7dcc16704d651a6?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/0b48e8c359eed863a7dcc16704d651a6?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.me" href="https://libgen.me/book/0b48e8c359eed863a7dcc16704d651a6?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </td>
+</tr><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2023-07-12/2023-07-18; ID: 101731516<br>刘慈欣 &amp; chenjin5.com - 三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） (2014, cj5)" href="edition.php?id=145482174">三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） <i></i></a> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">f 5917998</span></nobr>
+
+</td>
+<td>刘慈欣</td>
+<td></td>
+<td><nobr>2014</nobr></td>
+<td>Chinese</td>
+<td>0</td>
+<td><nobr><a href="/file.php?id=101731516">825 kB</a></nobr></td>
+<td>mobi</td>
+<td><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=f0e3665f625542229d5a78f30c3bc947"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Randombook" href="https://randombook.org/book/f0e3665f625542229d5a78f30c3bc947?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/f0e3665f625542229d5a78f30c3bc947?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/f0e3665f625542229d5a78f30c3bc947?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.me" href="https://libgen.me/book/f0e3665f625542229d5a78f30c3bc947?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </td>
+</tr><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2023-07-12/2023-07-18; ID: 101731533<br>刘慈欣 &amp; chenjin5.com - 三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） (2014, cj5)" href="edition.php?id=145482191">三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） <i></i></a> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">f 5918001</span></nobr>
+
+</td>
+<td>刘慈欣</td>
+<td></td>
+<td><nobr>2014</nobr></td>
+<td>Chinese</td>
+<td>61</td>
+<td><nobr><a href="/file.php?id=101731533">565 kB</a></nobr></td>
+<td>epub</td>
+<td><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=7d5c1848628aa09ec7835afc0ec5a33a"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Randombook" href="https://randombook.org/book/7d5c1848628aa09ec7835afc0ec5a33a?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/7d5c1848628aa09ec7835afc0ec5a33a?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/7d5c1848628aa09ec7835afc0ec5a33a?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.me" href="https://libgen.me/book/7d5c1848628aa09ec7835afc0ec5a33a?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </td>
+</tr><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2023-07-12/2023-07-18; ID: 101731895<br>刘慈欣 &amp; chenjin5.com - 三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） (2014, cj5)" href="edition.php?id=145482553">三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） <i></i></a> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">f 5918150</span></nobr>
+
+</td>
+<td>刘慈欣</td>
+<td></td>
+<td><nobr>2014</nobr></td>
+<td>Chinese</td>
+<td>61</td>
+<td><nobr><a href="/file.php?id=101731895">565 kB</a></nobr></td>
+<td>epub</td>
+<td><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=790aa93a12f1e08b47386169a9c13870"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Randombook" href="https://randombook.org/book/790aa93a12f1e08b47386169a9c13870?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/790aa93a12f1e08b47386169a9c13870?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/790aa93a12f1e08b47386169a9c13870?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.me" href="https://libgen.me/book/790aa93a12f1e08b47386169a9c13870?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </td>
+</tr><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2023-07-12/2023-07-18; ID: 101731911<br>刘慈欣 &amp; chenjin5.com - 三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） (2014, cj5)" href="edition.php?id=145482569">三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） <i></i></a> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">f 5918156</span></nobr>
+
+</td>
+<td>刘慈欣</td>
+<td></td>
+<td><nobr>2014</nobr></td>
+<td>Chinese</td>
+<td>0</td>
+<td><nobr><a href="/file.php?id=101731911">825 kB</a></nobr></td>
+<td>mobi</td>
+<td><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=783b52e82f59ef3b29f84bd1759d6c1c"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Randombook" href="https://randombook.org/book/783b52e82f59ef3b29f84bd1759d6c1c?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/783b52e82f59ef3b29f84bd1759d6c1c?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/783b52e82f59ef3b29f84bd1759d6c1c?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.me" href="https://libgen.me/book/783b52e82f59ef3b29f84bd1759d6c1c?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </td>
+</tr><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2023-07-12/2023-07-18; ID: 101802771<br>刘慈欣  &amp; chenjin5.com - 三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） (2014, cj5)" href="edition.php?id=145553437">三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） <i></i></a> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">f 5952057</span></nobr>
+
+</td>
+<td>刘慈欣</td>
+<td></td>
+<td><nobr>2014</nobr></td>
+<td>Chinese</td>
+<td>0</td>
+<td><nobr><a href="/file.php?id=101802771">819 kB</a></nobr></td>
+<td>mobi</td>
+<td><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=9228d0a86d05d06259e6365394ae1aa5"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Randombook" href="https://randombook.org/book/9228d0a86d05d06259e6365394ae1aa5?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/9228d0a86d05d06259e6365394ae1aa5?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/9228d0a86d05d06259e6365394ae1aa5?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.me" href="https://libgen.me/book/9228d0a86d05d06259e6365394ae1aa5?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </td>
+</tr><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2023-07-12/2023-07-18; ID: 101802772<br>刘慈欣 - 三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） (2014, cj5)" href="edition.php?id=145553438">三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） <i></i></a> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">f 5952058</span></nobr>
+
+</td>
+<td>刘慈欣</td>
+<td></td>
+<td><nobr>2014</nobr></td>
+<td>Chinese</td>
+<td>60</td>
+<td><nobr><a href="/file.php?id=101802772">572 kB</a></nobr></td>
+<td>epub</td>
+<td><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=eb1d76536fab623368fc2189e94f7b23"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Randombook" href="https://randombook.org/book/eb1d76536fab623368fc2189e94f7b23?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/eb1d76536fab623368fc2189e94f7b23?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/eb1d76536fab623368fc2189e94f7b23?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.me" href="https://libgen.me/book/eb1d76536fab623368fc2189e94f7b23?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </td>
+</tr><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2023-07-13/2023-07-18; ID: 101849426<br>刘慈欣 - 三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） (2014, cj5_8414)" href="edition.php?id=145600096">三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） <i></i></a> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">f 5988153</span></nobr>
+
+</td>
+<td>刘慈欣</td>
+<td></td>
+<td><nobr>2014</nobr></td>
+<td>Chinese</td>
+<td>61</td>
+<td><nobr><a href="/file.php?id=101849426">572 kB</a></nobr></td>
+<td>epub</td>
+<td><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=a9b6c6c352ec9b2b9dcbbc8434747a2b"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Randombook" href="https://randombook.org/book/a9b6c6c352ec9b2b9dcbbc8434747a2b?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/a9b6c6c352ec9b2b9dcbbc8434747a2b?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/a9b6c6c352ec9b2b9dcbbc8434747a2b?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.me" href="https://libgen.me/book/a9b6c6c352ec9b2b9dcbbc8434747a2b?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </td>
+</tr><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2023-07-13/2023-07-18; ID: 101849428<br>刘慈欣  &amp; chenjin5.com - 三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） (2014, cj5_2418)" href="edition.php?id=145600098">三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） <i></i></a> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">f 5988155</span></nobr>
+
+</td>
+<td>刘慈欣</td>
+<td></td>
+<td><nobr>2014</nobr></td>
+<td>Chinese</td>
+<td>0</td>
+<td><nobr><a href="/file.php?id=101849428">819 kB</a></nobr></td>
+<td>mobi</td>
+<td><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=a00a87c1b80d53ad488100742d52a199"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Randombook" href="https://randombook.org/book/a00a87c1b80d53ad488100742d52a199?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/a00a87c1b80d53ad488100742d52a199?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/a00a87c1b80d53ad488100742d52a199?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.me" href="https://libgen.me/book/a00a87c1b80d53ad488100742d52a199?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </td>
+</tr><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2023-07-13/2023-07-19; ID: 102096148<br>刘慈欣 - 三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） (2014, )" href="edition.php?id=145846849">三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） <i></i></a> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">f 6157952</span></nobr>
+
+</td>
+<td>刘慈欣</td>
+<td></td>
+<td><nobr>2014</nobr></td>
+<td>Chinese</td>
+<td>0</td>
+<td><nobr><a href="/file.php?id=102096148">632 kB</a></nobr></td>
+<td>azw3</td>
+<td><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=d0a30d5ae6b5f22f8dbbde540fedeaf0"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Randombook" href="https://randombook.org/book/d0a30d5ae6b5f22f8dbbde540fedeaf0?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/d0a30d5ae6b5f22f8dbbde540fedeaf0?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/d0a30d5ae6b5f22f8dbbde540fedeaf0?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.me" href="https://libgen.me/book/d0a30d5ae6b5f22f8dbbde540fedeaf0?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </td>
+</tr><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2024-10-13/2024-10-15; ID: 106344289<br>未知 - 球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） (2014, )" href="edition.php?id=149031730">球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） <i></i></a> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">l 5784752</span></nobr>
+
+</td>
+<td></td>
+<td></td>
+<td><nobr>2014</nobr></td>
+<td>Chinese</td>
+<td>0</td>
+<td><nobr><a href="/file.php?id=106344289">831 kB</a></nobr></td>
+<td>mobi</td>
+<td><nobr><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=4a162d0639abdf25a98e97cc668fd2a0"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.xyz" href="https://libgen.xyz/book/4a162d0639abdf25a98e97cc668fd2a0?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/4a162d0639abdf25a98e97cc668fd2a0?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/4a162d0639abdf25a98e97cc668fd2a0?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="randombook.org" href="https://randombook.org/book/4a162d0639abdf25a98e97cc668fd2a0?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </nobr></td>
+</tr><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2024-10-13/2024-10-16; ID: 106385981<br>刘慈欣 - 球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） (2014, )" href="edition.php?id=149073441">球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） <i></i></a> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">f 7308556</span></nobr>
+
+</td>
+<td>刘慈欣</td>
+<td></td>
+<td><nobr>2014</nobr></td>
+<td>Chinese</td>
+<td>0</td>
+<td><nobr><a href="/file.php?id=106385981">632 kB</a></nobr></td>
+<td>azw3</td>
+<td><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=df5b973809cbbf82baeb3524aec224a0"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Randombook" href="https://randombook.org/book/df5b973809cbbf82baeb3524aec224a0?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/df5b973809cbbf82baeb3524aec224a0?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/df5b973809cbbf82baeb3524aec224a0?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.me" href="https://libgen.me/book/df5b973809cbbf82baeb3524aec224a0?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </td>
+</tr><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2024-10-13/2024-10-16; ID: 106385982<br>刘慈欣 - 球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） (2014, )" href="edition.php?id=149073442">球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） <i></i></a> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">f 7308557</span></nobr>
+
+</td>
+<td>刘慈欣</td>
+<td></td>
+<td><nobr>2014</nobr></td>
+<td>Chinese</td>
+<td>57</td>
+<td><nobr><a href="/file.php?id=106385982">554 kB</a></nobr></td>
+<td>epub</td>
+<td><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=71165348e59705742172e0538bbedf42"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Randombook" href="https://randombook.org/book/71165348e59705742172e0538bbedf42?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/71165348e59705742172e0538bbedf42?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/71165348e59705742172e0538bbedf42?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.me" href="https://libgen.me/book/71165348e59705742172e0538bbedf42?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </td>
+</tr><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2024-10-13/2024-10-16; ID: 106385983<br>刘慈欣 - 球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） (2014, )" href="edition.php?id=149073443">球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） <i></i></a> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">f 7308558</span></nobr>
+
+</td>
+<td>刘慈欣</td>
+<td></td>
+<td><nobr>2014</nobr></td>
+<td>Chinese</td>
+<td>0</td>
+<td><nobr><a href="/file.php?id=106385983">832 kB</a></nobr></td>
+<td>mobi</td>
+<td><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=cdf3d1fff212fdd2bb192a696e7edb87"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Randombook" href="https://randombook.org/book/cdf3d1fff212fdd2bb192a696e7edb87?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/cdf3d1fff212fdd2bb192a696e7edb87?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/cdf3d1fff212fdd2bb192a696e7edb87?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.me" href="https://libgen.me/book/cdf3d1fff212fdd2bb192a696e7edb87?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </td>
+</tr><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2026-01-13/2026-01-19; ID: 113174023<br>刘慈欣 - 三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） (2014, )" href="edition.php?id=205822575">三体前传：球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） <i></i></a> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">f 8518528</span></nobr>
+
+</td>
+<td>刘慈欣</td>
+<td></td>
+<td><nobr>2014</nobr></td>
+<td>Chinese</td>
+<td>0</td>
+<td><nobr><a href="/file.php?id=113174023">642 kB</a></nobr></td>
+<td>epub</td>
+<td><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=00458739f4f70d522fa72b390e2cfc80"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Randombook" href="https://randombook.org/book/00458739f4f70d522fa72b390e2cfc80?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/00458739f4f70d522fa72b390e2cfc80?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/00458739f4f70d522fa72b390e2cfc80?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.me" href="https://libgen.me/book/00458739f4f70d522fa72b390e2cfc80?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </td>
+</tr><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2026-01-16/2026-01-16; ID: 114424215<br>刘慈欣 - 球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） (2014, )" href="edition.php?id=207072756">球状闪电（没有《球状闪电》，就没有后来的《三体》!《三体》前传，刘慈欣三大长篇作品之一！《三体》《球状闪电》《超新星纪元》） <i></i></a> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">f 9474356</span></nobr>
+
+</td>
+<td>刘慈欣</td>
+<td></td>
+<td><nobr>2014</nobr></td>
+<td>Chinese</td>
+<td>0</td>
+<td><nobr><a href="/file.php?id=114424215">554 kB</a></nobr></td>
+<td>epub</td>
+<td><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=2db902146e4045f14cdfbb5944ed1cf6"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Randombook" href="https://randombook.org/book/2db902146e4045f14cdfbb5944ed1cf6?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/2db902146e4045f14cdfbb5944ed1cf6?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/2db902146e4045f14cdfbb5944ed1cf6?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.me" href="https://libgen.me/book/2db902146e4045f14cdfbb5944ed1cf6?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </td>
+</tr><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2023-07-12/2023-07-18; ID: 100667573<br>李淼 - 《三体》中的物理学(刘慈欣做序力荐！智子、水滴、思想钢印，文津奖得主李淼解读《三体》科幻设定！严峰、姬十三等诚挚推荐！) (2019, 湖南科学技术出版社)" href="edition.php?id=144418207">《三体》中的物理学(刘慈欣做序力荐！智子、水滴、思想钢印，文津奖得主李淼解读《三体》科幻设定！严峰、姬十三等诚挚推荐！) <i></i></a><br><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2023-07-12/2023-07-18; ID: 100667573<br>李淼 - 《三体》中的物理学(刘慈欣做序力荐！智子、水滴、思想钢印，文津奖得主李淼解读《三体》科幻设定！严峰、姬十三等诚挚推荐！) (2019, 湖南科学技术出版社)" href="edition.php?id=144418207"><i><font color="green"> 757100148X; 9787571001483</font></a></i> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">l 4417614</span></nobr>
+
+</td>
+<td>李淼</td>
+<td>湖南科学技术出版社</td>
+<td><nobr>2019</nobr></td>
+<td>Chinese</td>
+<td>0</td>
+<td><nobr><a href="/file.php?id=100667573">3 MB</a></nobr></td>
+<td>azw3</td>
+<td><nobr><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=9f9c93c3c5b01ed15579cac1ed99dc5d"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.xyz" href="https://libgen.xyz/book/9f9c93c3c5b01ed15579cac1ed99dc5d?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/9f9c93c3c5b01ed15579cac1ed99dc5d?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/9f9c93c3c5b01ed15579cac1ed99dc5d?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="randombook.org" href="https://randombook.org/book/9f9c93c3c5b01ed15579cac1ed99dc5d?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </nobr></td>
+</tr><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2023-07-12/2023-07-18; ID: 100934416<br>刘慈欣 - 三体 Ⅲ (2010, 重庆出版社)" href="edition.php?id=144685120">三体 Ⅲ <i></i></a><br><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2023-07-12/2023-07-18; ID: 100934416<br>刘慈欣 - 三体 Ⅲ (2010, 重庆出版社)" href="edition.php?id=144685120"><i><font color="green"> 7229030935; 9787229030933</font></a></i> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">l 4475671</span></nobr>
+
+</td>
+<td>刘慈欣</td>
+<td>重庆出版社</td>
+<td><nobr>2010</nobr></td>
+<td>Chinese</td>
+<td>0</td>
+<td><nobr><a href="/file.php?id=100934416">1 MB</a></nobr></td>
+<td>mobi</td>
+<td><nobr><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=30e5f21816c822bd490d3db3a79c1449"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.xyz" href="https://libgen.xyz/book/30e5f21816c822bd490d3db3a79c1449?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/30e5f21816c822bd490d3db3a79c1449?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/30e5f21816c822bd490d3db3a79c1449?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="randombook.org" href="https://randombook.org/book/30e5f21816c822bd490d3db3a79c1449?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </nobr></td>
+</tr><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2023-07-12/2023-07-19; ID: 101061242<br>李淼 - 《三体》中的物理学(刘慈欣做序力荐！智子、水滴、思想钢印，文津奖得主李淼解读《三体》科幻设定！严峰、姬十三等诚挚推荐！) (2019, 湖南科学技术出版社)" href="edition.php?id=144811974">《三体》中的物理学(刘慈欣做序力荐！智子、水滴、思想钢印，文津奖得主李淼解读《三体》科幻设定！严峰、姬十三等诚挚推荐！) <i></i></a><br><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2023-07-12/2023-07-19; ID: 101061242<br>李淼 - 《三体》中的物理学(刘慈欣做序力荐！智子、水滴、思想钢印，文津奖得主李淼解读《三体》科幻设定！严峰、姬十三等诚挚推荐！) (2019, 湖南科学技术出版社)" href="edition.php?id=144811974"><i><font color="green"> 757100148X; 9787571001483</font></a></i> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">l 4526988</span></nobr>
+
+</td>
+<td>李淼</td>
+<td>湖南科学技术出版社</td>
+<td><nobr>2019</nobr></td>
+<td>Chinese</td>
+<td>0</td>
+<td><nobr><a href="/file.php?id=101061242">3 MB</a></nobr></td>
+<td>azw3</td>
+<td><nobr><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=2b50f19d50ce2dd71f6c44ca031de852"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.xyz" href="https://libgen.xyz/book/2b50f19d50ce2dd71f6c44ca031de852?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/2b50f19d50ce2dd71f6c44ca031de852?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/2b50f19d50ce2dd71f6c44ca031de852?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="randombook.org" href="https://randombook.org/book/2b50f19d50ce2dd71f6c44ca031de852?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </nobr></td>
+</tr><tr>
+
+<td><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2023-07-12/2023-07-20; ID: 101392242<br>李淼 - 《三体》中的物理学(刘慈欣做序力荐！智子、水滴、思想钢印，文津奖得主李淼解读《三体》科幻设定！严峰、姬十三等诚挚推荐！) (2019, 湖南科学技术出版社)" href="edition.php?id=145142810">《三体》中的物理学(刘慈欣做序力荐！智子、水滴、思想钢印，文津奖得主李淼解读《三体》科幻设定！严峰、姬十三等诚挚推荐！) <i></i></a><br><a data-toggle="tooltip" data-placement="right" data-html="true" title="Add/Edit : 2023-07-12/2023-07-20; ID: 101392242<br>李淼 - 《三体》中的物理学(刘慈欣做序力荐！智子、水滴、思想钢印，文津奖得主李淼解读《三体》科幻设定！严峰、姬十三等诚挚推荐！) (2019, 湖南科学技术出版社)" href="edition.php?id=145142810"><i><font color="green"> 757100148X; 9787571001483</font></a></i> 
+<nobr><span class="badge badge-primary"><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="Book">b</a></span> 
+<span class="badge badge-secondary"">l 4599876</span></nobr>
+
+</td>
+<td>李淼</td>
+<td>湖南科学技术出版社</td>
+<td><nobr>2019</nobr></td>
+<td>Chinese</td>
+<td>80</td>
+<td><nobr><a href="/file.php?id=101392242">3 MB</a></nobr></td>
+<td>epub</td>
+<td><nobr><a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen" href="/ads.php?md5=bee7a660c3a8525528abed6510134af6"><span class="badge badge-primary">1</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.xyz" href="https://libgen.xyz/book/bee7a660c3a8525528abed6510134af6?utm_source=libgen.li"><span class="badge badge-primary">2</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="anna's archive" href="https://en.annas-archive.gl/md5/bee7a660c3a8525528abed6510134af6?r=Ax2w6jC"><span class="badge badge-primary">3</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="libgen.pw" href="https://libgen.pw/book/bee7a660c3a8525528abed6510134af6?utm_source=libgen.li"><span class="badge badge-primary">4</span></a> <a data-toggle="tooltip" data-placement="bottom" data-html="true" title="randombook.org" href="https://randombook.org/book/bee7a660c3a8525528abed6510134af6?utm_source=libgen.li"><span class="badge badge-primary">5</span></a> </nobr></td>
+</tr></tbody></table><table>
+  <tr>
+    <td>
+
+
+</td>
+    <td>
+
+
+</td>
+  </tr> 
+</table><div style="text-align: center;" class="paginator" id="paginator_example_bottom"></div><script type="text/javascript">paginator_example_bottom = new Paginator("paginator_example_bottom", 23, 25, 1, "/index.php?req=%E4%B8%89%E4%BD%93&res=25&columns%5B%5D=t&columns%5B%5D=a&objects%5B%5D=f&topics%5B%5D=l&topics%5B%5D=f&topics%5B%5D=c&curtab=f&order=&ordermode=desc&filesuns=all&page=" );</script><div class="modal fade text-dark" id="googlemodemodal" tabindex="-1" aria-labelledby="googlemodemodalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="googlemodemodalLabel">Google mode</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        
+By default, the search searches for a set of marked fields containing all the words specified in the query in no particular order<br>
+Advanced search mode (Google mode), allows you to set more precise search terms:<br>
+- Quotes: "" - search exactly for the phrase as it is written in the database<br>
+- Mask: * (min 3 chars)- search by part of a word<br>
+- Excluding words: - (minus) - does not display records containing this word, also, these conditions can be combined.<br>
+Example:<br>
+"Physics and Chemistry" Basi * -technology<br>
+means the title of the book contains the exact phrase "Physics and Chemistry", contains the word starting with Basi and does not contain the word technology.<br>
+You can also search for a specific field or view mode that is not displayed for selection in the interface, syntax: field_name:value<br>
+List of add. fields:<br>
+For the Files tab:<br>
+<i>md5</i><br>
+<i>tth</i><br>
+<i>sha1</i><br>
+<i>sha256</i><br>
+<i>crc32</i><br>
+<i>edonkey</i><br>
+<i>doi</i><br>
+
+View modes:<br>
+<i>mode:last</i> - last added entries (for a given object - series, authors, editions, etc.)<br>
+<br>
+<i>fmode:last</i> - last added files (for the given repository)<br>
+<br>
+Add. fields for object "editions" and "files":<br>
+<i>issuevolume</i> - periodical volume<br>
+<i>issuesid</i> - serial ID of the periodical<br>
+<i>issuenumber</i> - the number (within the volume) of the periodical<br>
+<i>issuetnumber</i> is the gross number of the periodical<br>
+<i>issueynumber</i> - intra-annual issue of the periodical<br>
+<i>year</i> - year<br>
+<i>publisherid</i> - Publisher ID<br>
+<i>authorid</i> - Author's ID<br>
+<i>lang</i> - three-letter language code (ISO 639)<br>
+<i>fsize</i> - filesize (MBytes), for example: fsize&gt;10, fsize&lt;20, fsize=15<br>
+<i>ext</i> - File extenstion <br>
+<i>booktopicid</i> - ID of the classifier for books<br>
+<i>tags</i> - Теги (издание, работы, серия)<br>
+<br>
+Add. fields for object "series"<br>
+<i>comtopicid</i> - ID of the classifier for comics<br>
+<i>smtopicid</i> - ID of the classifier for scientific journals<br>
+<i>magtopicid</i> - ID of the classifier for magazines<br>
+<i>issn</i> - ISSN
+
+      </div>
+    </div>
+  </div>
+</div><nav class="navbar sticky-bottom navbar-expand-sm navbar-dark bg-secondary">
+  <div class="collapse navbar-collapse" id="navbarCollapse">
+    <ul class="navbar-nav mr-auto">
+      <li class="nav-item">
+	    <a class="nav-link" href="#" data-toggle="modal" data-target="#dmcamodal">DMCA</a>
+      </li>
+      <li class="nav-item">
+	    <a class="nav-link" href="#" data-toggle="modal" data-target="#aboutmodal">ABOUT</a>
+      </li>
+      <li class="nav-item">
+	    <a class="nav-link" href="#" data-toggle="modal" data-target="#donatemodal" >DONATE</a>
+      </li>
+	
+    </ul>
+	<span class="navbar-text">Users online 6946</span>
+  </div>
+</nav>
+
+<!-- Modal Donate -->
+<div class="modal fade text-dark" id="donatemodal" tabindex="-1" aria-labelledby="donatemodalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="donatemodalLabel">Donate</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <a href="bitcoin://bc1qlv9lwa5vncm2jjrxyhddfcvu0z3u5vn0s9672r">Bitcoin</a>
+	<br>
+        <a href="monero:48WhyKv4D9x53SyDFNYuMsHsDzuHXEcht4mWoFtXtE3k4KZ3A7goi3CQWBQQZ3A8PSK7CpwnAFKLnfGiZTAbEpcaCQCghvN">Monero</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal About -->
+<div class="modal fade text-dark" id="aboutmodal" tabindex="-1" aria-labelledby="aboutmodalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="aboutmodalLabel">About</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+
+
+<div id="about">
+The Library Genesis aggregator is a community aiming at collecting and cataloging items descriptions for the most part of scientific, 
+scientific and technical directions, as well as file metadata. In addition to the descriptions, 
+the aggregator contains only links to third-party resources hosted by users. 
+All information posted on the website is collected from publicly available public Internet resources and is intended solely for informational purposes.  
+</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal DMCA -->
+<div class="modal fade text-dark" id="dmcamodal" tabindex="-1" aria-labelledby="dmcamodalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="dmcamodalLabel">About</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+
+<div id="dmca">
+Library Genesis - aggregator items is a website that collects and organizes online items from users. 
+Item aggregation is done for fact-finding purposes, and website Library Genesis respects the rights of copyright holders and respect dcma.
+
+     Removing Content From Library Genesis / DMCA Policy
+     Library Genesis respects the intellectual property of others.
+</div>
+
+    <div class="dmca">
+     If you believe that your copyrighted work has been copied in a way that constitutes copyright infringement and is accessible on this site, you may notify our copyright agent, as set forth in the Digital Millennium Copyright Act of 1998 (DMCA). For your complaint to be valid under the DMCA, you must provide the following information when providing notice of the claimed copyright infringement:
+</div>
+    <div class="dmca">
+     * A physical or electronic signature of a person authorized to act on behalf of the copyright owner Identification of the copyrighted work claimed to have been infringed <br />
+     * Identification of the material that is claimed to be infringing or to be the subject of the infringing activity and that is to be removed <br />
+     * Information reasonably sufficient to permit the service provider to contact the complaining party, such as an address, telephone number, and, if available, an electronic mail address <br />
+     * A statement that the complaining party "in good faith believes that use of the material in the manner complained of is not authorized by the copyright owner, its agent, or law" <br />
+     * A statement that the "information in the notification is accurate", and "under penalty of perjury, the complaining party is authorized to act on behalf of the owner of an exclusive right that is allegedly infringed" <br />
+     The above information must be submitted as a written, faxed or emailed notification to the following Designated Agent: ianzlib@protonmail.com. Appeals will be reviewed within 72 hours.</div>
+
+
+      </div>
+    </div>
+  </div>
+</div>
+
+
+	
+	
+	
+	
+	
+
+</body>
+</html>

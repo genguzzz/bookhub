@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Publish a JS-only over-the-air update of the iPhone app to a 书库 server (docs/DEV.md "App OTA"):
+#   APP_SERVER=https://books.example.com BOOKHUB_ADMIN_TOKEN=… scripts/ota.sh "修复：xxx"
+# APP_SERVER may also come from ${BOOKHUB_CONFIG_DIR:-~/.config/bookhub}/instance.env (the environment wins).
+# Phones running a binary with the same runtimeVersion (app/app.config.ts RUNTIME_VERSION) download it on the
+# next launch and apply it after a restart. Native changes (new or upgraded native packages, plugins,
+# permissions, Info.plist, Expo SDK) need a RUNTIME_VERSION bump and a new IPA instead.
+# BOOKHUB_ADMIN_TOKEN is an API token of an admin user (我的 → API 令牌); it is never printed.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+. "$ROOT/scripts/lib/instance.sh"
+instance_load
+: "${APP_SERVER:?APP_SERVER is the server the IPA was built for (same value as the build)}"
+: "${BOOKHUB_ADMIN_TOKEN:?BOOKHUB_ADMIN_TOKEN: an admin API token}"
+MESSAGE="${1:-$(git -C "$ROOT" log -1 --format=%s 2>/dev/null || echo update)}"
+
+cd "$ROOT/app"
+RV=$(npx expo config --json --type public 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).runtimeVersion))')
+COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo none)$( [ -z "$(git status --porcelain -- . 2>/dev/null)" ] || echo "-dirty")
+echo "正在导出 iOS bundle（runtime $RV，$COMMIT）…"
+OUT=$(mktemp -d /tmp/bookhub-ota.XXXXXX)
+trap 'rm -rf "$OUT"' EXIT
+npx expo export --platform ios --output-dir "$OUT/dist" >/dev/null
+npx expo config --json --type public >"$OUT/dist/expoConfig.json" 2>/dev/null
+tar czf "$OUT/bundle.tgz" -C "$OUT/dist" .
+curl -sS --fail-with-body -X POST "${APP_SERVER%/}/api/admin/updates" \
+  -H "Authorization: Bearer $BOOKHUB_ADMIN_TOKEN" \
+  -F "bundle=@$OUT/bundle.tgz" -F "runtimeVersion=$RV" -F "commit=$COMMIT" -F "message=$MESSAGE"
+echo
+echo "已发布。手机下次启动时下载，重启后生效。"

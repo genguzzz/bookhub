@@ -1,0 +1,1134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>三体2: 黑暗森林 - Anna’s Archive</title>
+      
+    <link rel="stylesheet" href="/css/app.css?hash=c845583244c957d7f819">
+    
+  <meta name="description" content="刘慈欣
+
+2011
+
+upload/duxiu_main2/【星空藏书馆】/【星空藏书馆】等多个文件/沁园斋图书馆（006）/作家作品图书汇总/001刘慈欣所有作品整理/刘慈欣/02三体2/三体2：黑暗森林 - 刘慈欣.epub" />
+    <meta name="twitter:card" value="summary" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?hash=d2fa3410fb1ae23ef0ab">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?hash=989ac03e6b8daade6d2d">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?hash=33f085d3acf9176b18df">
+    <link rel="manifest" href="/site.webmanifest?hash=076af9a96b0bfbd668cd">
+    <link rel="search" href="/content-search.xml" type="application/opensearchdescription+xml" title="Search Anna’s Archive" />
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    
+  </head>
+  <body class="bg-[#f2f2f2]">
+    
+    
+      <div class="header" role="navigation">
+        <div>
+          <!-- TODO:Temporary extra -->
+          <!-- blue -->
+          <!-- <div class="bg-[#0195ff] hidden js-top-banner">
+            <div class="max-w-[1280px] mx-auto px-4 py-2 text-[#fff] flex justify-between">
+              <div>
+                📄 New blog post: <a class="custom-a text-[#fff] hover:text-[#ddd] underline" href="/blog/physical-destruction.html">AI companies destroy physical books — let’s scan rare books before it’s too late</a>
+              </div>
+              <div>
+                <a href="#" class="custom-a ml-2 text-[#fff] hover:text-[#ddd] js-top-banner-close">✕</a>
+              </div>
+            </div>
+          </div> -->
+
+          <!-- <div class="bg-[#0195ff] hidden js-top-banner">
+            <div class="max-w-[1280px] mx-auto px-4 py-2 text-[#fff] flex justify-between">
+              <div>
+                ⚠️ We had a temporary issue affecting new donations. This should be resolved now. Due to the volume we haven’t been able to email everyone. If you’re still having issues, please <a class="custom-a text-[#fff] hover:text-[#ddd] underline" href="/contact">email us</a> again.
+              </div>
+              <div>
+                <a href="#" class="custom-a ml-2 text-[#fff] hover:text-[#ddd] js-top-banner-close">✕</a>
+              </div>
+            </div>
+          </div> -->
+
+          
+        </div>
+        <div class="header-inner">
+          <div class="header-inner-top">
+            <a href="/" class="custom-a text-black hover:text-[#444]"><h1 class="text-2xl mt-2 mb-1 sm:mt-3 sm:mb-2 sm:text-4xl">Anna’s Archive</h1></a>
+            
+            <div class="flex gap-1 items-center">
+              <button
+                id="dark-button"
+                type="button"
+                class="bg-white text-md w-[24px] h-[24px] flex text-center rounded items-center justify-center text-gray-500"
+                onclick="window.handleThemeSwitch('dark')"
+              ><span class="icon-[ph--moon-bold]"></button>
+              <button
+                id="light-button"
+                type="button"
+                class="hidden bg-white text-md w-[24px] h-[24px] flex text-center rounded items-center justify-center text-gray-500"
+                onclick="window.handleThemeSwitch('light')"
+              ><span class="icon-[ph--sun-bold]"></button>
+              
+                <select class="text-md bg-center icon-[twemoji--globe-with-meridians] py-1 rounded text-gray-500 max-w-[50px] h-[24px] w-[24px] appearance-none bg-white" style="background-size: 1em;" onchange="window.handleChangeLang(event)">
+                  <option></option>
+                    <option value="ar">ar - العربية - Arabic</option>
+                    <option value="ast">ast - asturianu - Asturian</option>
+                    <option value="az">az - azərbaycan - Azerbaijani</option>
+                    <option value="be">be - беларуская - Belarusian</option>
+                    <option value="bg">bg - български - Bulgarian</option>
+                    <option value="bn">bn - বাংলা - Bangla</option>
+                    <option value="br">br - Brasil: português - Portuguese (Brazil)</option>
+                    <option value="ca">ca - català - Catalan</option>
+                    <option value="ckb">ckb - کوردیی ناوەندی - Central Kurdish</option>
+                    <option value="cs">cs - čeština - Czech</option>
+                    <option value="da">da - dansk - Danish</option>
+                    <option value="de">de - Deutsch - German</option>
+                    <option value="el">el - Ελληνικά - Greek</option>
+                    <option value="en">en - English - English ☑️</option>
+                    <option value="eo">eo - Esperanto - Esperanto</option>
+                    <option value="es">es - español - Spanish</option>
+                    <option value="et">et - eesti - Estonian</option>
+                    <option value="fa">fa - فارسی - Persian</option>
+                    <option value="fi">fi - suomi - Finnish</option>
+                    <option value="fil">fil - Filipino - Filipino</option>
+                    <option value="fr">fr - français - French</option>
+                    <option value="gl">gl - galego - Galician</option>
+                    <option value="gu">gu - ગુજરાતી - Gujarati</option>
+                    <option value="ha">ha - Hausa - Hausa</option>
+                    <option value="he">he - עברית - Hebrew</option>
+                    <option value="hi">hi - हिन्दी - Hindi</option>
+                    <option value="hr">hr - hrvatski - Croatian</option>
+                    <option value="hu">hu - magyar - Hungarian</option>
+                    <option value="hy">hy - հայերեն - Armenian</option>
+                    <option value="id">id - Indonesia - Indonesian</option>
+                    <option value="it">it - italiano - Italian</option>
+                    <option value="ja">ja - 日本語 - Japanese</option>
+                    <option value="jv">jv - Jawa - Javanese</option>
+                    <option value="ka">ka - ქართული - Georgian</option>
+                    <option value="ko">ko - 한국어 - Korean</option>
+                    <option value="lt">lt - lietuvių - Lithuanian</option>
+                    <option value="ml">ml - മലയാളം - Malayalam</option>
+                    <option value="mr">mr - मराठी - Marathi</option>
+                    <option value="ms">ms - Melayu - Malay</option>
+                    <option value="ne">ne - नेपाली - Nepali</option>
+                    <option value="nl">nl - Nederlands - Dutch</option>
+                    <option value="no">no - norsk bokmål - Norwegian Bokmål (Norway)</option>
+                    <option value="or">or - ଓଡ଼ିଆ - Odia</option>
+                    <option value="pl">pl - polski - Polish</option>
+                    <option value="ps">ps - پښتو - Pashto</option>
+                    <option value="pt">pt - Portugal: português - Portuguese (Portugal)</option>
+                    <option value="ro">ro - română - Romanian</option>
+                    <option value="ru">ru - русский - Russian</option>
+                    <option value="sk">sk - slovenčina - Slovak</option>
+                    <option value="sl">sl - slovenščina - Slovenian</option>
+                    <option value="sq">sq - shqip - Albanian</option>
+                    <option value="sr">sr - српски - Serbian</option>
+                    <option value="sv">sv - svenska - Swedish</option>
+                    <option value="ta">ta - தமிழ் - Tamil</option>
+                    <option value="te">te - తెలుగు - Telugu</option>
+                    <option value="th">th - ไทย - Thai</option>
+                    <option value="tr">tr - Türkçe - Turkish</option>
+                    <option value="tw">tw - 中文 (繁體) - Chinese (Traditional)</option>
+                    <option value="uk">uk - українська - Ukrainian</option>
+                    <option value="ur">ur - اردو - Urdu</option>
+                    <option value="vec">vec - veneto - Venetian</option>
+                    <option value="vi">vi - Tiếng Việt - Vietnamese</option>
+                    <option value="yue">yue - 粵語 - Cantonese</option>
+                    <option value="zh">zh - 中文 - Chinese</option>
+                </select>
+            </div>
+          </div>
+
+          <!-- <div class="">
+            <div class="max-md:hidden"> <a class="text-xs" href="/faq">Learn more…</a></div>
+            <div class="max-sm:hidden md:hidden"> <a class="text-xs" href="/faq">Learn more…</a></div>
+            <div class="sm:hidden text-sm"> <a class="text-xs" href="/faq">Learn more…</a></div>
+          </div> -->
+          <div class="text-sm">
+            📚&nbsp;The largest truly open library in human history.
+            📈&nbsp;72,022,511&nbsp;books, 239,545,513&nbsp;papers — preserved forever.
+            <!-- 📚 The largest truly open library in human history: -->
+          </div>
+
+            <div class="mt-1 flex lg:flex-nowrap flex-wrap whitespace-nowrap leading-[1.2] md:leading-tight text-[8pt] md:text-xs text-white text-center gap-[2px]">
+                <div class="flex justify-center items-center py-[2px] px-2 md:py-1 md:px-4 rounded-lg shadow" style="flex-basis: 25.00956438618449%; background: #0095ffee">
+                  <div>
+                    <!-- TODO:TRANSLATE -->
+                      <span class="font-bold">AA</span> <span class="font-extralight">374TB</span> <div class="text-[5pt] md:text-[7pt]">direct uploads</div>
+                  </div>
+                </div>
+                <div class="flex justify-center items-center py-[2px] px-2 md:py-1 md:px-4 rounded-lg shadow" style="flex-basis: 20.305878841314197%; background: #0095ffee">
+                  <div>
+                    <!-- TODO:TRANSLATE -->
+                      <span class="font-bold">IA</span> <span class="font-extralight">304TB</span> <div class="text-[5pt] md:text-[7pt]">scraped by AA</div>
+                  </div>
+                </div>
+                <div class="flex justify-center items-center py-[2px] px-2 md:py-1 md:px-4 rounded-lg shadow" style="flex-basis: 20.981362629729638%; background: #0095ffee">
+                  <div>
+                    <!-- TODO:TRANSLATE -->
+                      <span class="font-bold">DuXiu</span> <span class="font-extralight">314TB</span> <div class="text-[5pt] md:text-[7pt]">scraped by AA</div>
+                  </div>
+                </div>
+                <div class="flex justify-center items-center py-[2px] px-2 md:py-1 md:px-4 rounded-lg shadow" style="flex-basis: 0.58716985887736%; background: #0095ffee">
+                  <div>
+                    <!-- TODO:TRANSLATE -->
+                      <span class="font-bold">Hathi</span> <span class="font-extralight">  9TB</span> <div class="text-[5pt] md:text-[7pt]">scraped by AA</div>
+                  </div>
+                </div>
+                <div class="flex justify-center items-center py-[2px] px-2 md:py-1 md:px-4 rounded-lg shadow" style="flex-basis: 14.285290006038851%; background: #44affcee">
+                  <div>
+                    <!-- TODO:TRANSLATE -->
+                      <span class="font-bold">Libgen.li</span> <span class="font-extralight">214TB</span> <div class="text-[5pt] md:text-[7pt]">collab with AA</div>
+                  </div>
+                </div>
+                <div class="flex justify-center items-center py-[2px] px-2 md:py-1 md:px-4 rounded-lg shadow" style="flex-basis: 6.663055016330306%; background: #44affcee">
+                  <div>
+                    <!-- TODO:TRANSLATE -->
+                      <span class="font-bold">Z-Lib</span> <span class="font-extralight">100TB</span> <div class="text-[5pt] md:text-[7pt]">collab with AA</div>
+                  </div>
+                </div>
+                <div class="flex justify-center items-center py-[2px] px-2 md:py-1 md:px-4 rounded-lg shadow" style="flex-basis: 5.869162866784794%; background: #b66fffee">
+                  <div>
+                    <!-- TODO:TRANSLATE -->
+                      <span class="font-bold">Libgen.rs</span> <span class="font-extralight"> 88TB</span> <div class="text-[5pt] md:text-[7pt]">mirrored by AA</div>
+                  </div>
+                </div>
+                <div class="flex justify-center items-center py-[2px] px-2 md:py-1 md:px-4 rounded-lg shadow" style="flex-basis: 6.298516394740367%; background: #b66fffee">
+                  <div>
+                    <!-- TODO:TRANSLATE -->
+                      <span class="font-bold">Sci-Hub</span> <span class="font-extralight"> 94TB</span> <div class="text-[5pt] md:text-[7pt]">mirrored by AA</div>
+                  </div>
+                </div>
+            </div>
+
+            <div class="text-sm mt-1">
+              <!-- TODO:TRANSLATE -->
+              🛜 Official domains: <a class="text-xs" href="/faq#mirrors">FAQ</a> and <a href="https://en.wikipedia.org/wiki/Anna%27s_Archive">Wikipedia</a>.
+              ⭐️ Our code and data are 100% open source. <a class="text-xs" href="/faq">Learn more…</a>
+            </div>
+
+            <div class="hidden sm:flex text-xs js-recent-downloads-container mt-1.5" aria-hidden="true">
+              <!-- TODO:TRANSLATE ("Hide") -->
+              <div class="font-bold shrink-0"><a href="#" title="Hide" class="js-recent-downloads-hide">✕</a> Recent downloads:&nbsp;&nbsp;</div>
+              <div class="w-full overflow-hidden flex js-recent-downloads-scroll">
+                <!-- Make sure tailwind picks up these classes -->
+                <div class="shrink-0 min-w-full"></div>
+                <div class="inline-block max-w-[50%] truncate"></div>
+              </div>
+              
+            </div>
+
+
+
+          
+         
+          <div class="header-bar" data-testid="header-bar">
+            <div class="header-links flex relative z-20">
+              <a href="/" aria-expanded="false" onclick="topMenuToggle(event, 'js-top-menu-home')" class="sm:hidden header-link-first " style="margin-right: 24px;">
+                <span class="header-link-normal">
+Home                  <span class="icon-[material-symbols--arrow-drop-down] absolute text-lg mt-[3px] -ml-px"></span>
+                </span>
+                <span class="header-link-bold">
+Home                  <span class="icon-[material-symbols--arrow-drop-down] absolute text-lg mt-[3px] -ml-px"></span>
+                </span>
+              </a>
+              <a href="/" class="hidden sm:inline header-link-first ">
+                <span class="header-link-normal">
+                  Home
+                </span>
+                <span class="header-link-bold">
+                  Home
+                </span>
+              </a>
+              <div class="absolute -left-1 top-full text-[#555] bg-[#f2f2f2] drop-shadow-lg js-top-menu-home hidden" style="box-shadow: 0px 0px 2px #00000040">
+                            <div>
+              <div class="font-bold mx-4 mt-2 text-black">Anna’s Archive</div>
+              <div><a href="/" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Home</a></div>
+              <div><a href="/search" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3">Search</a></div>
+              <div><a href="/donate" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Donate</a></div>
+              <div><a href="/scidb" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">🧬 SciDB</a></div>
+              <div><a href="/faq" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">FAQ</a></div>
+              <div><a href="/random-file" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4"><!--TODO:TRANSLATE-->Random file</a></div>
+              <span class="sm:max-w-[110px]"></span> <!-- To get tailwind to pick up on it -->
+              <div class="text-xs px-4 py-[2px] mt-1"><select class="p-1 rounded text-gray-500 max-w-full " onchange="handleChangeLang(event)">
+                    <option value="en">🌐 en - English - English</option>
+                  <option value="ar">ar - العربية - Arabic</option>
+                  <option value="ast">ast - asturianu - Asturian</option>
+                  <option value="az">az - azərbaycan - Azerbaijani</option>
+                  <option value="be">be - беларуская - Belarusian</option>
+                  <option value="bg">bg - български - Bulgarian</option>
+                  <option value="bn">bn - বাংলা - Bangla</option>
+                  <option value="br">br - Brasil: português - Portuguese (Brazil)</option>
+                  <option value="ca">ca - català - Catalan</option>
+                  <option value="ckb">ckb - کوردیی ناوەندی - Central Kurdish</option>
+                  <option value="cs">cs - čeština - Czech</option>
+                  <option value="da">da - dansk - Danish</option>
+                  <option value="de">de - Deutsch - German</option>
+                  <option value="el">el - Ελληνικά - Greek</option>
+                  <option value="en">en - English - English ☑️</option>
+                  <option value="eo">eo - Esperanto - Esperanto</option>
+                  <option value="es">es - español - Spanish</option>
+                  <option value="et">et - eesti - Estonian</option>
+                  <option value="fa">fa - فارسی - Persian</option>
+                  <option value="fi">fi - suomi - Finnish</option>
+                  <option value="fil">fil - Filipino - Filipino</option>
+                  <option value="fr">fr - français - French</option>
+                  <option value="gl">gl - galego - Galician</option>
+                  <option value="gu">gu - ગુજરાતી - Gujarati</option>
+                  <option value="ha">ha - Hausa - Hausa</option>
+                  <option value="he">he - עברית - Hebrew</option>
+                  <option value="hi">hi - हिन्दी - Hindi</option>
+                  <option value="hr">hr - hrvatski - Croatian</option>
+                  <option value="hu">hu - magyar - Hungarian</option>
+                  <option value="hy">hy - հայերեն - Armenian</option>
+                  <option value="id">id - Indonesia - Indonesian</option>
+                  <option value="it">it - italiano - Italian</option>
+                  <option value="ja">ja - 日本語 - Japanese</option>
+                  <option value="jv">jv - Jawa - Javanese</option>
+                  <option value="ka">ka - ქართული - Georgian</option>
+                  <option value="ko">ko - 한국어 - Korean</option>
+                  <option value="lt">lt - lietuvių - Lithuanian</option>
+                  <option value="ml">ml - മലയാളം - Malayalam</option>
+                  <option value="mr">mr - मराठी - Marathi</option>
+                  <option value="ms">ms - Melayu - Malay</option>
+                  <option value="ne">ne - नेपाली - Nepali</option>
+                  <option value="nl">nl - Nederlands - Dutch</option>
+                  <option value="no">no - norsk bokmål - Norwegian Bokmål (Norway)</option>
+                  <option value="or">or - ଓଡ଼ିଆ - Odia</option>
+                  <option value="pl">pl - polski - Polish</option>
+                  <option value="ps">ps - پښتو - Pashto</option>
+                  <option value="pt">pt - Portugal: português - Portuguese (Portugal)</option>
+                  <option value="ro">ro - română - Romanian</option>
+                  <option value="ru">ru - русский - Russian</option>
+                  <option value="sk">sk - slovenčina - Slovak</option>
+                  <option value="sl">sl - slovenščina - Slovenian</option>
+                  <option value="sq">sq - shqip - Albanian</option>
+                  <option value="sr">sr - српски - Serbian</option>
+                  <option value="sv">sv - svenska - Swedish</option>
+                  <option value="ta">ta - தமிழ் - Tamil</option>
+                  <option value="te">te - తెలుగు - Telugu</option>
+                  <option value="th">th - ไทย - Thai</option>
+                  <option value="tr">tr - Türkçe - Turkish</option>
+                  <option value="tw">tw - 中文 (繁體) - Chinese (Traditional)</option>
+                  <option value="uk">uk - українська - Ukrainian</option>
+                  <option value="ur">ur - اردو - Urdu</option>
+                  <option value="vec">vec - veneto - Venetian</option>
+                  <option value="vi">vi - Tiếng Việt - Vietnamese</option>
+                  <option value="yue">yue - 粵語 - Cantonese</option>
+                  <option value="zh">zh - 中文 - Chinese</option>
+              </select></div>
+
+              <div class="font-bold mx-4 mt-4 text-black">Account</div>
+              <div class="[html.aa-logged-in_&]:hidden"><a href="/account" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Log in / Register</a></div>
+              <div class="[html.aa-logged-in_&]:hidden"><a href="/account/recover-secret-key" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Recover secret key</a></div>
+              <div class="[html:not(.aa-logged-in)_&]:hidden"><a href="/account" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Account</a></div>
+              <div class="[html:not(.aa-logged-in)_&]:hidden"><a href="/account/profile" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Public profile</a></div>
+              <div class="[html:not(.aa-logged-in)_&]:hidden"><a href="/account/downloaded" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Downloaded files</a></div>
+              <div class="[html:not(.aa-logged-in)_&]:hidden"><a href="/account/donations" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">My donations</a></div>
+              <div class="[html:not(.aa-logged-in)_&]:hidden"><a href="/account/referrals" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4"><!--TODO:TRANSLATE-->Referrals</a></div>
+            </div>
+
+            <div>
+              <div class="font-bold mx-4 mt-4 text-black"><!--TODO:TRANSLATE-->Explore</div>
+              <div><a href="/activity" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Activity</a></div>
+              <div><a href="/codes" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Codes Explorer</a></div>
+              <div><a target="_blank" href="/isbn-visualization" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4"><!--TODO:TRANSLATE-->ISBN Visualization ↗</a></div>
+              <div><a target="_blank" href="https://software.annas-archive.gl/AnnaArchivist/annas-archive/-/issues/269" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4"><!--TODO:TRANSLATE-->Community Projects ↗</a></div>
+
+              <div class="font-bold mx-4 mt-4 text-black"><!--TODO:TRANSLATE-->Open data</div>
+              <div><a href="/datasets" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Datasets <span class="icon-[ri--arrow-drop-right-fill] absolute text-lg mt-[2px] ml-[-2px]"></span></a></div>
+              <div><a href="/torrents" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Torrents <span class="icon-[ri--arrow-drop-right-fill] absolute text-lg mt-[2px] ml-[-2px]"></span></a></div>
+              <div><a href="/llm" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">LLM data</a></div>
+            </div>
+
+            <div>
+              <div class="font-bold mx-4 mt-4 text-black">Stay in touch</div>
+              <div><a href="/contact" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Contact email</a></div>
+              <div><a target="_blank" href="/blog" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Anna’s Blog  ↗</a></div>
+              <div><a target="_blank" href="https://www.reddit.com/r/Annas_Archive" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Reddit ↗</a></div>
+              <div><a target="_blank" href="https://matrix.to/#/#annas:archivecommunication.org" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4"><!--TODO:TRANSLATE -->Matrix ↗</a></div>
+
+              <div class="font-bold mx-4 mt-4 text-black"><!--TODO:TRANSLATE-->Help out</div>
+              <div><a href="/metadata" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Improve metadata</a></div>
+              <div><a href="/volunteering" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Volunteering &amp; Bounties</a></div>
+              <div><a target="_blank" href="https://translate.annas-archive.gl/" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Translate  ↗</a></div>
+            </div>
+
+            <div>
+              <div class="font-bold mx-4 mt-4 text-black"><!--TODO:TRANSLATE-->Development</div>
+              <div><a target="_blank" href="https://software.annas-archive.gl/" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Anna’s Software  ↗</a></div>
+              <div><a href="/security" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Security</a></div>
+              <div><a href="/copyright" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">DMCA / copyright claims</a></div>
+
+              <div class="font-bold mx-4 mt-4 text-black">Alternatives</div>
+                <div><a target="_blank" href="https://annas-archive.gl" class="custom-a block hover:text-[#333] hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">annas-archive.gl ↗</a></div>
+                <div><a target="_blank" href="https://annas-archive.pk" class="custom-a block hover:text-[#333] hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">annas-archive.pk ↗</a></div>
+                <div><a target="_blank" href="https://annas-archive.gd" class="custom-a block hover:text-[#333] hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">annas-archive.gd ↗</a></div>
+              <div><a target="_blank" href="https://open-slum.org/" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">SLUM <span class="text-xs">[unaffiliated]</span> ↗</a></div>
+              <div><a target="_blank" href="https://open-slum.pages.dev/" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">SLUM 2 <span class="text-xs">[unaffiliated]</span> ↗</a></div>
+              <div><a target="_blank" href="https://shadowlibraries.github.io/" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Shadowlibs <span class="text-xs">[unaffiliated]</span> ↗</a></div>
+            </div>
+
+            <div class="font-bold mt-1"></div>
+
+              </div>
+              <a href="/search" class="header-link-active"><span class="header-link-normal">Search</span><span class="header-link-bold">Search</span></a>
+              <a href="/donate" class=""><span class="header-link-normal">Donate</span><span class="header-link-bold">Donate</span></a>
+            </div>
+              <form class="header-search hidden sm:flex" action="/search" method="get" role="search">
+                <input class="js-slash-focus rounded-full" name="q" type="search" placeholder="Title, author, DOI, ISBN, MD5, …" value="" title="Focus: '/' Scroll search results: 'j', 'k'">
+              </form>
+            <div class="header-links header-links-right relative z-10 ml-auto items-center hidden sm:flex">
+              <a href="/account"><span class="header-link-normal">Account</span><span class="header-link-bold">Account</span></a>
+            </div>
+            <!-- <div class="header-links header-links-right relative z-10 ml-auto items-center flex">
+              <a href="#" aria-expanded="false" onclick="topMenuToggle(event, 'js-top-menu-login')" class="header-link-first  [html.aa-logged-in_&]:hidden">
+                <span class="header-link-normal">
+                  Log in / Register
+                  <span class="icon-[material-symbols--arrow-drop-down] absolute text-lg mt-[3px] -ml-px"></span>
+                </span>
+                <span class="header-link-bold">
+                  Log in / Register
+                  <span class="icon-[material-symbols--arrow-drop-down] absolute text-lg mt-[3px] -ml-px"></span>
+                </span>
+              </a>
+              <div class="absolute right-0 top-full bg-[#f2f2f2] px-4 shadow js-top-menu-login hidden">
+                <a class="custom-a block py-1 text-black/64 hover:text-black" href="/login">Log in / Register</a>
+              </div>
+              <a href="#" aria-expanded="false" onclick="topMenuToggle(event, 'js-top-menu-account')" class="header-link-first  [html:not(.aa-logged-in)_&]:hidden" style="margin-right: 8px;">
+                <span class="header-link-normal">
+Account                  <span class="icon-[material-symbols--arrow-drop-down] absolute text-lg mt-[3px] -ml-px"></span>
+                </span>
+                <span class="header-link-bold">
+Account                  <span class="icon-[material-symbols--arrow-drop-down] absolute text-lg mt-[3px] -ml-px"></span>
+                </span>
+              </a>
+              <div class="absolute right-0 top-full bg-[#f2f2f2] px-4 shadow js-top-menu-account hidden">
+                <a class="custom-a block py-1 text-black/64 hover:text-black" href="/account">Account</a>
+                <a class="custom-a block py-1 text-black/64 hover:text-black" href="/account/profile">Public profile</a>
+                <a class="custom-a block py-1 text-black/64 hover:text-black" href="/account/downloaded">Downloaded files</a>
+                <a class="custom-a block py-1 text-black/64 hover:text-black" href="/account/donations">My donations</a>
+              </div>
+            </div> -->
+          </div>
+        </div>
+      </div>
+      <main class="main"><div class="main-inner">
+
+
+  <div class="mb-4 p-6 overflow-hidden bg-white break-words rounded-lg shadow-lg">
+
+    <div class="sm:float-right text-center sm:text-right sm:ml-4 pb-4 relative">
+      <div id="cover_aarecord_id__md5:173eb3c049cbfeef976b75cc3a50f2db" class="relative inline-block">
+        <div id="list_cover_aarecord_id__md5:173eb3c049cbfeef976b75cc3a50f2db" class="w-[150px] h-[225px] sm:w-[220px] sm:h-[330px] rounded-lg shadow-lg relative overflow-hidden text-left">
+    <img class="w-full h-full object-cover transition-transform relative z-10 rounded" src="https://covers.z-lib.gd/covers400/collections/userbooks/58fd9f4f92718da8e53e6f9301864e632f647028b409d258d5e1ab731b5fcbe0.jpg" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async" onerror="this.parentNode.querySelector('.js-aarecord-list-fallback-cover').classList.remove('hidden'); this.parentNode.removeChild(this)"/>
+    <div class="absolute top-0 left-0 w-full h-full p-2 flex flex-col text-sm sm:text-base leading-[1.1] break-words overflow-hidden select-none hidden js-aarecord-list-fallback-cover" style="background-color: hsl(120, 60%, 90%)">
+      <div class="font-bold text-violet-900 line-clamp-[5]" data-content="三体2: 黑暗森林"></div>
+      <div class="font-bold text-amber-900 line-clamp-[2] mt-2" data-content="刘慈欣"></div>
+    </div>
+  </div>
+      </div>
+        <div class="block mt-2 text-xs">
+          <a href="/metadata">Improve metadata</a> / 
+          <!-- TODO: don't show this report button on metadata-only records -->
+          <a href="#md5-tab-discussion" onclick="document.querySelector('#md5-tab-discussion').click();"> Report file quality</a>
+        </div>
+    </div>
+    
+
+<div class="overflow-hidden break-words text-[10px] text-gray-500 font-mono"><a class="custom-a hover:text-white hover:bg-[#555]" href="/codes?prefix_b64=ZmlsZXBhdGg6dXBsb2FkLw==">upload/</a><a class="custom-a hover:text-white hover:bg-[#555]" href="/codes?prefix_b64=ZmlsZXBhdGg6dXBsb2FkL2R1eGl1X21haW4yLw==">duxiu_main2/</a><a class="custom-a hover:text-white hover:bg-[#555]" href="/codes?prefix_b64=ZmlsZXBhdGg6dXBsb2FkL2R1eGl1X21haW4yL+OAkOaYn+epuuiXj+S5pummhuOAkS8=">【星空藏书馆】/</a><a class="custom-a hover:text-white hover:bg-[#555]" href="/codes?prefix_b64=ZmlsZXBhdGg6dXBsb2FkL2R1eGl1X21haW4yL+OAkOaYn+epuuiXj+S5pummhuOAkS/jgJDmmJ/nqbrol4/kuabppobjgJHnrYnlpJrkuKrmlofku7Yv">【星空藏书馆】等多个文件/</a><a class="custom-a hover:text-white hover:bg-[#555]" href="/codes?prefix_b64=ZmlsZXBhdGg6dXBsb2FkL2R1eGl1X21haW4yL+OAkOaYn+epuuiXj+S5pummhuOAkS/jgJDmmJ/nqbrol4/kuabppobjgJHnrYnlpJrkuKrmlofku7Yv5rKB5Zut5paL5Zu+5Lmm6aaG77yIMDA277yJLw==">沁园斋图书馆（006）/</a><a class="custom-a hover:text-white hover:bg-[#555]" href="/codes?prefix_b64=ZmlsZXBhdGg6dXBsb2FkL2R1eGl1X21haW4yL+OAkOaYn+epuuiXj+S5pummhuOAkS/jgJDmmJ/nqbrol4/kuabppobjgJHnrYnlpJrkuKrmlofku7Yv5rKB5Zut5paL5Zu+5Lmm6aaG77yIMDA277yJL+S9nOWutuS9nOWTgeWbvuS5puaxh+aAuy8=">作家作品图书汇总/</a><a class="custom-a hover:text-white hover:bg-[#555]" href="/codes?prefix_b64=ZmlsZXBhdGg6dXBsb2FkL2R1eGl1X21haW4yL+OAkOaYn+epuuiXj+S5pummhuOAkS/jgJDmmJ/nqbrol4/kuabppobjgJHnrYnlpJrkuKrmlofku7Yv5rKB5Zut5paL5Zu+5Lmm6aaG77yIMDA277yJL+S9nOWutuS9nOWTgeWbvuS5puaxh+aAuy8wMDHliJjmhYjmrKPmiYDmnInkvZzlk4HmlbTnkIYv">001刘慈欣所有作品整理/</a><a class="custom-a hover:text-white hover:bg-[#555]" href="/codes?prefix_b64=ZmlsZXBhdGg6dXBsb2FkL2R1eGl1X21haW4yL+OAkOaYn+epuuiXj+S5pummhuOAkS/jgJDmmJ/nqbrol4/kuabppobjgJHnrYnlpJrkuKrmlofku7Yv5rKB5Zut5paL5Zu+5Lmm6aaG77yIMDA277yJL+S9nOWutuS9nOWTgeWbvuS5puaxh+aAuy8wMDHliJjmhYjmrKPmiYDmnInkvZzlk4HmlbTnkIYv5YiY5oWI5qyjLw==">刘慈欣/</a><a class="custom-a hover:text-white hover:bg-[#555]" href="/codes?prefix_b64=ZmlsZXBhdGg6dXBsb2FkL2R1eGl1X21haW4yL+OAkOaYn+epuuiXj+S5pummhuOAkS/jgJDmmJ/nqbrol4/kuabppobjgJHnrYnlpJrkuKrmlofku7Yv5rKB5Zut5paL5Zu+5Lmm6aaG77yIMDA277yJL+S9nOWutuS9nOWTgeWbvuS5puaxh+aAuy8wMDHliJjmhYjmrKPmiYDmnInkvZzlk4HmlbTnkIYv5YiY5oWI5qyjLzAy5LiJ5L2TMi8=">02三体2/</a><a class="custom-a hover:text-white hover:bg-[#555]" href="/codes?prefix_b64=ZmlsZXBhdGg6dXBsb2FkL2R1eGl1X21haW4yL+OAkOaYn+epuuiXj+S5pummhuOAkS/jgJDmmJ/nqbrol4/kuabppobjgJHnrYnlpJrkuKrmlofku7Yv5rKB5Zut5paL5Zu+5Lmm6aaG77yIMDA277yJL+S9nOWutuS9nOWTgeWbvuS5puaxh+aAuy8wMDHliJjmhYjmrKPmiYDmnInkvZzlk4HmlbTnkIYv5YiY5oWI5qyjLzAy5LiJ5L2TMi/kuInkvZMy77ya6buR5pqX5qOu5p6XIC0g5YiY5oWI5qyjLmVwdWI=">三体2：黑暗森林 - 刘慈欣.epub</a></div>
+    <div class="font-semibold text-2xl leading-[1.2] mt-2">三体2: 黑暗森林<span class="select-none"> <a class="custom-a text-xs align-[2px] opacity-70 hover:opacity-100" href="/search?q=%E4%B8%89%E4%BD%932%3A%20%E9%BB%91%E6%9A%97%E6%A3%AE%E6%9E%97">🔍</a></span></div>
+
+<a href="/search?q=刘慈欣" class="line-clamp-[2] overflow-hidden break-words block custom-a text-base hover:opacity-70 leading-[1.2] mt-2"><span class="icon-[mdi--user-edit] text-base align-[-3px]"></span> 刘慈欣</a>
+<a href="/search?q=" class="line-clamp-[2] overflow-hidden break-words block custom-a text-base hover:opacity-70 leading-[1.2] mt-2"><span class="icon-[mdi--company] text-base align-[-3px]"></span> 2011</a>  
+    <div class="text-gray-800 dark:text-slate-400 font-semibold text-sm leading-[1.2] mt-4">English [en] · EPUB · 0.5MB · 2011 · 📕 Book (fiction) · 🚀/duxiu/lgli/upload/zlib    · <a href="#" class="custom-a text-[#2563eb] inline-block outline-offset-[-2px] outline-2 rounded-[3px] focus:outline font-semibold text-sm leading-none hover:opacity-80 relative"><span class='text-[15px] align-text-bottom inline-block icon-[pepicons-pencil--bookmark-filled] mr-[1px]'></span><!--TODO:TRANSLATE-->Save</a>
+    <span class="text-xs text-gray-500"></span>
+</div>
+    
+    <div class="mt-4 line-clamp-[10] js-md5-top-box-description"><div class="text-xs text-gray-500 uppercase">Alternative filename</div><div class="mb-1">lgli/刘慈欣 - 三体2: 黑暗森林 (2011, ).epub</div><div class="text-xs text-gray-500 uppercase">Alternative filename</div><div class="mb-1">zlib/no-category/刘慈欣/三体2：黑暗森林_28006616.epub</div><div class="text-xs text-gray-500 uppercase">date open sourced</div><div class="mb-1">2024-03-08</div></div>
+
+    <div class="js-md5-codes-container hidden">
+      <div class="mt-4 text-xs flex flex-wrap js-md5-codes-tabs" role="tablist" aria-label="code tabs" aria-multiselectable="true">
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-1" aria-controls="md5-codes-panel-1" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[50px] flex-shrink-0">AacId</span><span class="py-0.5 truncate max-w-[35px]">aacid__upload_records_duxiu_main2__20250115T161518Z__1040770__JchnF45TMFmQJUiSd7eCMG</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-2" aria-controls="md5-codes-panel-2" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[50px] flex-shrink-0">AacId</span><span class="py-0.5 truncate max-w-[35px]">aacid__zlib3_files__20240402T052138Z__28006616__mMKAwZ2vgrrA2n4nMEWyAs</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-3" aria-controls="md5-codes-panel-3" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[50px] flex-shrink-0">AacId</span><span class="py-0.5 truncate max-w-[35px]">aacid__zlib3_records__20260916T121810Z__28006616__5jGet2RotWz2r8H93rgPiW</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-4" aria-controls="md5-codes-panel-4" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[50px] flex-shrink-0">AA Record ID</span><span class="py-0.5 truncate max-w-[35px]">md5:173eb3c049cbfeef976b75cc3a50f2db</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-5" aria-controls="md5-codes-panel-5" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[60px] sm:max-w-[120px] flex-shrink-0">Collection</span><span class="py-0.5 truncate max-w-[100px] sm:max-w-[300px]">duxiu</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-6" aria-controls="md5-codes-panel-6" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[60px] sm:max-w-[120px] flex-shrink-0">Collection</span><span class="py-0.5 truncate max-w-[100px] sm:max-w-[300px]">lgli</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-7" aria-controls="md5-codes-panel-7" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[60px] sm:max-w-[120px] flex-shrink-0">Collection</span><span class="py-0.5 truncate max-w-[100px] sm:max-w-[300px]">upload</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-8" aria-controls="md5-codes-panel-8" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[60px] sm:max-w-[120px] flex-shrink-0">Collection</span><span class="py-0.5 truncate max-w-[100px] sm:max-w-[300px]">zlib</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-9" aria-controls="md5-codes-panel-9" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[60px] sm:max-w-[120px] flex-shrink-0">Content Type</span><span class="py-0.5 truncate max-w-[100px] sm:max-w-[300px]">book_fiction</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-10" aria-controls="md5-codes-panel-10" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[60px] sm:max-w-[120px] flex-shrink-0">Libgen.li Source Date</span><span class="py-0.5 truncate max-w-[100px] sm:max-w-[300px]">2026-01-19</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-11" aria-controls="md5-codes-panel-11" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[60px] sm:max-w-[120px] flex-shrink-0">Upload Collection Record Date</span><span class="py-0.5 truncate max-w-[100px] sm:max-w-[300px]">2025-01-15</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-12" aria-controls="md5-codes-panel-12" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[60px] sm:max-w-[120px] flex-shrink-0">Z-Library Source Date</span><span class="py-0.5 truncate max-w-[100px] sm:max-w-[300px]">2024-03-08</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-13" aria-controls="md5-codes-panel-13" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[60px] sm:max-w-[120px] flex-shrink-0">Filepath</span><span class="py-0.5 truncate max-w-[100px] sm:max-w-[300px]">lgli/刘慈欣 - 三体2: 黑暗森林 (2011, ).epub</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-14" aria-controls="md5-codes-panel-14" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[60px] sm:max-w-[120px] flex-shrink-0">Filepath</span><span class="py-0.5 truncate max-w-[100px] sm:max-w-[300px]">upload/duxiu_main2/【星空藏书馆】/【星空藏书馆】等多个文件/沁园斋图书馆（006）/作家作品图书汇总/001刘慈欣所有作品整理/刘慈欣/02三体2/三体2：黑暗森林 - 刘慈欣.epub</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-15" aria-controls="md5-codes-panel-15" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[60px] sm:max-w-[120px] flex-shrink-0">Filepath</span><span class="py-0.5 truncate max-w-[100px] sm:max-w-[300px]">zlib/no-category/刘慈欣/三体2：黑暗森林_28006616.epub</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-16" aria-controls="md5-codes-panel-16" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[60px] sm:max-w-[120px] flex-shrink-0">Filesize</span><span class="py-0.5 truncate max-w-[100px] sm:max-w-[300px]">525409</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-17" aria-controls="md5-codes-panel-17" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[50px] flex-shrink-0">IPFS CID</span><span class="py-0.5 truncate max-w-[35px]">QmcutgKNQCfykzLtJo9Q3uzZP9SxLENwWLMSpnDwLuSjpi</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-18" aria-controls="md5-codes-panel-18" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[50px] flex-shrink-0">IPFS CID</span><span class="py-0.5 truncate max-w-[35px]">bafykbzaceaycwgktzs6s2b22bkqpaykyhmwhjlhijxfnbjf7id3gba5kplbwo</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-19" aria-controls="md5-codes-panel-19" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[60px] sm:max-w-[120px] flex-shrink-0">ISBN Invalid</span><span class="py-0.5 truncate max-w-[100px] sm:max-w-[300px]">B00RL93RZS</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-20" aria-controls="md5-codes-panel-20" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[60px] sm:max-w-[120px] flex-shrink-0">Language</span><span class="py-0.5 truncate max-w-[100px] sm:max-w-[300px]">en</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-21" aria-controls="md5-codes-panel-21" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[60px] sm:max-w-[120px] flex-shrink-0">Libgen.li File</span><span class="py-0.5 truncate max-w-[100px] sm:max-w-[300px]">115537801</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-22" aria-controls="md5-codes-panel-22" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[60px] sm:max-w-[120px] flex-shrink-0">Libgen.li fiction_id</span><span class="py-0.5 truncate max-w-[100px] sm:max-w-[300px]">10041562</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-23" aria-controls="md5-codes-panel-23" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[50px] flex-shrink-0">MD5</span><span class="py-0.5 truncate max-w-[35px]">173eb3c049cbfeef976b75cc3a50f2db</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-24" aria-controls="md5-codes-panel-24" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[60px] sm:max-w-[120px] flex-shrink-0">Server Path</span><span class="py-0.5 truncate max-w-[100px] sm:max-w-[300px]">g3/zlib3_files/20240402/annas_archive_data__aacid__zlib3_files__20240402T052138Z--20240402T052139Z/aacid__zlib3_files__20240402T052138Z__28006616__mMKAwZ2vgrrA2n4nMEWyAs</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-25" aria-controls="md5-codes-panel-25" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[50px] flex-shrink-0">SHA-1</span><span class="py-0.5 truncate max-w-[35px]">c03e89dcd51bc62717800c4517372107dc5a14ac</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-26" aria-controls="md5-codes-panel-26" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[50px] flex-shrink-0">SHA-256</span><span class="py-0.5 truncate max-w-[35px]">1c2df5b91e9d9e561f59b646f0402c9eb46bb19b88b8007ef95d37b8c944163e</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-27" aria-controls="md5-codes-panel-27" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[60px] sm:max-w-[120px] flex-shrink-0">Torrent</span><span class="py-0.5 truncate max-w-[100px] sm:max-w-[300px]">managed_by_aa/annas_archive_data__aacid/annas_archive_data__aacid__zlib3_files__20240402T052138Z--20240402T052139Z.torrent</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-28" aria-controls="md5-codes-panel-28" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[60px] sm:max-w-[120px] flex-shrink-0">Year</span><span class="py-0.5 truncate max-w-[100px] sm:max-w-[300px]">2011</span></a>
+          <a class="rounded-sm flex mb-1 mr-1 pr-1 border border-[#aaa] opacity-60 hover:opacity-80 aria-selected:opacity-100 custom-a js-md5-codes-tabs-tab max-w-[calc(50%-8px)]" href="#" aria-selected="false" id="md5-codes-tab-29" aria-controls="md5-codes-panel-29" tabindex="0"><span class="py-0.5 bg-[#aaa] mr-1 px-1 truncate max-w-[60px] sm:max-w-[120px] flex-shrink-0">Z-Library</span><span class="py-0.5 truncate max-w-[100px] sm:max-w-[300px]">28006616</span></a>
+      </div>
+      <div>
+          <div id="md5-codes-panel-1" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-1" hidden class="text-sm mt-2">
+            <div><strong>AacId:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("aacid__upload_records_duxiu_main2__20250115T161518Z__1040770__JchnF45TMFmQJUiSd7eCMG").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">aacid__upload_records_duxiu_main2__20250115T161518Z__1040770__JchnF45TMFmQJUiSd7eCMG</span></span></div>
+<div class="">Anna’s Archive Container identifier.</div><div class="">URL: <a href="/db/aac_record/aacid__upload_records_duxiu_main2__20250115T161518Z__1040770__JchnF45TMFmQJUiSd7eCMG.json.html" rel="noopener noreferrer nofollow">/db/aac_record/aacid__upload_records_duxiu_main2__20250115T161518Z__1040770__JchnF45TMFmQJUiSd7eCMG.json.html</a></div><div class="">Website: <a href="/blog/annas-archive-containers.html" rel="noopener noreferrer nofollow">/blog/annas-archive-containers.html</a></div>            <div>AA: <a href='/search?q="aacid:aacid__upload_records_duxiu_main2__20250115T161518Z__1040770__JchnF45TMFmQJUiSd7eCMG"'>Search Anna’s Archive for “aacid:aacid__upload_records_duxiu_main2__20250115T161518Z__1040770__JchnF45TMFmQJUiSd7eCMG”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=aacid:aacid__upload_records_duxiu_main2__20250115T161518Z__1040770__JchnF45TMFmQJUiSd7eCMG">View in Codes Explorer “aacid:aacid__upload_records_duxiu_main2__20250115T161518Z__1040770__JchnF45TMFmQJUiSd7eCMG”</a></div>
+          </div>
+          <div id="md5-codes-panel-2" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-2" hidden class="text-sm mt-2">
+            <div><strong>AacId:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("aacid__zlib3_files__20240402T052138Z__28006616__mMKAwZ2vgrrA2n4nMEWyAs").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">aacid__zlib3_files__20240402T052138Z__28006616__mMKAwZ2vgrrA2n4nMEWyAs</span></span></div>
+<div class="">Anna’s Archive Container identifier.</div><div class="">URL: <a href="/db/aac_record/aacid__zlib3_files__20240402T052138Z__28006616__mMKAwZ2vgrrA2n4nMEWyAs.json.html" rel="noopener noreferrer nofollow">/db/aac_record/aacid__zlib3_files__20240402T052138Z__28006616__mMKAwZ2vgrrA2n4nMEWyAs.json.html</a></div><div class="">Website: <a href="/blog/annas-archive-containers.html" rel="noopener noreferrer nofollow">/blog/annas-archive-containers.html</a></div>            <div>AA: <a href='/search?q="aacid:aacid__zlib3_files__20240402T052138Z__28006616__mMKAwZ2vgrrA2n4nMEWyAs"'>Search Anna’s Archive for “aacid:aacid__zlib3_files__20240402T052138Z__28006616__mMKAwZ2vgrrA2n4nMEWyAs”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=aacid:aacid__zlib3_files__20240402T052138Z__28006616__mMKAwZ2vgrrA2n4nMEWyAs">View in Codes Explorer “aacid:aacid__zlib3_files__20240402T052138Z__28006616__mMKAwZ2vgrrA2n4nMEWyAs”</a></div>
+          </div>
+          <div id="md5-codes-panel-3" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-3" hidden class="text-sm mt-2">
+            <div><strong>AacId:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("aacid__zlib3_records__20260916T121810Z__28006616__5jGet2RotWz2r8H93rgPiW").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">aacid__zlib3_records__20260916T121810Z__28006616__5jGet2RotWz2r8H93rgPiW</span></span></div>
+<div class="">Anna’s Archive Container identifier.</div><div class="">URL: <a href="/db/aac_record/aacid__zlib3_records__20260916T121810Z__28006616__5jGet2RotWz2r8H93rgPiW.json.html" rel="noopener noreferrer nofollow">/db/aac_record/aacid__zlib3_records__20260916T121810Z__28006616__5jGet2RotWz2r8H93rgPiW.json.html</a></div><div class="">Website: <a href="/blog/annas-archive-containers.html" rel="noopener noreferrer nofollow">/blog/annas-archive-containers.html</a></div>            <div>AA: <a href='/search?q="aacid:aacid__zlib3_records__20260916T121810Z__28006616__5jGet2RotWz2r8H93rgPiW"'>Search Anna’s Archive for “aacid:aacid__zlib3_records__20260916T121810Z__28006616__5jGet2RotWz2r8H93rgPiW”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=aacid:aacid__zlib3_records__20260916T121810Z__28006616__5jGet2RotWz2r8H93rgPiW">View in Codes Explorer “aacid:aacid__zlib3_records__20260916T121810Z__28006616__5jGet2RotWz2r8H93rgPiW”</a></div>
+          </div>
+          <div id="md5-codes-panel-4" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-4" hidden class="text-sm mt-2">
+            <div><strong>AA Record ID:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("md5:173eb3c049cbfeef976b75cc3a50f2db").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">md5:173eb3c049cbfeef976b75cc3a50f2db</span></span></div>
+<div class="">Anna’s Archive record ID.</div>            <div>AA: <a href='/search?q="aarecord_id:md5%3A173eb3c049cbfeef976b75cc3a50f2db"'>Search Anna’s Archive for “aarecord_id:md5:173eb3c049cbfeef976b75cc3a50f2db”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=aarecord_id:md5:173eb3c049cbfeef976b75cc3a50f2db">View in Codes Explorer “aarecord_id:md5:173eb3c049cbfeef976b75cc3a50f2db”</a></div>
+          </div>
+          <div id="md5-codes-panel-5" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-5" hidden class="text-sm mt-2">
+            <div><strong>Collection:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("duxiu").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">duxiu</span></span></div>
+<div class="">The collection on Anna’s Archive that provided data for this record.</div><div class="">URL: <a href="/datasets/duxiu" rel="noopener noreferrer nofollow">/datasets/duxiu</a></div><div class="">Website: <a href="/datasets" rel="noopener noreferrer nofollow">/datasets</a></div>            <div>AA: <a href='/search?q="collection:duxiu"'>Search Anna’s Archive for “collection:duxiu”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=collection:duxiu">View in Codes Explorer “collection:duxiu”</a></div>
+          </div>
+          <div id="md5-codes-panel-6" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-6" hidden class="text-sm mt-2">
+            <div><strong>Collection:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("lgli").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">lgli</span></span></div>
+<div class="">The collection on Anna’s Archive that provided data for this record.</div><div class="">URL: <a href="/datasets/lgli" rel="noopener noreferrer nofollow">/datasets/lgli</a></div><div class="">Website: <a href="/datasets" rel="noopener noreferrer nofollow">/datasets</a></div>            <div>AA: <a href='/search?q="collection:lgli"'>Search Anna’s Archive for “collection:lgli”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=collection:lgli">View in Codes Explorer “collection:lgli”</a></div>
+          </div>
+          <div id="md5-codes-panel-7" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-7" hidden class="text-sm mt-2">
+            <div><strong>Collection:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("upload").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">upload</span></span></div>
+<div class="">The collection on Anna’s Archive that provided data for this record.</div><div class="">URL: <a href="/datasets/upload" rel="noopener noreferrer nofollow">/datasets/upload</a></div><div class="">Website: <a href="/datasets" rel="noopener noreferrer nofollow">/datasets</a></div>            <div>AA: <a href='/search?q="collection:upload"'>Search Anna’s Archive for “collection:upload”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=collection:upload">View in Codes Explorer “collection:upload”</a></div>
+          </div>
+          <div id="md5-codes-panel-8" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-8" hidden class="text-sm mt-2">
+            <div><strong>Collection:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("zlib").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">zlib</span></span></div>
+<div class="">The collection on Anna’s Archive that provided data for this record.</div><div class="">URL: <a href="/datasets/zlib" rel="noopener noreferrer nofollow">/datasets/zlib</a></div><div class="">Website: <a href="/datasets" rel="noopener noreferrer nofollow">/datasets</a></div>            <div>AA: <a href='/search?q="collection:zlib"'>Search Anna’s Archive for “collection:zlib”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=collection:zlib">View in Codes Explorer “collection:zlib”</a></div>
+          </div>
+          <div id="md5-codes-panel-9" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-9" hidden class="text-sm mt-2">
+            <div><strong>Content Type:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("book_fiction").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">book_fiction</span></span></div>
+<div class="">Content type, determined by Anna’s Archive.</div>            <div>AA: <a href='/search?q="content_type:book_fiction"'>Search Anna’s Archive for “content_type:book_fiction”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=content_type:book_fiction">View in Codes Explorer “content_type:book_fiction”</a></div>
+          </div>
+          <div id="md5-codes-panel-10" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-10" hidden class="text-sm mt-2">
+            <div><strong>Libgen.li Source Date:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("2026-01-19").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">2026-01-19</span></span></div>
+<div class="">Date Libgen.li published this file.</div><div class="">Website: <a href="/datasets/lgli" rel="noopener noreferrer nofollow">/datasets/lgli</a></div>            <div>AA: <a href='/search?q="date_lgli_source:2026-01-19"'>Search Anna’s Archive for “date_lgli_source:2026-01-19”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=date_lgli_source:2026-01-19">View in Codes Explorer “date_lgli_source:2026-01-19”</a></div>
+          </div>
+          <div id="md5-codes-panel-11" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-11" hidden class="text-sm mt-2">
+            <div><strong>Upload Collection Record Date:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("2025-01-15").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">2025-01-15</span></span></div>
+<div class="">Date Anna’s Archive indexed this file in our &#39;upload&#39; collection.</div><div class="">Website: <a href="/datasets/upload" rel="noopener noreferrer nofollow">/datasets/upload</a></div>            <div>AA: <a href='/search?q="date_upload_record:2025-01-15"'>Search Anna’s Archive for “date_upload_record:2025-01-15”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=date_upload_record:2025-01-15">View in Codes Explorer “date_upload_record:2025-01-15”</a></div>
+          </div>
+          <div id="md5-codes-panel-12" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-12" hidden class="text-sm mt-2">
+            <div><strong>Z-Library Source Date:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("2024-03-08").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">2024-03-08</span></span></div>
+<div class="">Date Z-Library published this file.</div><div class="">Website: <a href="/datasets/zlib" rel="noopener noreferrer nofollow">/datasets/zlib</a></div>            <div>AA: <a href='/search?q="date_zlib_source:2024-03-08"'>Search Anna’s Archive for “date_zlib_source:2024-03-08”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=date_zlib_source:2024-03-08">View in Codes Explorer “date_zlib_source:2024-03-08”</a></div>
+          </div>
+          <div id="md5-codes-panel-13" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-13" hidden class="text-sm mt-2">
+            <div><strong>Filepath:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("lgli/\u5218\u6148\u6b23 - \u4e09\u4f532: \u9ed1\u6697\u68ee\u6797 (2011, ).epub").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">lgli/刘慈欣 - 三体2: 黑暗森林 (2011, ).epub</span></span></div>
+<div class="">Browse collections using their original file paths (particularly &#39;upload&#39; is interesting)</div>            <div>AA: <a href='/search?q="filepath:lgli/%E5%88%98%E6%85%88%E6%AC%A3%20-%20%E4%B8%89%E4%BD%932%3A%20%E9%BB%91%E6%9A%97%E6%A3%AE%E6%9E%97%20%282011%2C%20%29.epub"'>Search Anna’s Archive for “filepath:lgli/刘慈欣 - 三体2: 黑暗森林 (2011, ).epub”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=filepath:lgli/刘慈欣 - 三体2: 黑暗森林 (2011, ).epub">View in Codes Explorer “filepath:lgli/刘慈欣 - 三体2: 黑暗森林 (2011, ).epub”</a></div>
+          </div>
+          <div id="md5-codes-panel-14" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-14" hidden class="text-sm mt-2">
+            <div><strong>Filepath:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("upload/duxiu_main2/\u3010\u661f\u7a7a\u85cf\u4e66\u9986\u3011/\u3010\u661f\u7a7a\u85cf\u4e66\u9986\u3011\u7b49\u591a\u4e2a\u6587\u4ef6/\u6c81\u56ed\u658b\u56fe\u4e66\u9986\uff08006\uff09/\u4f5c\u5bb6\u4f5c\u54c1\u56fe\u4e66\u6c47\u603b/001\u5218\u6148\u6b23\u6240\u6709\u4f5c\u54c1\u6574\u7406/\u5218\u6148\u6b23/02\u4e09\u4f532/\u4e09\u4f532\uff1a\u9ed1\u6697\u68ee\u6797 - \u5218\u6148\u6b23.epub").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">upload/duxiu_main2/【星空藏书馆】/【星空藏书馆】等多个文件/沁园斋图书馆（006）/作家作品图书汇总/001刘慈欣所有作品整理/刘慈欣/02三体2/三体2：黑暗森林 - 刘慈欣.epub</span></span></div>
+<div class="">Browse collections using their original file paths (particularly &#39;upload&#39; is interesting)</div>            <div>AA: <a href='/search?q="filepath:upload/duxiu_main2/%E3%80%90%E6%98%9F%E7%A9%BA%E8%97%8F%E4%B9%A6%E9%A6%86%E3%80%91/%E3%80%90%E6%98%9F%E7%A9%BA%E8%97%8F%E4%B9%A6%E9%A6%86%E3%80%91%E7%AD%89%E5%A4%9A%E4%B8%AA%E6%96%87%E4%BB%B6/%E6%B2%81%E5%9B%AD%E6%96%8B%E5%9B%BE%E4%B9%A6%E9%A6%86%EF%BC%88006%EF%BC%89/%E4%BD%9C%E5%AE%B6%E4%BD%9C%E5%93%81%E5%9B%BE%E4%B9%A6%E6%B1%87%E6%80%BB/001%E5%88%98%E6%85%88%E6%AC%A3%E6%89%80%E6%9C%89%E4%BD%9C%E5%93%81%E6%95%B4%E7%90%86/%E5%88%98%E6%85%88%E6%AC%A3/02%E4%B8%89%E4%BD%932/%E4%B8%89%E4%BD%932%EF%BC%9A%E9%BB%91%E6%9A%97%E6%A3%AE%E6%9E%97%20-%20%E5%88%98%E6%85%88%E6%AC%A3.epub"'>Search Anna’s Archive for “filepath:upload/duxiu_main2/【星空藏书馆】/【星空藏书馆】等多个文件/沁园斋图书馆（006）/作家作品图书汇总/001刘慈欣所有作品整理/刘慈欣/02三体2/三体2：黑暗森林 - 刘慈欣.epub”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=filepath:upload/duxiu_main2/【星空藏书馆】/【星空藏书馆】等多个文件/沁园斋图书馆（006）/作家作品图书汇总/001刘慈欣所有作品整理/刘慈欣/02三体2/三体2：黑暗森林 - 刘慈欣.epub">View in Codes Explorer “filepath:upload/duxiu_main2/【星空藏书馆】/【星空藏书馆】等多个文件/沁园斋图书馆（006）/作家作品图书汇总/001刘慈欣所有作品整理/刘慈欣/02三体2/三体2：黑暗森林 - 刘慈欣.epub”</a></div>
+          </div>
+          <div id="md5-codes-panel-15" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-15" hidden class="text-sm mt-2">
+            <div><strong>Filepath:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("zlib/no-category/\u5218\u6148\u6b23/\u4e09\u4f532\uff1a\u9ed1\u6697\u68ee\u6797_28006616.epub").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">zlib/no-category/刘慈欣/三体2：黑暗森林_28006616.epub</span></span></div>
+<div class="">Browse collections using their original file paths (particularly &#39;upload&#39; is interesting)</div>            <div>AA: <a href='/search?q="filepath:zlib/no-category/%E5%88%98%E6%85%88%E6%AC%A3/%E4%B8%89%E4%BD%932%EF%BC%9A%E9%BB%91%E6%9A%97%E6%A3%AE%E6%9E%97_28006616.epub"'>Search Anna’s Archive for “filepath:zlib/no-category/刘慈欣/三体2：黑暗森林_28006616.epub”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=filepath:zlib/no-category/刘慈欣/三体2：黑暗森林_28006616.epub">View in Codes Explorer “filepath:zlib/no-category/刘慈欣/三体2：黑暗森林_28006616.epub”</a></div>
+          </div>
+          <div id="md5-codes-panel-16" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-16" hidden class="text-sm mt-2">
+            <div><strong>Filesize:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("525409").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">525409</span></span></div>
+<div class="">Filesize in bytes.</div>            <div>AA: <a href='/search?q="filesize_bytes:525409"'>Search Anna’s Archive for “filesize_bytes:525409”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=filesize_bytes:525409">View in Codes Explorer “filesize_bytes:525409”</a></div>
+          </div>
+          <div id="md5-codes-panel-17" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-17" hidden class="text-sm mt-2">
+            <div><strong>IPFS CID:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("QmcutgKNQCfykzLtJo9Q3uzZP9SxLENwWLMSpnDwLuSjpi").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">QmcutgKNQCfykzLtJo9Q3uzZP9SxLENwWLMSpnDwLuSjpi</span></span></div>
+<div class="">Content Identifier (CID) of the InterPlanetary File System (IPFS).</div><div class="">URL: <a href="ipfs://QmcutgKNQCfykzLtJo9Q3uzZP9SxLENwWLMSpnDwLuSjpi" rel="noopener noreferrer nofollow">ipfs://QmcutgKNQCfykzLtJo9Q3uzZP9SxLENwWLMSpnDwLuSjpi</a></div><div class="">Website: <a href="https://ipfs.tech/" rel="noopener noreferrer nofollow">https://ipfs.tech/</a></div>            <div>AA: <a href='/search?q="ipfs_cid:QmcutgKNQCfykzLtJo9Q3uzZP9SxLENwWLMSpnDwLuSjpi"'>Search Anna’s Archive for “ipfs_cid:QmcutgKNQCfykzLtJo9Q3uzZP9SxLENwWLMSpnDwLuSjpi”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=ipfs_cid:QmcutgKNQCfykzLtJo9Q3uzZP9SxLENwWLMSpnDwLuSjpi">View in Codes Explorer “ipfs_cid:QmcutgKNQCfykzLtJo9Q3uzZP9SxLENwWLMSpnDwLuSjpi”</a></div>
+          </div>
+          <div id="md5-codes-panel-18" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-18" hidden class="text-sm mt-2">
+            <div><strong>IPFS CID:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("bafykbzaceaycwgktzs6s2b22bkqpaykyhmwhjlhijxfnbjf7id3gba5kplbwo").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">bafykbzaceaycwgktzs6s2b22bkqpaykyhmwhjlhijxfnbjf7id3gba5kplbwo</span></span></div>
+<div class="">Content Identifier (CID) of the InterPlanetary File System (IPFS).</div><div class="">URL: <a href="ipfs://bafykbzaceaycwgktzs6s2b22bkqpaykyhmwhjlhijxfnbjf7id3gba5kplbwo" rel="noopener noreferrer nofollow">ipfs://bafykbzaceaycwgktzs6s2b22bkqpaykyhmwhjlhijxfnbjf7id3gba5kplbwo</a></div><div class="">Website: <a href="https://ipfs.tech/" rel="noopener noreferrer nofollow">https://ipfs.tech/</a></div>            <div>AA: <a href='/search?q="ipfs_cid:bafykbzaceaycwgktzs6s2b22bkqpaykyhmwhjlhijxfnbjf7id3gba5kplbwo"'>Search Anna’s Archive for “ipfs_cid:bafykbzaceaycwgktzs6s2b22bkqpaykyhmwhjlhijxfnbjf7id3gba5kplbwo”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=ipfs_cid:bafykbzaceaycwgktzs6s2b22bkqpaykyhmwhjlhijxfnbjf7id3gba5kplbwo">View in Codes Explorer “ipfs_cid:bafykbzaceaycwgktzs6s2b22bkqpaykyhmwhjlhijxfnbjf7id3gba5kplbwo”</a></div>
+          </div>
+          <div id="md5-codes-panel-19" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-19" hidden class="text-sm mt-2">
+            <div><strong>ISBN Invalid:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("B00RL93RZS").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">B00RL93RZS</span></span></div>
+<div class="">Marked as ISBN value, but has a bad check digit or is otherwise invalid.</div><div class="">Website: <a href="https://en.wikipedia.org/wiki/ISBN" rel="noopener noreferrer nofollow">https://en.wikipedia.org/wiki/ISBN</a></div>            <div>AA: <a href='/search?q="isbn_invalid:B00RL93RZS"'>Search Anna’s Archive for “isbn_invalid:B00RL93RZS”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=isbn_invalid:B00RL93RZS">View in Codes Explorer “isbn_invalid:B00RL93RZS”</a></div>
+          </div>
+          <div id="md5-codes-panel-20" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-20" hidden class="text-sm mt-2">
+            <div><strong>Language:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("en").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">en</span></span></div>
+<div class="">IETF language tag.</div><div class="">Website: <a href="https://en.wikipedia.org/wiki/IETF_language_tag" rel="noopener noreferrer nofollow">https://en.wikipedia.org/wiki/IETF_language_tag</a></div>            <div>AA: <a href='/search?q="lang:en"'>Search Anna’s Archive for “lang:en”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=lang:en">View in Codes Explorer “lang:en”</a></div>
+          </div>
+          <div id="md5-codes-panel-21" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-21" hidden class="text-sm mt-2">
+            <div><strong>Libgen.li File:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("115537801").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">115537801</span></span></div>
+<div class="">Global file ID in Libgen.li. Directly taken from the &#39;f_id&#39; field in the &#39;files&#39; table.</div><div class="">URL: <a href="https://libgen.li/file.php?id=115537801" rel="noopener noreferrer nofollow">https://libgen.li/file.php?id=115537801</a></div><div class="">Website: <a href="/datasets/lgli" rel="noopener noreferrer nofollow">/datasets/lgli</a></div>            <div>AA: <a href='/search?q="lgli:115537801"'>Search Anna’s Archive for “lgli:115537801”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=lgli:115537801">View in Codes Explorer “lgli:115537801”</a></div>
+          </div>
+          <div id="md5-codes-panel-22" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-22" hidden class="text-sm mt-2">
+            <div><strong>Libgen.li fiction_id:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("10041562").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">10041562</span></span></div>
+<div class="">Repository ID for the &#39;fiction&#39; repository in Libgen.li. Directly taken from the &#39;fiction_id&#39; field in the &#39;files&#39; table. Corresponds to the &#39;thousands folder&#39; torrents.</div><div class="">Website: <a href="/datasets/lgli" rel="noopener noreferrer nofollow">/datasets/lgli</a></div>            <div>AA: <a href='/search?q="lgli_fiction_id:10041562"'>Search Anna’s Archive for “lgli_fiction_id:10041562”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=lgli_fiction_id:10041562">View in Codes Explorer “lgli_fiction_id:10041562”</a></div>
+          </div>
+          <div id="md5-codes-panel-23" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-23" hidden class="text-sm mt-2">
+            <div><strong>MD5:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("173eb3c049cbfeef976b75cc3a50f2db").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">173eb3c049cbfeef976b75cc3a50f2db</span></span></div>
+<div class="">Website: <a href="https://en.wikipedia.org/wiki/MD5" rel="noopener noreferrer nofollow">https://en.wikipedia.org/wiki/MD5</a></div>            <div>AA: <a href='/search?q="md5:173eb3c049cbfeef976b75cc3a50f2db"'>Search Anna’s Archive for “md5:173eb3c049cbfeef976b75cc3a50f2db”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=md5:173eb3c049cbfeef976b75cc3a50f2db">View in Codes Explorer “md5:173eb3c049cbfeef976b75cc3a50f2db”</a></div>
+          </div>
+          <div id="md5-codes-panel-24" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-24" hidden class="text-sm mt-2">
+            <div><strong>Server Path:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("g3/zlib3_files/20240402/annas_archive_data__aacid__zlib3_files__20240402T052138Z--20240402T052139Z/aacid__zlib3_files__20240402T052138Z__28006616__mMKAwZ2vgrrA2n4nMEWyAs").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">g3/zlib3_files/20240402/annas_archive_data__aacid__zlib3_files__20240402T052138Z--20240402T052139Z/aacid__zlib3_files__20240402T052138Z__28006616__mMKAwZ2vgrrA2n4nMEWyAs</span></span></div>
+<div class="">Path on Anna’s Archive partner servers.</div>            <div>AA: <a href='/search?q="server_path:g3/zlib3_files/20240402/annas_archive_data__aacid__zlib3_files__20240402T052138Z--20240402T052139Z/aacid__zlib3_files__20240402T052138Z__28006616__mMKAwZ2vgrrA2n4nMEWyAs"'>Search Anna’s Archive for “server_path:g3/zlib3_files/20240402/annas_archive_data__aacid__zlib3_files__20240402T052138Z--20240402T052139Z/aacid__zlib3_files__20240402T052138Z__28006616__mMKAwZ2vgrrA2n4nMEWyAs”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=server_path:g3/zlib3_files/20240402/annas_archive_data__aacid__zlib3_files__20240402T052138Z--20240402T052139Z/aacid__zlib3_files__20240402T052138Z__28006616__mMKAwZ2vgrrA2n4nMEWyAs">View in Codes Explorer “server_path:g3/zlib3_files/20240402/annas_archive_data__aacid__zlib3_files__20240402T052138Z--20240402T052139Z/aacid__zlib3_files__20240402T052138Z__28006616__mMKAwZ2vgrrA2n4nMEWyAs”</a></div>
+          </div>
+          <div id="md5-codes-panel-25" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-25" hidden class="text-sm mt-2">
+            <div><strong>SHA-1:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("c03e89dcd51bc62717800c4517372107dc5a14ac").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">c03e89dcd51bc62717800c4517372107dc5a14ac</span></span></div>
+<div class="">Website: <a href="https://en.wikipedia.org/wiki/SHA-1" rel="noopener noreferrer nofollow">https://en.wikipedia.org/wiki/SHA-1</a></div>            <div>AA: <a href='/search?q="sha1:c03e89dcd51bc62717800c4517372107dc5a14ac"'>Search Anna’s Archive for “sha1:c03e89dcd51bc62717800c4517372107dc5a14ac”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=sha1:c03e89dcd51bc62717800c4517372107dc5a14ac">View in Codes Explorer “sha1:c03e89dcd51bc62717800c4517372107dc5a14ac”</a></div>
+          </div>
+          <div id="md5-codes-panel-26" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-26" hidden class="text-sm mt-2">
+            <div><strong>SHA-256:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("1c2df5b91e9d9e561f59b646f0402c9eb46bb19b88b8007ef95d37b8c944163e").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">1c2df5b91e9d9e561f59b646f0402c9eb46bb19b88b8007ef95d37b8c944163e</span></span></div>
+<div class="">Website: <a href="https://en.wikipedia.org/wiki/SHA-2" rel="noopener noreferrer nofollow">https://en.wikipedia.org/wiki/SHA-2</a></div>            <div>AA: <a href='/search?q="sha256:1c2df5b91e9d9e561f59b646f0402c9eb46bb19b88b8007ef95d37b8c944163e"'>Search Anna’s Archive for “sha256:1c2df5b91e9d9e561f59b646f0402c9eb46bb19b88b8007ef95d37b8c944163e”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=sha256:1c2df5b91e9d9e561f59b646f0402c9eb46bb19b88b8007ef95d37b8c944163e">View in Codes Explorer “sha256:1c2df5b91e9d9e561f59b646f0402c9eb46bb19b88b8007ef95d37b8c944163e”</a></div>
+          </div>
+          <div id="md5-codes-panel-27" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-27" hidden class="text-sm mt-2">
+            <div><strong>Torrent:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("managed_by_aa/annas_archive_data__aacid/annas_archive_data__aacid__zlib3_files__20240402T052138Z--20240402T052139Z.torrent").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">managed_by_aa/annas_archive_data__aacid/annas_archive_data__aacid__zlib3_files__20240402T052138Z--20240402T052139Z.torrent</span></span></div>
+<div class="">Bulk torrent for long-term preservation.</div><div class="">URL: <a href="/dyn/small_file/torrents/managed_by_aa/annas_archive_data__aacid/annas_archive_data__aacid__zlib3_files__20240402T052138Z--20240402T052139Z.torrent" rel="noopener noreferrer nofollow">/dyn/small_file/torrents/managed_by_aa/annas_archive_data__aacid/annas_archive_data__aacid__zlib3_files__20240402T052138Z--20240402T052139Z.torrent</a></div><div class="">Website: <a href="/torrents" rel="noopener noreferrer nofollow">/torrents</a></div>            <div>AA: <a href='/search?q="torrent:managed_by_aa/annas_archive_data__aacid/annas_archive_data__aacid__zlib3_files__20240402T052138Z--20240402T052139Z.torrent"'>Search Anna’s Archive for “torrent:managed_by_aa/annas_archive_data__aacid/annas_archive_data__aacid__zlib3_files__20240402T052138Z--20240402T052139Z.torrent”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=torrent:managed_by_aa/annas_archive_data__aacid/annas_archive_data__aacid__zlib3_files__20240402T052138Z--20240402T052139Z.torrent">View in Codes Explorer “torrent:managed_by_aa/annas_archive_data__aacid/annas_archive_data__aacid__zlib3_files__20240402T052138Z--20240402T052139Z.torrent”</a></div>
+          </div>
+          <div id="md5-codes-panel-28" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-28" hidden class="text-sm mt-2">
+            <div><strong>Year:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("2011").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">2011</span></span></div>
+<div class="">Publication year.</div>            <div>AA: <a href='/search?q="year:2011"'>Search Anna’s Archive for “year:2011”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=year:2011">View in Codes Explorer “year:2011”</a></div>
+          </div>
+          <div id="md5-codes-panel-29" role="tabpanel" style="contain: layout" aria-labelledby="md5-codes-tab-29" hidden class="text-sm mt-2">
+            <div><strong>Z-Library:</strong>
+<span class="whitespace-nowrap"><button class="inline-block relative font-sans font-normal text-xs button bg-gray-500 hover:bg-gray-600 px-1 py-0.5 rounded-md text-white align-[2px]" onclick='if (navigator.clipboard) { navigator.clipboard.writeText("28006616").then(() => { this.setAttribute("aria-selected", "true"); }); }' aria-selected="false"><span class="icon-[solar--clipboard-bold] [[aria-selected=true]_&]:icon-[solar--clipboard-check-bold] align-[-5px] text-lg"></span> <span class="[[aria-selected=true]_&]:hidden">copy</span><span class="[[aria-selected=false]_&]:hidden">copied!</span></button><span class="bg-gray-200 pl-2 pr-1 ml-[-4px] rounded whitespace-normal break-all">28006616</span></span></div>
+<div class="">ID in Z-Library.</div><div class="">URL: <a href="https://z-library.sk/" rel="noopener noreferrer nofollow">https://z-library.sk/</a></div><div class="">Website: <a href="/datasets/zlib" rel="noopener noreferrer nofollow">/datasets/zlib</a></div>            <div>AA: <a href='/search?q="zlib:28006616"'>Search Anna’s Archive for “zlib:28006616”</a></div>
+            <div>Codes Explorer: <a href="/codes?prefix=zlib:28006616">View in Codes Explorer “zlib:28006616”</a></div>
+          </div>
+      </div>
+    </div>
+    
+    <a href="#" class="mt-4 js-md5-top-box-description-link text-sm" onclick="document.querySelector('.js-md5-top-box-description').classList.remove('line-clamp-[10]'); document.querySelector('.js-md5-codes-container').classList.remove('hidden'); this.parentNode.removeChild(this); event.preventDefault(); return false;">Read more…</a>
+  </div>
+
+  <div class="mb-4 px-6 py-3 overflow-hidden bg-white rounded-lg shadow-lg [html.aa-logged-in_&]:hidden hidden">
+    <div class="text-sm">
+    <a href="/faq#ads">Your ad here.</a>
+  </div>
+  </div>
+
+
+
+
+  <div class="overflow-x-auto max-w-full">
+    <div class="flex whitespace-nowrap text-black/64" role="tablist" aria-label="file tabs">
+      <button class="mr-2 py-2 px-1 sm:px-4 aria-selected:px-4 aria-selected:shadow rounded-t-lg aria-selected:bg-white aria-selected:text-black aria-selected:font-bold js-md5-tab-downloads" aria-selected="true" id="md5-tab-downloads" aria-controls="md5-panel-downloads" tabindex="0">Downloads </button>
+        <button class="mr-2 py-2 px-1 sm:px-4 aria-selected:px-4 aria-selected:shadow rounded-t-lg aria-selected:bg-white aria-selected:text-black aria-selected:font-bold" aria-selected="false" id="md5-tab-discussion" aria-controls="md5-panel-discussion" tabindex="0">Comments <span class="js-md5-tab-discussion hidden text-[7pt] sm:text-xs text-center align-[2px] leading-[1.6] bg-[#999] rounded-full text-white font-normal min-w-[1.7em] px-1 inline-block">–</span></button>
+        <button class="mr-2 py-2 px-1 sm:px-4 aria-selected:px-4 aria-selected:shadow rounded-t-lg aria-selected:bg-white aria-selected:text-black aria-selected:font-bold" aria-selected="false" id="md5-tab-lists" aria-controls="md5-panel-lists" tabindex="0">Lists <span class="js-md5-tab-lists hidden text-[7pt] sm:text-xs text-center align-[2px] leading-[1.6] bg-[#999] rounded-full text-white font-normal min-w-[1.7em] px-1 inline-block">–</span></button>
+        <button class="mr-2 py-2 px-1 sm:px-4 aria-selected:px-4 aria-selected:shadow rounded-t-lg aria-selected:bg-white aria-selected:text-black aria-selected:font-bold" aria-selected="false" id="md5-tab-stats" aria-controls="md5-panel-stats" tabindex="0">Stats <span class="js-md5-tab-stats text-[7pt] sm:text-xs text-center align-[2px] leading-[1.6] bg-[#999] rounded-full text-white font-normal min-w-[1.7em] px-1 inline-block">–</span></button>
+      <button class="mr-2 py-2 px-1 sm:px-4 aria-selected:px-4 aria-selected:shadow rounded-t-lg aria-selected:bg-white aria-selected:text-black aria-selected:font-bold" aria-selected="false" id="md5-tab-details" aria-controls="md5-panel-details" tabindex="0">Technical details</button>
+    </div>
+  </div>
+
+    
+
+  <div id="md5-panel-downloads" role="tabpanel" class="bg-white px-4 rounded-tr-lg rounded-b-lg shadow-lg" style="contain: layout" tabindex="0" aria-labelledby="md5-tab-downloads">
+
+      <div class="mb-4">
+        <h3 class="mt-4 mb-1 text-xl font-bold">🚀 Fast downloads</h3>
+        <div class="mb-1 js-fast-download-no-member-header">
+          Become a <a  href="/donate">member</a> to support the long-term preservation of books, papers, and more. To show our gratitude for your support, you get fast downloads. ❤️
+        </div>
+        <p class="mb-1 hidden js-fast-download-member-header-remaining">You have XXXXXX left today. Thanks for being a member! ❤️</p>
+        <p class="mb-1 hidden js-fast-download-member-header-no-remaining">You’ve run out of fast downloads for today.</p>
+        <p class="mb-1 hidden js-fast-download-member-header-valid-for">You downloaded this file recently. Links remain valid for a while.</p>
+
+        <ul class="list-inside mb-4 ml-1">
+              <li class="list-disc"><a href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/0" rel="noopener noreferrer nofollow" class="js-download-link">Fast Partner Server #1 ⭐️</a>
+                <span class="ml-2 block sm:inline"><a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/0?viewer=1">(open in viewer)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/0?no_redirect=1">(no redirect)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/0?short=1">(short filename)<!-- TODO:TRANSLATE --></a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/0?ip=1">(ip)<!-- TODO:TRANSLATE --></a></span>
+              </li>
+
+
+              <li class="list-disc"><a href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/1" rel="noopener noreferrer nofollow" class="js-download-link">Fast Partner Server #2 ⭐️</a>
+                <span class="ml-2 block sm:inline"><a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/1?viewer=1">(open in viewer)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/1?no_redirect=1">(no redirect)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/1?short=1">(short filename)<!-- TODO:TRANSLATE --></a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/1?ip=1">(ip)<!-- TODO:TRANSLATE --></a></span>
+              </li>
+
+
+              <li class="list-disc"><a href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/2" rel="noopener noreferrer nofollow" class="js-download-link">Fast Partner Server #3 ⭐️</a>
+                <span class="ml-2 block sm:inline"><a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/2?viewer=1">(open in viewer)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/2?no_redirect=1">(no redirect)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/2?short=1">(short filename)<!-- TODO:TRANSLATE --></a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/2?ip=1">(ip)<!-- TODO:TRANSLATE --></a></span>
+              </li>
+
+
+              <li class="list-disc"><a href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/3" rel="noopener noreferrer nofollow" class="js-download-link">Fast Partner Server #4 ⭐️</a>
+                <span class="ml-2 block sm:inline"><a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/3?viewer=1">(open in viewer)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/3?no_redirect=1">(no redirect)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/3?short=1">(short filename)<!-- TODO:TRANSLATE --></a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/3?ip=1">(ip)<!-- TODO:TRANSLATE --></a></span>
+              </li>
+
+
+              <li class="list-disc"><a href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/4" rel="noopener noreferrer nofollow" class="js-download-link">Fast Partner Server #5 ⭐️</a>
+                <span class="ml-2 block sm:inline"><a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/4?viewer=1">(open in viewer)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/4?no_redirect=1">(no redirect)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/4?short=1">(short filename)<!-- TODO:TRANSLATE --></a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/4?ip=1">(ip)<!-- TODO:TRANSLATE --></a></span>
+              </li>
+
+
+              <li class="list-disc"><a href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/5" rel="noopener noreferrer nofollow" class="js-download-link">Fast Partner Server #6 ⭐️</a>
+                <span class="ml-2 block sm:inline"><a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/5?viewer=1">(open in viewer)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/5?no_redirect=1">(no redirect)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/5?short=1">(short filename)<!-- TODO:TRANSLATE --></a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/5?ip=1">(ip)<!-- TODO:TRANSLATE --></a></span>
+              </li>
+
+                <li class="list-disc">Recommended download managers: <a href="https://gopeed.com/" rel="noopener noreferrer nofollow" target="_blank">Gopeed</a>, <a href="https://abdownloadmanager.com/" rel="noopener noreferrer nofollow" target="_blank">AB Download Manager</a>, <a href="https://motrix.app/" rel="noopener noreferrer nofollow" target="_blank">Motrix</a>, <a href="https://persepolisdm.github.io/" rel="noopener noreferrer nofollow" target="_blank">Persepolis</a>, and <a href="https://www.downthemall.org/" rel="noopener noreferrer nofollow" target="_blank">DownThemAll</a></li>
+
+              <li class="list-disc"><a href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/6" rel="noopener noreferrer nofollow" class="js-download-link">Fast Partner Server #7</a>
+                <span class="ml-2 block sm:inline"><a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/6?viewer=1">(open in viewer)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/6?no_redirect=1">(no redirect)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/6?short=1">(short filename)<!-- TODO:TRANSLATE --></a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/6?ip=1">(ip)<!-- TODO:TRANSLATE --></a></span>
+              </li>
+
+
+              <li class="list-disc"><a href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/7" rel="noopener noreferrer nofollow" class="js-download-link">Fast Partner Server #8</a>
+                <span class="ml-2 block sm:inline"><a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/7?viewer=1">(open in viewer)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/7?no_redirect=1">(no redirect)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/7?short=1">(short filename)<!-- TODO:TRANSLATE --></a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/7?ip=1">(ip)<!-- TODO:TRANSLATE --></a></span>
+              </li>
+
+
+              <li class="list-disc"><a href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/8" rel="noopener noreferrer nofollow" class="js-download-link">Fast Partner Server #9</a>
+                <span class="ml-2 block sm:inline"><a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/8?viewer=1">(open in viewer)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/8?no_redirect=1">(no redirect)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/8?short=1">(short filename)<!-- TODO:TRANSLATE --></a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/8?ip=1">(ip)<!-- TODO:TRANSLATE --></a></span>
+              </li>
+
+
+              <li class="list-disc"><a href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/9" rel="noopener noreferrer nofollow" class="js-download-link">Fast Partner Server #10</a>
+                <span class="ml-2 block sm:inline"><a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/9?viewer=1">(open in viewer)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/9?no_redirect=1">(no redirect)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/9?short=1">(short filename)<!-- TODO:TRANSLATE --></a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/9?ip=1">(ip)<!-- TODO:TRANSLATE --></a></span>
+              </li>
+
+
+              <li class="list-disc"><a href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/10" rel="noopener noreferrer nofollow" class="js-download-link">Fast Partner Server #11</a>
+                <span class="ml-2 block sm:inline"><a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/10?viewer=1">(open in viewer)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/10?no_redirect=1">(no redirect)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/10?short=1">(short filename)<!-- TODO:TRANSLATE --></a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/10?ip=1">(ip)<!-- TODO:TRANSLATE --></a></span>
+              </li>
+
+
+              <li class="list-disc"><a href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/11" rel="noopener noreferrer nofollow" class="js-download-link">Fast Partner Server #12</a>
+                <span class="ml-2 block sm:inline"><a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/11?viewer=1">(open in viewer)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/11?no_redirect=1">(no redirect)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/11?short=1">(short filename)<!-- TODO:TRANSLATE --></a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/11?ip=1">(ip)<!-- TODO:TRANSLATE --></a></span>
+              </li>
+
+
+              <li class="list-disc"><a href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/12" rel="noopener noreferrer nofollow" class="js-download-link">Fast Partner Server #13</a>
+                <span class="ml-2 block sm:inline"><a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/12?viewer=1">(open in viewer)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/12?no_redirect=1">(no redirect)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/12?short=1">(short filename)<!-- TODO:TRANSLATE --></a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/12?ip=1">(ip)<!-- TODO:TRANSLATE --></a></span>
+              </li>
+
+
+              <li class="list-disc"><a href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/13" rel="noopener noreferrer nofollow" class="js-download-link">Fast Partner Server #14</a>
+                <span class="ml-2 block sm:inline"><a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/13?viewer=1">(open in viewer)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/13?no_redirect=1">(no redirect)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/13?short=1">(short filename)<!-- TODO:TRANSLATE --></a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/13?ip=1">(ip)<!-- TODO:TRANSLATE --></a></span>
+              </li>
+
+
+              <li class="list-disc"><a href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/14" rel="noopener noreferrer nofollow" class="js-download-link">Fast Partner Server #15</a>
+                <span class="ml-2 block sm:inline"><a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/14?viewer=1">(open in viewer)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/14?no_redirect=1">(no redirect)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/14?short=1">(short filename)<!-- TODO:TRANSLATE --></a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/14?ip=1">(ip)<!-- TODO:TRANSLATE --></a></span>
+              </li>
+
+
+              <li class="list-disc"><a href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/15" rel="noopener noreferrer nofollow" class="js-download-link">Fast Partner Server #16</a>
+                <span class="ml-2 block sm:inline"><a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/15?viewer=1">(open in viewer)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/15?no_redirect=1">(no redirect)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/15?short=1">(short filename)<!-- TODO:TRANSLATE --></a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/15?ip=1">(ip)<!-- TODO:TRANSLATE --></a></span>
+              </li>
+
+
+              <li class="list-disc"><a href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/16" rel="noopener noreferrer nofollow" class="js-download-link">Fast Partner Server #17</a>
+                <span class="ml-2 block sm:inline"><a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/16?viewer=1">(open in viewer)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/16?no_redirect=1">(no redirect)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/16?short=1">(short filename)<!-- TODO:TRANSLATE --></a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/16?ip=1">(ip)<!-- TODO:TRANSLATE --></a></span>
+              </li>
+
+
+              <li class="list-disc"><a href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/17" rel="noopener noreferrer nofollow" class="js-download-link">Fast Partner Server #18</a>
+                <span class="ml-2 block sm:inline"><a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/17?viewer=1">(open in viewer)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/17?no_redirect=1">(no redirect)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/17?short=1">(short filename)<!-- TODO:TRANSLATE --></a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/17?ip=1">(ip)<!-- TODO:TRANSLATE --></a></span>
+              </li>
+
+
+              <li class="list-disc"><a href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/18" rel="noopener noreferrer nofollow" class="js-download-link">Fast Partner Server #19</a>
+                <span class="ml-2 block sm:inline"><a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/18?viewer=1">(open in viewer)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/18?no_redirect=1">(no redirect)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/18?short=1">(short filename)<!-- TODO:TRANSLATE --></a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/18?ip=1">(ip)<!-- TODO:TRANSLATE --></a></span>
+              </li>
+
+
+              <li class="list-disc"><a href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/19" rel="noopener noreferrer nofollow" class="js-download-link">Fast Partner Server #20</a>
+                <span class="ml-2 block sm:inline"><a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/19?viewer=1">(open in viewer)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/19?no_redirect=1">(no redirect)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/19?short=1">(short filename)<!-- TODO:TRANSLATE --></a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/19?ip=1">(ip)<!-- TODO:TRANSLATE --></a></span>
+              </li>
+
+
+              <li class="list-disc"><a href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/20" rel="noopener noreferrer nofollow" class="js-download-link">Fast Partner Server #21</a>
+                <span class="ml-2 block sm:inline"><a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/20?viewer=1">(open in viewer)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/20?no_redirect=1">(no redirect)</a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/20?short=1">(short filename)<!-- TODO:TRANSLATE --></a> <a class="text-xs" href="/fast_download/173eb3c049cbfeef976b75cc3a50f2db/0/20?ip=1">(ip)<!-- TODO:TRANSLATE --></a></span>
+              </li>
+
+
+          <!-- <li class="list-disc">Refer a friend, and both you and your friend get 50% bonus fast downloads! <a href="/refer">Learn more…</a></li> -->
+        </ul>
+      </div>
+
+      <div class="mb-4">
+        <h3 class="mt-4 mb-1 text-xl font-bold">🐢 Slow downloads</h3>
+        <p class="mb-1">From trusted partners. More information in the <a  href="/faq#slow">FAQ</a>. (might require <a  href="/browser_verification" >browser verification</a> — unlimited downloads!)</p>
+        <ul class="list-inside mb-4 ml-1">
+              <li class="list-disc"><a href="/slow_download/173eb3c049cbfeef976b75cc3a50f2db/0/0" rel="noopener noreferrer nofollow"  class="js-download-link">Slow Partner Server #1</a> (slightly faster but with waitlist)</li>
+              <li class="list-disc"><a href="/slow_download/173eb3c049cbfeef976b75cc3a50f2db/0/1" rel="noopener noreferrer nofollow"  class="js-download-link">Slow Partner Server #2</a> (slightly faster but with waitlist)</li>
+              <li class="list-disc"><a href="/slow_download/173eb3c049cbfeef976b75cc3a50f2db/0/2" rel="noopener noreferrer nofollow"  class="js-download-link">Slow Partner Server #3</a> (slightly faster but with waitlist)</li>
+              <li class="list-disc"><a href="/slow_download/173eb3c049cbfeef976b75cc3a50f2db/0/3" rel="noopener noreferrer nofollow"  class="js-download-link">Slow Partner Server #4</a> (slightly faster but with waitlist)</li>
+              <li class="list-disc"><a href="/slow_download/173eb3c049cbfeef976b75cc3a50f2db/0/4" rel="noopener noreferrer nofollow"  class="js-download-link">Slow Partner Server #5</a> (slightly faster but with waitlist)</li>
+              <li class="list-disc"><a href="/slow_download/173eb3c049cbfeef976b75cc3a50f2db/0/5" rel="noopener noreferrer nofollow"  class="js-download-link">Slow Partner Server #6</a> (slightly faster but with waitlist)</li>
+              <li class="list-disc"><a href="/slow_download/173eb3c049cbfeef976b75cc3a50f2db/0/6" rel="noopener noreferrer nofollow"  class="js-download-link">Slow Partner Server #7</a> (slightly faster but with waitlist)</li>
+              <li class="list-disc"><a href="/slow_download/173eb3c049cbfeef976b75cc3a50f2db/0/7" rel="noopener noreferrer nofollow"  class="js-download-link">Slow Partner Server #8</a> (slightly faster but with waitlist)</li>
+              <li class="list-disc"><a href="/slow_download/173eb3c049cbfeef976b75cc3a50f2db/0/8" rel="noopener noreferrer nofollow"  class="js-download-link">Slow Partner Server #9</a> (no waitlist, but can be very slow)</li>
+              <li class="list-disc"><a href="/slow_download/173eb3c049cbfeef976b75cc3a50f2db/0/9" rel="noopener noreferrer nofollow"  class="js-download-link">Slow Partner Server #10</a> (no waitlist, but can be very slow)</li>
+              <li class="list-disc"><a href="/slow_download/173eb3c049cbfeef976b75cc3a50f2db/0/10" rel="noopener noreferrer nofollow"  class="js-download-link">Slow Partner Server #11</a> (no waitlist, but can be very slow)</li>
+              <li class="list-disc"><a href="/slow_download/173eb3c049cbfeef976b75cc3a50f2db/0/11" rel="noopener noreferrer nofollow"  class="js-download-link">Slow Partner Server #12</a> (no waitlist, but can be very slow)</li>
+              <li class="list-disc"><a href="/slow_download/173eb3c049cbfeef976b75cc3a50f2db/0/12" rel="noopener noreferrer nofollow"  class="js-download-link">Slow Partner Server #13</a> (no waitlist, but can be very slow)</li>
+              <li class="list-disc"><a href="/slow_download/173eb3c049cbfeef976b75cc3a50f2db/0/13" rel="noopener noreferrer nofollow"  class="js-download-link">Slow Partner Server #14</a> (no waitlist, but can be very slow)</li>
+              <li class="list-disc"><a href="/slow_download/173eb3c049cbfeef976b75cc3a50f2db/0/14" rel="noopener noreferrer nofollow"  class="js-download-link">Slow Partner Server #15</a> (no waitlist, but can be very slow)</li>
+              <li class="list-disc"><a href="/slow_download/173eb3c049cbfeef976b75cc3a50f2db/0/15" rel="noopener noreferrer nofollow"  class="js-download-link">Slow Partner Server #16</a> (no waitlist, but can be very slow)</li>
+            <li class="list-disc">After downloading: <a href="/view" target="_blank">Open in our viewer</a></li>
+        </ul>
+      </div>
+
+        <div class="mb-4 text-sm text-gray-500">All download options have the same file, and should be safe to use. That said, always be cautious when downloading files from the internet, especially from sites external to Anna’s Archive. For example, be sure to keep your devices updated.</div>
+
+        <div class="mb-4"><a href="#" class="text-sm js-show-external-button" onClick="event.preventDefault(); window.showExternalDownloads()">show external downloads</a></div>
+        <h3 class="mt-4 mb-1 text-xl font-bold js-show-external hidden">External downloads</h3>
+
+      
+
+    <ul class="list-inside mb-4 ml-1 js-show-external hidden">
+          <li class="list-disc"><a href="/ipfs_downloads/md5:173eb3c049cbfeef976b75cc3a50f2db" rel="noopener noreferrer nofollow"  class="js-download-link">IPFS</a> </li>
+          <li class="list-disc"><a href="https://z-library.sk/md5/173eb3c049cbfeef976b75cc3a50f2db" rel="noopener noreferrer nofollow" target="_blank" class="js-download-link">Z-Library</a> </li>
+          <li class="list-disc"><a href="http://bookszlibb74ugqojhzhg2a63w5i2atv5bqarulgczawnbmsb6s6qead.onion/md5/173eb3c049cbfeef976b75cc3a50f2db" rel="noopener noreferrer nofollow" target="_blank" class="js-download-link">Z-Library on Tor</a> (requires the Tor Browser)</li>
+          <li class="list-disc"><a href="https://libgen.li/ads.php?md5=173eb3c049cbfeef976b75cc3a50f2db" rel="noopener noreferrer nofollow" target="_blank" class="js-download-link">Libgen.li</a> (click “GET” at the top) <div style="margin-left: 24px" class="text-sm text-gray-500">their ads are known to contain malicious software, so use an ad blocker or don’t click ads</div></li>
+          <li class="list-disc"><a href="https://libgen.pw/book/173eb3c049cbfeef976b75cc3a50f2db" rel="noopener noreferrer nofollow" target="_blank" class="js-download-link">libgen.pw</a> </li>
+          <li class="list-disc"><a href="https://randombook.org/book/173eb3c049cbfeef976b75cc3a50f2db" rel="noopener noreferrer nofollow" target="_blank" class="js-download-link">randombook.org</a> </li>
+          <li class="list-disc"><a href="/torrents#zlib" rel="noopener noreferrer nofollow"  class="js-download-link">Bulk torrent downloads</a> (experts only) <div style="margin-left: 24px" class="text-sm text-gray-500">collection <a href="/torrents#zlib">“zlib”</a> → torrent <a href="/dyn/small_file/torrents/managed_by_aa/annas_archive_data__aacid/annas_archive_data__aacid__zlib3_files__20240402T052138Z--20240402T052139Z.torrent">“annas_archive_data__aacid__zlib3_files__20240402T052138Z--20240402T052139Z.torrent”</a> →&nbsp;file&nbsp;“aacid__zlib3_files__20240402T052138Z__28006616__mMKAwZ2vgrrA2n4nMEWyAs”</em></div></li>
+    </ul>
+
+      <div class="mt-4 pl-5 pr-2 pb-2 mb-4 bg-yellow-100 text-xs rounded-lg">
+        <ul class="list-outside">
+          <li class="list-disc pt-2">
+            For large files, we recommend using a download manager to prevent interruptions.<br>
+            Recommended download managers: <a href="https://gopeed.com/" rel="noopener noreferrer nofollow" target="_blank">Gopeed</a>, <a href="https://abdownloadmanager.com/" rel="noopener noreferrer nofollow" target="_blank">AB Download Manager</a>, <a href="https://motrix.app/" rel="noopener noreferrer nofollow" target="_blank">Motrix</a>, <a href="https://persepolisdm.github.io/" rel="noopener noreferrer nofollow" target="_blank">Persepolis</a>, and <a href="https://www.downthemall.org/" rel="noopener noreferrer nofollow" target="_blank">DownThemAll</a>
+          </li>
+          <li class="list-disc pt-2">
+            You will need an ebook or PDF reader to open the file, depending on the file format.<br>
+            Recommended ebook readers: <a href="/view">Anna’s Archive online viewer</a>, <a href="https://readera.org/" rel="noopener noreferrer nofollow" target="_blank">ReadEra</a>, and <a href="https://calibre-ebook.com/" rel="noopener noreferrer nofollow" target="_blank">Calibre</a>
+          </li>
+          <li class="list-disc pt-2">
+            Use online tools to convert between formats.<br>
+            Recommended conversion tools: <a href="https://cloudconvert.com/epub-to-pdf" rel="noopener noreferrer nofollow" target="_blank">CloudConvert</a> and <a href="https://printfriendly.com" rel="noopener noreferrer nofollow" target="_blank">PrintFriendly</a>
+          </li>
+          <li class="list-disc pt-2">
+            You can send both PDF and EPUB files to your Kindle or Kobo eReader.<br>
+            Recommended tools: <a href="https://www.amazon.com/sendtokindle" rel="noopener noreferrer nofollow" target="_blank">Amazon‘s “Send to Kindle”</a> and <a href="https://send.djazz.se" rel="noopener noreferrer nofollow" target="_blank">djazz‘s “Send to Kobo/Kindle”</a>
+          </li>
+          <li class="list-disc pt-2">
+            Support authors and libraries<br>
+            ✍️ If you like this and can afford it, consider buying the original, or supporting the authors directly.<br>
+            📚 If this is available at your local library, consider borrowing it for free there.
+          </li>
+        </ul>
+      </div>
+
+      
+  </div>
+
+    <div id="md5-panel-discussion" role="tabpanel" class="bg-white px-4 rounded-lg shadow-lg pt-4 pb-2" style="contain: layout" tabindex="0" aria-labelledby="md5-tab-discussion" hidden>
+      <a name="quality"></a>
+      <h3 class="font-bold">📂 File quality</h3>
+
+      <p class="mb-4">
+        Help out the community by reporting the quality of this file! 🙌
+      </p>
+
+      <div class="">
+        <button class="custom bg-[#777] hover:bg-[#999] text-white font-bold py-1 px-3 rounded shadow mb-2" onclick='if (localStorage["aa_logged_in"] !== "1") { document.querySelector(".js-discussion-logged-out").classList.toggle("hidden"); return; }; document.querySelector(".js-report-file-issues").classList.toggle("hidden"); document.querySelector(".js-new-comment").classList.add("hidden"); document.querySelector(".js-discussion-members-only").classList.add("hidden")'><span class='text-[18px] align-text-bottom text-white inline-block icon-[uil--exclamation-triangle]'></span> <span class="js-md5-button-new-issue-label">Report file issue (<output class="js-count">0</output>)</span></button>
+
+        <span class="inline-block mb-2"><button class="shadow js-md5-button-great-quality custom bg-[#777] hover:bg-[#999] text-white font-bold py-1 px-3 rounded-l border-r border-[#999] align-bottom [&.selected]:bg-[#555] [&.selected]:pt-[5px] [&.selected]:pb-[3px] [&.selected]:shadow-[inset_0px_-1px_0px_0px_rgba(255,255,255,0.2),_inset_0px_1px_5px_0px_rgba(0,0,0,0.6)]" onclick='if (localStorage["aa_logged_in"] !== "1") { document.querySelector(".js-discussion-logged-out").classList.toggle("hidden"); return; }; fetch("/dyn/reactions/" + (window.md5UserReaction === 2 ? 0 : 2) + "/md5:" + "173eb3c049cbfeef976b75cc3a50f2db", { method: "PUT" }).then(() => window.md5ReloadSummary())'> <span class='text-[21px] align-[-4px] text-white inline-block icon-[material-symbols--star-outline] [button.selected>&]:icon-[material-symbols--star]'></span> <span class="js-md5-button-great-quality-label">Great file quality (<output class="js-count">0</output>)</span></button><button class="disabled shadow js-md5-button-new-comment custom bg-[#777] hover:bg-[#999] [&.disabled]:opacity-40 [&.disabled]:hover:bg-[#777] [&.disabled]:cursor-auto text-white font-bold py-1 px-3 rounded-r" onclick='if (this.classList.contains("disabled")) { return; }; if (!window.md5HasEverBeenMember) { document.querySelector(".js-discussion-members-only").classList.toggle("hidden"); return; }; document.querySelector(".js-new-comment").classList.toggle("hidden"); document.querySelector(".js-report-file-issues").classList.add("hidden")'> Add comment (<output class="js-count">0</output>)</button></span>
+      </div>
+
+      <div class="js-discussion-logged-out hidden">Please <a  href="/login">log in</a>.</div>
+      <div class="js-discussion-members-only hidden"><a href="/donate">Become a member</a> to comment.<!-- TODO:TRANSLATE --></div>
+
+      <form class="js-report-file-issues hidden mb-6" onsubmit='window.submitForm(event, "/dyn/md5_report/" + "173eb3c049cbfeef976b75cc3a50f2db")'>
+        <fieldset>
+          <p class="mb-2 font-bold">What is wrong with this file?</p>
+          <select name="type" class="bg-black/6.7 px-2 py-1 rounded mb-4 w-full max-w-[400px]" oninput="for (el of document.querySelectorAll('.js-report-file-issues-submenu')) { el.classList.add('hidden'); } for (el of document.querySelectorAll('.js-report-file-issues-submenu-' + this.value)) { el.classList.remove('hidden'); }">
+            <option></option>
+              <option value="metadata">Incorrect metadata (e.g. title, description, cover image)</option>
+              <option value="download">Downloading problems (e.g. can’t connect, error message, very slow)</option>
+              <option value="broken">File can’t be opened (e.g. corrupted file, DRM)</option>
+              <option value="pages">Poor quality (e.g. formatting issues, poor scan quality, missing pages)</option>
+              <option value="spam">Spam / file should be removed (e.g. advertising, abusive content)</option>
+              <option value="copyright">Copyright claim</option>
+              <option value="other">Other</option>
+          </select>
+
+          <div class="hidden mb-4 js-report-file-issues-submenu js-report-file-issues-submenu-copyright">
+            <p class="">
+              Please use the <a  href="/copyright">DMCA / Copyright claim form</a>.
+            </p>
+          </div>
+
+          <div class="hidden mb-4 js-report-file-issues-submenu js-report-file-issues-submenu-download js-report-file-issues-submenu-broken js-report-file-issues-submenu-pages js-report-file-issues-submenu-spam js-report-file-issues-submenu-other js-report-file-issues-submenu-metadata">
+            <p class="mb-1 font-bold">Describe the issue (required)</p>
+            <textarea required name="content" class="grow bg-black/6.7 px-2 py-1 mb-4 rounded w-full h-[120px]" placeholder="Issue description"></textarea>
+
+            <div class="hidden js-report-file-issues-submenu js-report-file-issues-submenu-download js-report-file-issues-submenu-broken js-report-file-issues-submenu-pages js-report-file-issues-submenu-spam js-report-file-issues-submenu-other">
+              <p class="mb-2">
+                <strong>MD5 of a better version of this file (if applicable).</strong> Fill this in if there is another file that closely matches this file (same edition, same file extension if you can find one), which people should use instead of this file. If you know of a better version of this file outside of Anna’s Archive, then please <a  href="/faq#upload" target="_blank">upload it</a>.
+              </p>
+              <p class="mb-1">
+                You can get the md5 from the URL, e.g.<br>
+                https://annas-archive.gl/md5/<strong>173eb3c049cbfeef976b75cc3a50f2db</strong>
+              </p>
+              <input type="text" name="better_md5" class="grow bg-black/6.7 px-2 py-1 mb-4 rounded w-full" placeholder="173eb3c049cbfeef976b75cc3a50f2db" minlength="32" maxlength="32" />
+            </div>
+
+            <div class="">
+              <button type="submit" class="mr-2 bg-[#777] hover:bg-[#999] text-white font-bold py-1 px-3 rounded shadow">Submit report</button>
+              <span class="js-spinner invisible mb-[-3px] text-xl text-[#555] inline-block icon-[svg-spinners--ring-resize]"></span>
+            </div>
+
+            <div class="hidden mt-4 js-report-file-issues-submenu js-report-file-issues-submenu-metadata">
+              Learn how to <a  href="/metadata">improve the metadata</a> for this file yourself.
+            </div>
+          </div>
+        </fieldset>
+        <div class="hidden js-success">✅ Thank you for submitting your report. It will be shown on this page, as well as reviewed manually by Anna (until we have a proper moderation system).</div>
+        <div class="hidden js-failure mb-4">❌ Something went wrong. Please reload the page and try again.</div>
+      </form>
+
+      <form class="js-new-comment hidden mb-4" onsubmit='window.submitForm(event, "/dyn/comments/md5:" + "173eb3c049cbfeef976b75cc3a50f2db")'>
+        <fieldset>
+          <p class="mb-1">
+            If this file has great quality, you can discuss anything about it here! If not, please use the “Report file issue” button.
+          </p>
+          <textarea required name="content" class="grow bg-black/6.7 px-2 py-1 mb-1 rounded w-full h-20" placeholder="I loved this book!"></textarea>
+          <div class="">
+            <button type="submit" class="mr-2 bg-[#777] hover:bg-[#999] text-white font-bold py-1 px-3 rounded shadow">Leave comment</button>
+            <span class="js-spinner invisible mb-[-3px] text-xl text-[#555] inline-block icon-[svg-spinners--ring-resize]"></span>
+          </div>
+        </fieldset>
+        <div class="hidden js-success">✅ You left a comment. It might take a minute for it to show up.</div>
+        <div class="hidden js-failure mb-4">❌ Something went wrong. Please reload the page and try again.</div>
+      </form>
+
+      <div class="js-md5-issues-reports mt-4"><span class="mb-[-3px] text-xl text-[#555] inline-block icon-[svg-spinners--ring-resize]"></span></div>
+    </div>
+
+    <div id="md5-panel-lists" role="tabpanel" class="bg-white px-4 rounded-lg shadow-lg pt-4" style="contain: layout" tabindex="0" aria-labelledby="md5-tab-lists" hidden>
+
+      <div lang="en">
+        
+        <div class="js-md5-lists-wrapper mb-4"><span class="mb-[-3px] text-xl text-[#555] inline-block icon-[svg-spinners--ring-resize]"></span></div>
+      </div>
+    </div>
+
+    <div id="md5-panel-stats" role="tabpanel" class="bg-white px-4 rounded-lg shadow-lg pt-4" style="contain: layout" tabindex="0" aria-labelledby="md5-tab-stats" hidden>
+      <div lang="en">
+        <p class="mb-4">
+          Total downloads: <span class="js-md5-stats-total-downloads"><span class="mb-[-3px] text-xl text-[#555] inline-block icon-[svg-spinners--ring-resize]"></span></span><br>
+          <div class="js-md5-stats-downloads-chart h-[200px]"></div>
+        </p>
+        
+      </div>
+    </div>
+
+  <div id="md5-panel-details" role="tabpanel" class="bg-white px-4 rounded-lg shadow-lg pb-4" style="contain: layout" tabindex="0" aria-labelledby="md5-tab-details" hidden>
+      <p class="mt-4">
+        A “file MD5” is a hash that gets computed from the file contents, and is reasonably unique based on that content. All shadow libraries that we have indexed on here primarily use MD5s to identify files.
+      </p>
+
+      <p class="mt-4">
+        A file might appear in multiple shadow libraries. For information about the various datasets that we have compiled, see the <a  href="/datasets">Datasets page</a>.
+      </p>
+
+    <p class="mt-4">
+      For information about this particular file, check out its <a  href="/db/aarecord_elasticsearch/md5:173eb3c049cbfeef976b75cc3a50f2db.json.html">JSON file</a>.
+      <!-- TODO:TRANSLATE -->
+      <a href="/db/aarecord_mysql_debug/md5:173eb3c049cbfeef976b75cc3a50f2db.json.html">Live/debug JSON version.</a>
+      <a href="?livedebug=1">Live/debug page.</a>
+    </p>
+  </div>
+</div></main>
+      <footer class="bg-black/5 text-[#777]" style="box-shadow: 0px 0px 7px rgb(0 0 0 / 30%)">
+        <div class="max-w-[1280px] mx-auto p-[12px] leading-relaxed flex flex-col sm:flex-row sm:flex-wrap justify-between">
+                      <div>
+              <div class="font-bold mx-4 mt-2 text-black">Anna’s Archive</div>
+              <div><a href="/" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Home</a></div>
+              <div><a href="/search" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Search</a></div>
+              <div><a href="/donate" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Donate</a></div>
+              <div><a href="/scidb" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">🧬 SciDB</a></div>
+              <div><a href="/faq" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">FAQ</a></div>
+              <div><a href="/random-file" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4"><!--TODO:TRANSLATE-->Random file</a></div>
+              <span class="sm:max-w-[110px]"></span> <!-- To get tailwind to pick up on it -->
+              <div class="text-xs px-4 py-[2px] mt-1"><select class="p-1 rounded text-gray-500 max-w-full sm:max-w-[110px]" onchange="handleChangeLang(event)">
+                    <option value="en">🌐 en - English - English</option>
+                  <option value="ar">ar - العربية - Arabic</option>
+                  <option value="ast">ast - asturianu - Asturian</option>
+                  <option value="az">az - azərbaycan - Azerbaijani</option>
+                  <option value="be">be - беларуская - Belarusian</option>
+                  <option value="bg">bg - български - Bulgarian</option>
+                  <option value="bn">bn - বাংলা - Bangla</option>
+                  <option value="br">br - Brasil: português - Portuguese (Brazil)</option>
+                  <option value="ca">ca - català - Catalan</option>
+                  <option value="ckb">ckb - کوردیی ناوەندی - Central Kurdish</option>
+                  <option value="cs">cs - čeština - Czech</option>
+                  <option value="da">da - dansk - Danish</option>
+                  <option value="de">de - Deutsch - German</option>
+                  <option value="el">el - Ελληνικά - Greek</option>
+                  <option value="en">en - English - English ☑️</option>
+                  <option value="eo">eo - Esperanto - Esperanto</option>
+                  <option value="es">es - español - Spanish</option>
+                  <option value="et">et - eesti - Estonian</option>
+                  <option value="fa">fa - فارسی - Persian</option>
+                  <option value="fi">fi - suomi - Finnish</option>
+                  <option value="fil">fil - Filipino - Filipino</option>
+                  <option value="fr">fr - français - French</option>
+                  <option value="gl">gl - galego - Galician</option>
+                  <option value="gu">gu - ગુજરાતી - Gujarati</option>
+                  <option value="ha">ha - Hausa - Hausa</option>
+                  <option value="he">he - עברית - Hebrew</option>
+                  <option value="hi">hi - हिन्दी - Hindi</option>
+                  <option value="hr">hr - hrvatski - Croatian</option>
+                  <option value="hu">hu - magyar - Hungarian</option>
+                  <option value="hy">hy - հայերեն - Armenian</option>
+                  <option value="id">id - Indonesia - Indonesian</option>
+                  <option value="it">it - italiano - Italian</option>
+                  <option value="ja">ja - 日本語 - Japanese</option>
+                  <option value="jv">jv - Jawa - Javanese</option>
+                  <option value="ka">ka - ქართული - Georgian</option>
+                  <option value="ko">ko - 한국어 - Korean</option>
+                  <option value="lt">lt - lietuvių - Lithuanian</option>
+                  <option value="ml">ml - മലയാളം - Malayalam</option>
+                  <option value="mr">mr - मराठी - Marathi</option>
+                  <option value="ms">ms - Melayu - Malay</option>
+                  <option value="ne">ne - नेपाली - Nepali</option>
+                  <option value="nl">nl - Nederlands - Dutch</option>
+                  <option value="no">no - norsk bokmål - Norwegian Bokmål (Norway)</option>
+                  <option value="or">or - ଓଡ଼ିଆ - Odia</option>
+                  <option value="pl">pl - polski - Polish</option>
+                  <option value="ps">ps - پښتو - Pashto</option>
+                  <option value="pt">pt - Portugal: português - Portuguese (Portugal)</option>
+                  <option value="ro">ro - română - Romanian</option>
+                  <option value="ru">ru - русский - Russian</option>
+                  <option value="sk">sk - slovenčina - Slovak</option>
+                  <option value="sl">sl - slovenščina - Slovenian</option>
+                  <option value="sq">sq - shqip - Albanian</option>
+                  <option value="sr">sr - српски - Serbian</option>
+                  <option value="sv">sv - svenska - Swedish</option>
+                  <option value="ta">ta - தமிழ் - Tamil</option>
+                  <option value="te">te - తెలుగు - Telugu</option>
+                  <option value="th">th - ไทย - Thai</option>
+                  <option value="tr">tr - Türkçe - Turkish</option>
+                  <option value="tw">tw - 中文 (繁體) - Chinese (Traditional)</option>
+                  <option value="uk">uk - українська - Ukrainian</option>
+                  <option value="ur">ur - اردو - Urdu</option>
+                  <option value="vec">vec - veneto - Venetian</option>
+                  <option value="vi">vi - Tiếng Việt - Vietnamese</option>
+                  <option value="yue">yue - 粵語 - Cantonese</option>
+                  <option value="zh">zh - 中文 - Chinese</option>
+              </select></div>
+
+              <div class="font-bold mx-4 mt-4 text-black">Account</div>
+              <div class="[html.aa-logged-in_&]:hidden"><a href="/account" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Log in / Register</a></div>
+              <div class="[html.aa-logged-in_&]:hidden"><a href="/account/recover-secret-key" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Recover secret key</a></div>
+              <div class="[html:not(.aa-logged-in)_&]:hidden"><a href="/account" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Account</a></div>
+              <div class="[html:not(.aa-logged-in)_&]:hidden"><a href="/account/profile" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Public profile</a></div>
+              <div class="[html:not(.aa-logged-in)_&]:hidden"><a href="/account/downloaded" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Downloaded files</a></div>
+              <div class="[html:not(.aa-logged-in)_&]:hidden"><a href="/account/donations" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">My donations</a></div>
+              <div class="[html:not(.aa-logged-in)_&]:hidden"><a href="/account/referrals" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4"><!--TODO:TRANSLATE-->Referrals</a></div>
+            </div>
+
+            <div>
+              <div class="font-bold mx-4 mt-4 text-black"><!--TODO:TRANSLATE-->Explore</div>
+              <div><a href="/activity" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Activity</a></div>
+              <div><a href="/codes" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Codes Explorer</a></div>
+              <div><a target="_blank" href="/isbn-visualization" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4"><!--TODO:TRANSLATE-->ISBN Visualization ↗</a></div>
+              <div><a target="_blank" href="https://software.annas-archive.gl/AnnaArchivist/annas-archive/-/issues/269" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4"><!--TODO:TRANSLATE-->Community Projects ↗</a></div>
+
+              <div class="font-bold mx-4 mt-4 text-black"><!--TODO:TRANSLATE-->Open data</div>
+              <div><a href="/datasets" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Datasets </a></div>
+              <div><a href="/torrents" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Torrents </a></div>
+              <div><a href="/llm" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">LLM data</a></div>
+            </div>
+
+            <div>
+              <div class="font-bold mx-4 mt-4 text-black">Stay in touch</div>
+              <div><a href="/contact" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Contact email</a></div>
+              <div><a target="_blank" href="/blog" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Anna’s Blog  ↗</a></div>
+              <div><a target="_blank" href="https://www.reddit.com/r/Annas_Archive" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Reddit ↗</a></div>
+              <div><a target="_blank" href="https://matrix.to/#/#annas:archivecommunication.org" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4"><!--TODO:TRANSLATE -->Matrix ↗</a></div>
+
+              <div class="font-bold mx-4 mt-4 text-black"><!--TODO:TRANSLATE-->Help out</div>
+              <div><a href="/metadata" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Improve metadata</a></div>
+              <div><a href="/volunteering" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Volunteering &amp; Bounties</a></div>
+              <div><a target="_blank" href="https://translate.annas-archive.gl/" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Translate  ↗</a></div>
+            </div>
+
+            <div>
+              <div class="font-bold mx-4 mt-4 text-black"><!--TODO:TRANSLATE-->Development</div>
+              <div><a target="_blank" href="https://software.annas-archive.gl/" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Anna’s Software  ↗</a></div>
+              <div><a href="/security" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Security</a></div>
+              <div><a href="/copyright" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">DMCA / copyright claims</a></div>
+
+              <div class="font-bold mx-4 mt-4 text-black">Alternatives</div>
+                <div><a target="_blank" href="https://annas-archive.gl" class="custom-a block hover:text-[#333] hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">annas-archive.gl ↗</a></div>
+                <div><a target="_blank" href="https://annas-archive.pk" class="custom-a block hover:text-[#333] hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">annas-archive.pk ↗</a></div>
+                <div><a target="_blank" href="https://annas-archive.gd" class="custom-a block hover:text-[#333] hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">annas-archive.gd ↗</a></div>
+              <div><a target="_blank" href="https://open-slum.org/" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">SLUM <span class="text-xs">[unaffiliated]</span> ↗</a></div>
+              <div><a target="_blank" href="https://open-slum.pages.dev/" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">SLUM 2 <span class="text-xs">[unaffiliated]</span> ↗</a></div>
+              <div><a target="_blank" href="https://shadowlibraries.github.io/" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Shadowlibs <span class="text-xs">[unaffiliated]</span> ↗</a></div>
+            </div>
+
+            <div class="font-bold mt-1"></div>
+
+        </div>
+      </footer>
+
+    <!-- Let's not use any of this redirecting, since we don't have at-edge caching anymore. -->
+  </body>
+</html>

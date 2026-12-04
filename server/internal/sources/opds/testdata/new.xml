@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:pse="http://vaemendis.net/opds-pse/ns">
+  <id>urn:test:new</id>
+  <title>最新</title>
+  <updated>2026-12-04T00:00:00Z</updated>
+  <link rel="next" href="/opds/new?page=2" type="application/atom+xml;profile=opds-catalog;kind=acquisition"/>
+  <entry>
+    <id>urn:uuid:book-1</id>
+    <title>三体</title>
+    <updated>2026-12-04T00:00:00Z</updated>
+    <author><name>刘慈欣</name></author>
+    <dcterms:language>zh</dcterms:language>
+    <dcterms:issued>2008-01-01</dcterms:issued>
+    <dcterms:identifier>urn:isbn:9787536692930</dcterms:identifier>
+    <category term="科幻" label="科幻"/>
+    <summary>文化大革命如火如荼进行的同时……</summary>
+    <link rel="http://opds-spec.org/image/thumbnail" href="/opds/cover/1?thumb=1" type="image/jpeg"/>
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/1/epub" type="application/epub+zip" title="EPUB"/>
+    <link rel="http://opds-spec.org/acquisition/buy" href="https://shop.example.com/1" type="text/html"/>
+  </entry>
+  <entry>
+    <id>urn:uuid:comic-1</id>
+    <title>样例漫画 第1卷</title>
+    <updated>2026-12-04T00:00:00Z</updated>
+    <author><name>作者甲</name></author>
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/2/cbz" type="application/vnd.comicbook+zip"/>
+    <link rel="http://vaemendis.net/opds-pse/stream" type="image/jpeg" pse:count="3" href="/opds/pages/2?page={pageNumber}&amp;width={maxWidth}"/>
+  </entry>
+</feed>

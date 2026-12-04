@@ -1,0 +1,33 @@
+# dependencies and builds
+node_modules/
+dist/
+dist-ota/
+.expo/
+*.tsbuildinfo
+web-build/
+
+# server build output embedded into the binary (placeholders are kept)
+server/bookhub
+server/internal/webui/dist/*
+!server/internal/webui/dist/.gitkeep
+server/internal/webui/reader/*
+!server/internal/webui/reader/.gitkeep
+
+# runtime data and secrets
+data/
+.env
+.env.*
+!.env.example
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# editors / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# QA screenshots and run artifacts (kept locally, not versioned)
+qa/

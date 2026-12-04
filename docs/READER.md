@@ -1,0 +1,197 @@
+# Reader bundle
+
+`reader/` builds one reader that both clients host, so reading behaves the same on the web and in the app.
+Message and settings types: `shared/reader-protocol.ts` (single source; this document explains them).
+Research: [research/readers.md](research/readers.md).
+
+## 1. What the bundle contains
+
+- **Text engine** (`reader/src/text/`) — foliate-js, vendored from `readest/foliate-js@74f36c98` into
+  `reader/vendor/foliate-js/` (MIT, keep `LICENSE`, `VENDOR.md` lists commit, date and local patches; vendored
+  files are only changed through patches listed there). Opens EPUB, MOBI, AZW3, FB2/FBZ, fixed-layout EPUB and
+  (server-converted) TXT. The paginator runs with `no-swipe` and without its own animation; turns are ours (§5).
+- **Comic engine** — our own (`reader/src/comic/`): page images from `GET /api/files/{id}/pages/{n}` or the
+  online-source page list (`book.pages`); a host without a page list may pass a CBZ as `book.url`, which is
+  unzipped in the browser. Modes single / double / webtoon; LTR / RTL; fit 整页/宽度/高度/原始; pinch, ctrl+wheel
+  and double-tap zoom; preload. Pages are `<img>` elements; turns paint decoded bitmaps on the overlay canvas.
+- **PDF engine** — PDF.js (`pdfjs-dist`) renders pages to bitmaps at screen width and feeds them to the comic
+  engine's page pipeline (same modes, same curl; the PDF outline becomes the TOC, hrefs `#page=N`). Loaded lazily
+  from `dist/pdf/` (with `cmaps/` and `standard_fonts/`) the first time a PDF opens. No text selection in PDFs.
+- **Turn engine** (`reader/src/turn/`) — `controller.ts` (pointer tracking on the top document and every book
+  iframe, direction lock, velocity, long-press left to text selection, taps), `motion.ts` (finger → turn state,
+  commit/cancel decision, settle and tap animations), `curlGeometry.ts` (clean-room fold: the dragged corner is
+  mirrored across the perpendicular bisector of corner→finger, the paper stays attached at the hinge; pure
+  functions, unit tests), `paint.ts` (flap, curvature shading, shadows), `vtTurn.ts` (text) and `canvasTurn.ts`
+  (bitmaps).
+- **Reader UI** — the reader draws its own chrome: top bar (back, title, bookmark, more), bottom bar (chapter
+  −/+, progress slider with chapter preview, 目录, 设置, 搜索, 笔记), sheets for TOC / bookmarks / highlights,
+  settings panel, search panel, selection menu (高亮颜色 / 下划线 / 笔记 / 复制 / 搜索), toasts. Hosts draw nothing
+  over the reader; they provide persistence, haptics and brightness.
+
+Output: `reader/dist/reader.html` — one self-contained file (JS, CSS, fonts inlined) for text and comic
+engines, plus `reader/dist/pdf/` (PDF.js + worker, lazy). `npm run build` in `reader/` also copies `dist/` to
+`server/internal/webui/reader/`, which the server serves at `/reader/` (`/reader/reader.html`).
+
+## 2. Hosting
+
+| | web | app |
+|---|---|---|
+| container | `<iframe src="/reader/reader.html">` same origin, full screen route `/read/:bookId` (`web/src/pages/Reader.tsx`; online chapters `/read-online/:sourceId/:itemId/:chapterId`) | `react-native-webview` loading `${server}/reader/reader.html` (https = secure context) |
+| host → reader | `iframe.contentWindow.postMessage(msg, origin)` | `webview.postMessage(JSON.stringify(msg))` |
+| reader → host | `window.parent.postMessage(msg, origin)` | `window.ReactNativeWebView.postMessage(JSON.stringify(msg))` |
+| file requests | cookie (same origin) | `Authorization: Bearer` from `open.auth` |
+| brightness | reader dims itself (overlay on the book only) | host sets screen brightness (`expo-brightness`) |
+| haptics | ignored | `expo-haptics` per `haptic.style` |
+| keep awake | Screen Wake Lock API inside the reader | `expo-keep-awake` while the reader route is open |
+
+The reader detects the channel (`window.ReactNativeWebView` present → app) and listens for `message` on both
+`window` and `document`. Every message is a JSON object `{ v: 1, type, … }`; requests that expect an answer
+carry `id`, answers carry `replyTo`. Unknown types are logged and ignored.
+
+Security: the page is served with a CSP that only allows `'self'` scripts (EPUB scripts never run), `blob:`
+and `data:` for book resources, and the API origin for `connect-src`. Font deobfuscation needs Web Crypto,
+so the reader must run in a secure context (https, or localhost in development).
+
+## 3. Messages
+
+Host → reader:
+
+| type | fields | effect |
+|---|---|---|
+| `open` | `book: { bookId, fileId, title, format, engine, url, pages?: PageList, direction }`, `auth?: { header: string }`, `locator?: Locator`, `settings: ReaderSettings`, `annotations: Annotation[]`, `serverProgress?: Progress`, `device: { platform: "web" \| "ios", safeArea: {top,bottom,left,right}, systemDark: boolean }` | load and show the book at `locator`; if `serverProgress` is newer than `locator` the reader asks before jumping |
+| `settings` | `settings: ReaderSettings` | apply (theme, font, layout, turn mode) without losing position |
+| `goto` | `target: Locator \| { href: string } \| { fraction: number }` | navigate |
+| `turn` | `dir: "next" \| "prev"` | turn a page (volume keys, keyboard on web) |
+| `search` | `query: string` | start an in-book search (results stream back) |
+| `annotations` | `annotations: Annotation[]` | replace the annotation set (after a sync) |
+| `annotationSaved` | `replyTo, annotation: Annotation` | answer to `annotationCreate` / `annotationUpdate` |
+| `progressRemote` | `progress: Progress` | another device moved on (from SSE); the reader shows the 跳转 prompt |
+| `appearance` | `systemDark: boolean, safeArea` | system theme / insets changed |
+| `toast` | `title, body?, error?` | show a toast inside the reader (host results such as 保存失败) |
+| `close` | — | flush and emit `closed` |
+
+`open.override` (optional) is the book's stored override; when it has keys besides `comic` the settings panel
+shows 「仅对本书生效」 switched on.
+
+Reader → host:
+
+| type | fields | host does |
+|---|---|---|
+| `ready` | `version: string` | send `open` |
+| `loaded` | `toc: TocItem[], meta: { title, authors, language }, pageCount?: number` | — |
+| `relocate` | `locator: Locator, percentage: number, chapter: string \| null, page: { current, total } \| null` | save progress (`PUT /api/books/{id}/progress`, debounced 2 s, and on `closed`). Sent only once the position has moved away from where the book opened (opening is not reading: an unread book stays 未读). `percentage` is where the page on screen starts (1 on the last page) |
+| `settingsChanged` | `settings: ReaderSettings, scope: "global" \| "book", changed: Partial<ReaderSettings>` | merge `changed` into the global settings (`PUT /api/me/reader-settings`) or into the book's override (`PUT /api/books/{id}/reader-settings`) |
+| `annotationCreate` | `id, annotation: Omit<Annotation,"id"…>` | `POST /api/books/{id}/annotations`, answer `annotationSaved` |
+| `annotationUpdate` | `id, annotationId, patch` | `PATCH /api/annotations/{id}`, answer `annotationSaved` |
+| `annotationDelete` | `annotationId` | `DELETE /api/annotations/{id}` |
+| `finished` | — | sent when the reader turns onto the last page, or turns forward on it (a book that fits on its first screen); never on open. Host: save progress now with `finished: true` (`PUT /api/books/{id}/progress`, this device, last `relocate`), so the host's own `progress.updated` is not taken for another device |
+| `cover` | `dataUrl: string` (PNG, PDF page 1) | `PUT /api/books/{id}/cover?source=client` once |
+| `haptic` | `style: "light" \| "medium" \| "selection" \| "success" \| "warning"` | app: haptics |
+| `brightness` | `value: number \| null` (0..1, null = system) | app: set / restore screen brightness |
+| `keepAwake` | `on: boolean` | app: keep-awake |
+| `menu` | `visible: boolean` | app: show/hide status bar and home indicator |
+| `link` | `url: string` | open external link (system browser) |
+| `openBook` | `bookId: number` | open that book (「继续阅读下一本」 on the comic end page, from `open.book.next`) |
+| `error` | `code, message` | log; the reader already shows the error with an action |
+| `turnFallback` | `from: TurnMode, to: TurnMode, reason` | log; the reader already toasted「此设备不支持翻页动画，已切换为无动画翻页」and sent `settingsChanged` |
+| `closed` | — | navigate back |
+
+`TocItem = { label: string, href: string, level: number, children?: TocItem[] }`;
+`PageList = { count: number, url: (template) "/api/files/12/pages/{index}" | pages: { index, url }[] }`.
+
+## 4. Settings model
+
+```ts
+ReaderSettings = {
+  theme: "day" | "sepia" | "night" | "black",     // 白天 / 护眼 / 夜间 / 纯黑
+  followSystem: boolean,                          // true: dayTheme in light mode, nightTheme in dark mode
+  dayTheme: "day" | "sepia", nightTheme: "night" | "black",
+  fontFamily: "system" | "serif" | "sans" | "kai" | "fangsong",   // 系统 / 宋体 / 黑体 / 楷体 / 仿宋 (system fonts only; a family the device lacks is dimmed and the panel says so)
+  fontSize: number,        // px, 12–40, default 19
+  lineHeight: number,      // 1.2–2.6, default 1.8
+  paragraphSpacing: number,// em, 0–2, default 0.6
+  letterSpacing: number,   // em, 0–0.2, default 0.02
+  marginX: number,         // px, 0–64, default 24
+  marginY: number,         // px, 0–80, default 32
+  textAlign: "justify" | "start",
+  textIndent: boolean,     // 首行缩进 2em
+  publisherStyles: boolean,// keep the book's own CSS (fonts, colours) where it doesn't fight the theme
+  turnMode: "curl" | "slide" | "cover" | "none" | "scroll",       // 仿真 / 滑动 / 覆盖 / 无动画 / 上下滚动
+  tapZones: TapAction[],   // 9 zones, row-major 3×3; default [prev,menu,next, prev,menu,next, prev,menu,next]
+  brightness: number | null, // 0..1, null = follow system
+  keepAwake: boolean,
+  footer: { page: boolean, progress: boolean, clock: boolean, chapter: boolean },
+  comic: {
+    mode: "single" | "double" | "webtoon",
+    direction: "ltr" | "rtl",
+    fit: "screen" | "width" | "height" | "original",
+    coverAlone: boolean,   // double page: first page on its own
+    turnMode: "curl" | "slide" | "none",
+    preload: number,       // pages ahead, default 3 (1 behind)
+    webtoonGap: number     // px between pages in webtoon mode
+  }
+}
+TapAction = "prev" | "next" | "menu" | "none"
+```
+
+Global settings live at `/api/me/reader-settings`; per-book overrides (`Partial<ReaderSettings>`) at
+`/api/books/{id}/reader-settings`. The reader's settings panel has 「仅对本书生效」; the host merges
+`{...global, ...override}` before `open` (shallow: `comic` and `footer` are replaced as a whole). For comics the
+reader saves mode/direction changes to the book's override automatically, because comics differ.
+`settingsChanged.changed` carries only the changed top-level keys, so a global change never copies a book's
+override into the global settings.
+
+Themes (colours defined once in `reader/src/themes.ts`): 白天 `#FFFFFF/#1F1F1F`, 护眼 `#F4ECD8/#3B3127`,
+夜间 `#1C1C1E/#C8C8C8`, 纯黑 `#000000/#A8A8A8`; links and highlights adapt per theme.
+
+## 5. Page-turn modes
+
+| Mode | Text books (foliate paginator) | Comics / PDF (bitmaps) |
+|---|---|---|
+| 仿真 `curl` | View Transitions: `document.startViewTransition` runs `next()`/`prev()`; long "holder" animations keep the transition open while the finger moves, and their keyframes are rewritten per frame. Forward: the old snapshot is clipped to the flat part of the page and the live next page shows where the page is lifted; backward: the live previous page is the turning layer. The flap (back of paper with curvature shading) and shadows are drawn on the `.fx` canvas, which has its own transition name so its live layer sits on top. Cancel = animate back, `prev()`/`next()` under the full snapshot, end. Flap back is plain paper. | Canvas2D curl with the real mirrored back of the page (washed out), current and target screens composed from the decoded bitmaps. The curl hinges on the edges of the turning spread when it fits the screen. |
+| 滑动 `slide` | View Transitions, both layers translate with the finger | canvas |
+| 覆盖 `cover` | View Transitions, the old page slides off over the new one (backward: the new one slides in over) | — (comics offer 仿真 / 滑动 / 无) |
+| 无动画 `none` | `next()` on release (same commit rule as the other modes); taps turn at once | same |
+| 上下滚动 `scroll` | paginator `flow=scrolled`, continuous across chapters | webtoon list (comic mode) |
+
+All drag modes follow the finger, commit past 22 % of the width or on a fling (> 0.3 px/ms), cancel otherwise
+(a fling back cancels), with a light haptic at the commit threshold. A drag starts when the finger moves mostly
+sideways; in 仿真 a drag that starts in a page corner (outer 30 % of the width, top/bottom 25 %) may also pull
+diagonally, up to about 70° off horizontal, like lifting a paper corner. Touch drags start anywhere; mouse drags
+turn only when they start in the outer 16 % of the page and off the text (a drag that starts on text selects it); a
+long press never turns. The reader chrome (bars, brightness dim) stays above the turning page during a turn.
+Text books lay each section out from a new spread (a chapter never shares a spread with the previous chapter's
+tail; the book's own spine page-spread properties win), and the page counter counts a chapter's own pages.
+Tap zones, keys (←/→, PageUp/PageDown, space, ↑/↓) and the mouse wheel turn pages with the same animation.
+Text page turns need View Transitions (Safari/WKWebView 18+, Chrome 111+): without them the reader switches the
+text turn mode to `none`, saves that, toasts「此设备不支持翻页动画，已切换为无动画翻页」and sends `turnFallback`. Comics
+never need it. Nothing changes silently. The app's minimum iOS is 18.
+
+## 6. Comic mode
+
+- Opens when `book.engine` is `comic` (or `pdf`, which uses the same viewer with PDF.js page rendering).
+- **single** — one page per screen, paged LTR or RTL (RTL swaps tap zones and swipe direction). Comics use the
+  漫画 → 方向 setting (seeded from the book's reading direction); PDFs turn in the book's own direction.
+- **PDF** — PDF.js from `./pdf/` with `cmaps/`, `standard_fonts/` and `wasm/` (JBIG2, JPEG 2000 and ICC decoders:
+  scanned books need them; the reader CSP allows `'wasm-unsafe-eval'` for them).
+- **double** — two pages side by side in landscape or on wide screens, `coverAlone` keeps page 1 single; wide
+  pages (width > height) are shown alone.
+- **webtoon** — virtualised vertical list, only ±N pages mounted, `webtoonGap` between pages, zoom keeps the
+  scroll position.
+- Zoom: pinch and double-tap (2×), pan while zoomed; page turns are disabled while zoomed.
+- Preload: `preload` pages ahead and two behind are fetched and decoded; decoded pages far from the position
+  are released (webtoon keeps the boxes' heights). At the end the reader shows an end page with the next book in
+  the series from `open.book.next` (「继续阅读下一本」 → `openBook`), if any.
+- Progress locator: `{ type: "page", page, pages, fraction }`.
+- Online reading (before download): the host passes `book.pages.pages` with source page URLs; progress is not
+  saved for books that are not in a library.
+
+## 7. Development
+
+`cd reader && npm run dev` serves a test page (`dev.html`) that acts as a host without any server: it opens the
+sample files of `scripts/sample-library.sh` (served at `/sample`, PDF.js at `/pdf`) or a local file, answers
+annotation requests in memory and keeps settings and progress in `localStorage`. `?book=<n>` opens a sample
+directly, `?bare=1` hides the toolbar, `window.devHost.log` holds every message for automated checks.
+Unit tests (`npm test`, vitest) cover `curlGeometry`, the turn motion, theme selection and the protocol guards.
+Manual checks after changes: open an EPUB / PDF / CBZ / RTL CBZ, drag and tap every turn mode with mouse and
+touch, highlight + note + bookmark, search, change theme and font, webtoon scroll and zoom.

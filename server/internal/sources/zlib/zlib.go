@@ -1,0 +1,776 @@
+// Package zlib is the Z-Library source, using the site's JSON "eapi" (the same API the official apps use).
+//
+// Z-Library sits behind DiamWall, which rejects non-browser TLS/HTTP2 fingerprints (Go net/http and curl
+// get HTTP 517). A Chrome fingerprint (bogdanfinn/tls-client, profile matching our User-Agent) passes
+// without any browser: the first request gets a 307 to the same URL with a __diamwall cookie, which is
+// followed once with the cookie. Flow (docs/SOURCES.md "zlib"):
+//
+//	POST /eapi/user/login        form email,password → user.id + user.remix_userkey (cookies remix_userid/remix_userkey)
+//	POST /eapi/book/search       form message,page,limit,extensions[],languages[] → books[]
+//	GET  /eapi/book/{id}/{hash}  → book (detail)
+//	GET  /eapi/book/{id}/{hash}/file → file.downloadLink (CDN, fetched with a plain proxy-aware client)
+//	GET  /eapi/user/profile      → downloads_today / downloads_limit (status)
+//
+// Credentials (ZLIB_EMAIL/ZLIB_PASSWORD) are read from ZLIB_ENV_FILE at login time, never stored or logged.
+// A challenge page (513/517/DiamWall) is reported as source_needs_verification with no retry loop.
+package zlib
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"bookhub/internal/config"
+	"bookhub/internal/model"
+	"bookhub/internal/sources/cookiestore"
+	"bookhub/internal/sources/httpx"
+	"bookhub/internal/sources/solver"
+	"bookhub/internal/sources/srcutil"
+)
+
+const (
+	ID   = "zlib"
+	name = "Z-Library"
+
+	userIDCookie  = "remix_userid"
+	userKeyCookie = "remix_userkey"
+
+	// userAgent must match a profile in httpx.chromeProfiles (Chrome 146 → chrome_146).
+	userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36"
+	pageSize  = 25
+)
+
+var defaultMirrors = []string{"https://zh.z-library.sk", "https://z-library.sk"}
+
+// Deps is what the registry hands the source.
+type Deps struct {
+	Config   *config.Config
+	Store    model.SourceStore
+	Dir      string // data/sources/zlib (cookies.json, 0600)
+	OnStatus func(model.SourceStatus)
+	Log      *slog.Logger
+	// Solver is an optional hook kept for registry compatibility. The EAPI path never calls it:
+	// the Chrome TLS fingerprint passes DiamWall without a browser (docs/SOURCES.md "zlib").
+	Solver solver.Solver
+}
+
+type Source struct {
+	d        Deps
+	settings *srcutil.Settings
+	mirrors  *srcutil.Mirrors
+	jar      *cookiestore.Jar
+	cdn      *http.Client
+
+	mu      sync.Mutex
+	browser *httpx.Browser
+	profile *profile
+	lastErr string
+}
+
+type profile struct {
+	Today int
+	Limit int
+	At    time.Time
+}
+
+func New(d Deps) (*Source, error) {
+	jar, err := cookiestore.Open(filepath.Join(d.Dir, "cookies.json"))
+	if err != nil {
+		return nil, fmt.Errorf("zlib cookies: %w", err)
+	}
+	st := srcutil.LoadSettings(context.Background(), d.Store, ID)
+	return &Source{d: d, settings: st, jar: jar,
+		mirrors: srcutil.NewMirrors(d.Config.ZlibMirrors, defaultMirrors, st),
+		cdn:     httpx.Plain(d.Config, ID, 0)}, nil
+}
+
+func (s *Source) Info() model.SourceInfo {
+	hosts := []string{}
+	for _, m := range s.mirrors.List() {
+		hosts = append(hosts, strings.TrimPrefix(m, "https://"))
+	}
+	return model.SourceInfo{
+		ID: ID, Name: name, Kind: model.KindEbook, Version: "1", Hosts: hosts,
+		Caps: model.SourceCaps{Search: true, Login: true, Download: true},
+		Filters: []model.SourceFilter{
+			{Key: "extensions", Label: "格式", Type: "multi", Options: opts("epub", "EPUB", "pdf", "PDF", "mobi", "MOBI", "azw3", "AZW3", "fb2", "FB2", "txt", "TXT")},
+			{Key: "languages", Label: "语言", Type: "multi", Options: opts("chinese", "中文", "english", "英文", "japanese", "日文")},
+			{Key: "yearFrom", Label: "起始年份", Type: "number"},
+			{Key: "yearTo", Label: "截止年份", Type: "number"},
+		},
+	}
+}
+
+func opts(kv ...string) []model.Option {
+	out := make([]model.Option, 0, len(kv)/2)
+	for i := 0; i+1 < len(kv); i += 2 {
+		out = append(out, model.Option{Value: kv[i], Label: kv[i+1]})
+	}
+	return out
+}
+
+func (s *Source) base() string { return s.mirrors.Current() }
+
+// cookieDomain is ".z-library.sk" for "https://zh.z-library.sk".
+func (s *Source) cookieDomain() string {
+	h := hostOf(s.base())
+	if parts := strings.Split(h, "."); len(parts) > 2 {
+		h = strings.Join(parts[len(parts)-2:], ".")
+	}
+	return "." + h
+}
+
+func hostOf(base string) string {
+	u, err := url.Parse(base)
+	if err != nil {
+		return ""
+	}
+	return u.Hostname()
+}
+
+// ---------- status, settings, actions ----------
+
+func (s *Source) credentials() (email, password string, err error) {
+	path := s.d.Config.ZlibEnvFile
+	if path == "" {
+		return "", "", errors.New("ZLIB_ENV_FILE not set")
+	}
+	vals, err := config.ReadEnvFile(path)
+	if err != nil {
+		return "", "", fmt.Errorf("read ZLIB_ENV_FILE: %w", err)
+	}
+	if vals["ZLIB_EMAIL"] == "" || vals["ZLIB_PASSWORD"] == "" {
+		return "", "", errors.New("ZLIB_EMAIL / ZLIB_PASSWORD missing in ZLIB_ENV_FILE")
+	}
+	return vals["ZLIB_EMAIL"], vals["ZLIB_PASSWORD"], nil
+}
+
+func (s *Source) Status(ctx context.Context) model.SourceStatus {
+	s.mu.Lock()
+	lastErr, prof := s.lastErr, s.profile
+	s.mu.Unlock()
+	details := s.mirrors.Details()
+	key, loggedIn := s.jar.Get(userKeyCookie)
+	if loggedIn {
+		v := "已登录"
+		if !key.Expires.IsZero() {
+			v += "（有效至 " + key.Expires.Local().Format("2006-01-02") + "）"
+		}
+		details = append(details, model.LabelValue{Label: "登录状态", Value: v})
+	} else {
+		details = append(details, model.LabelValue{Label: "登录状态", Value: "未登录"})
+	}
+	if prof != nil && prof.Limit > 0 && time.Since(prof.At) < 24*time.Hour {
+		details = append(details, model.LabelValue{Label: "今日下载", Value: fmt.Sprintf("%d/%d", prof.Today, prof.Limit)})
+	}
+	_, _, credErr := s.credentials()
+	var st model.SourceStatus
+	switch {
+	case credErr != nil:
+		st = srcutil.Status(model.SourceNeedsSetup, "未配置 Z-Library 账号（ZLIB_ENV_FILE）", details, srcutil.ActCheck)
+	case lastErr != "":
+		st = srcutil.Status(model.SourceError, lastErr, details, srcutil.ActCheck, srcutil.ActLogin)
+	case !loggedIn:
+		// credentials are configured and the first use logs in: nothing for the user to do, so the state is ok
+		st = srcutil.Status(model.SourceOK, "还未登录，第一次使用时自动登录", details, srcutil.ActLogin, srcutil.ActCheck)
+	default:
+		st = srcutil.Status(model.SourceOK, "", details, srcutil.ActCheck, srcutil.ActLogout)
+	}
+	st.CheckedAt = s.mirrors.CheckedAt()
+	return st
+}
+
+func (s *Source) Settings() []model.SourceSetting {
+	state := "未设置"
+	if _, _, err := s.credentials(); err == nil {
+		state = "已设置"
+	}
+	return []model.SourceSetting{
+		s.mirrors.Setting(),
+		{Key: "account", Label: "账号", Type: "text", Value: &state, Help: "账号从服务器的 ZLIB_ENV_FILE 读取，不保存在书库里"},
+	}
+}
+
+func (s *Source) ApplySettings(values map[string]*string) error {
+	for k := range values {
+		if k != "mirror" {
+			return model.Errorf(model.CodeBadRequest, "不能修改设置：%s", k)
+		}
+	}
+	if err := s.settings.Apply(context.Background(), values); err != nil {
+		return err
+	}
+	s.publish()
+	return nil
+}
+
+func (s *Source) publish() {
+	if s.d.OnStatus != nil {
+		s.d.OnStatus(s.Status(context.Background()))
+	}
+}
+
+func (s *Source) RunAction(ctx context.Context, action string) (model.SourceStatus, error) {
+	var err error
+	switch action {
+	case "login":
+		err = s.login(ctx)
+		if err == nil {
+			err = s.refreshProfile(ctx)
+		}
+	case "logout":
+		err = s.jar.Delete(userIDCookie, userKeyCookie)
+		s.mu.Lock()
+		s.profile = nil
+		s.mu.Unlock()
+	case "check", "verify": // verify = the action attached to challenge errors; a check is the honest re-test
+		// Probe every mirror through the Chrome-fingerprinted client: a JSON answer from the eapi
+		// means DiamWall let us through.
+		err = s.mirrors.Check(ctx, func(ctx context.Context, base string) error {
+			var out struct {
+				Success int `json:"success"`
+			}
+			return s.call(ctx, base, http.MethodGet, "/eapi/info/languages", nil, &out)
+		})
+		if err == nil {
+			s.setErr("")
+			if _, ok := s.jar.Get(userKeyCookie); ok {
+				err = s.refreshProfile(ctx)
+			}
+		}
+	default:
+		return model.SourceStatus{}, srcutil.UnknownAction(action)
+	}
+	s.publish()
+	if err != nil {
+		return model.SourceStatus{}, s.fail("action "+action, err)
+	}
+	return s.Status(ctx), nil
+}
+
+func (s *Source) setErr(msg string) {
+	s.mu.Lock()
+	s.lastErr = msg
+	s.mu.Unlock()
+}
+
+// fail logs the technical cause and returns the user error.
+func (s *Source) fail(op string, err error) error {
+	ue := httpx.NetError(name, err)
+	s.d.Log.Warn("zlib failed", "op", op, "code", ue.Code, "err", err)
+	return ue
+}
+
+// ---------- transport ----------
+
+func (s *Source) client() (*httpx.Browser, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.browser != nil {
+		return s.browser, nil
+	}
+	b, err := httpx.NewBrowser(s.d.Config.ProxyURL(ID), map[string]string{"User-Agent": userAgent}, s.jar, 60*time.Second)
+	if err != nil {
+		return nil, err
+	}
+	s.browser = b
+	return b, nil
+}
+
+var challengeRE = regexp.MustCompile(`DiamWall|Verifying your browser|Just a moment|cf-challenge`)
+
+// isChallenge follows ebook-client's looksLikeChallenge.
+func isChallenge(status int, body []byte) bool {
+	if status == 513 || status == 517 {
+		return true
+	}
+	head := body
+	if len(head) > 2000 {
+		head = head[:2000]
+	}
+	return challengeRE.Match(head)
+}
+
+// call performs one eapi request against base and decodes the JSON answer into out. DiamWall's 307
+// cookie bootstrap (Location = same URL) is followed once.
+func (s *Source) call(ctx context.Context, base, method, path string, form url.Values, out any) error {
+	b, err := s.client()
+	if err != nil {
+		return err
+	}
+	full := base + path
+	send := func() (*httpx.Response, []byte, error) {
+		var body io.Reader
+		extra := map[string]string{"Accept": "application/json, text/javascript, */*; q=0.01"}
+		if form != nil {
+			body = strings.NewReader(form.Encode())
+			extra["Content-Type"] = "application/x-www-form-urlencoded"
+		}
+		if id, ok := s.jar.Get(userIDCookie); ok {
+			if key, ok := s.jar.Get(userKeyCookie); ok {
+				extra["remix-userid"], extra["remix-userkey"] = id.Value, key.Value
+			}
+		}
+		resp, err := b.Do(ctx, method, full, body, httpx.XHR, extra)
+		if err != nil {
+			return nil, nil, err
+		}
+		defer resp.Body.Close()
+		data, err := httpx.ReadAll(resp.Body, httpx.MaxPage)
+		return resp, data, err
+	}
+	resp, data, err := send()
+	if err != nil {
+		return err
+	}
+	if resp.Status == http.StatusTemporaryRedirect && sameURL(resp.Header.Get("Location"), full) {
+		if resp, data, err = send(); err != nil {
+			return err
+		}
+	}
+	if isChallenge(resp.Status, data) || resp.Status == http.StatusTemporaryRedirect {
+		s.setErr("Z-Library 防护拦截了请求")
+		return model.Errorf(model.CodeSourceVerification, "Z-Library 防护拦截了请求（HTTP %d），可在来源页“检测连接”或换镜像", resp.Status).
+			WithAction(model.ActionVerify, "检测连接").Wrap(fmt.Errorf("challenge: HTTP %d %s", resp.Status, httpx.Snippet(data)))
+	}
+	// The eapi answers application errors as HTTP 400 with {"success":0,"error":"…"}; decode those too.
+	isJSON := strings.Contains(resp.Header.Get("Content-Type"), "json") || len(data) > 0 && data[0] == '{'
+	if resp.Status != http.StatusOK && !(resp.Status == http.StatusBadRequest && isJSON) {
+		return &httpx.StatusError{URL: path, Status: resp.Status, Snippet: httpx.Snippet(data)}
+	}
+	if err := json.Unmarshal(data, out); err != nil {
+		return fmt.Errorf("zlib %s: bad JSON: %w (%s)", path, err, httpx.Snippet(data))
+	}
+	return nil
+}
+
+func sameURL(loc, full string) bool {
+	if loc == "" {
+		return false
+	}
+	lu, err1 := url.Parse(loc)
+	fu, err2 := url.Parse(full)
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	lu = fu.ResolveReference(lu)
+	return lu.Path == fu.Path && lu.Host == fu.Host
+}
+
+// apiError is the {success:0, error:"..."} shape.
+type apiResult struct {
+	Success int             `json:"success"`
+	Error   json.RawMessage `json:"error"`
+	Errors  json.RawMessage `json:"errors"`
+}
+
+func (r apiResult) message() string {
+	for _, raw := range []json.RawMessage{r.Error, r.Errors} {
+		if len(raw) == 0 || string(raw) == "null" || string(raw) == "[]" || string(raw) == `""` {
+			continue
+		}
+		var str string
+		if json.Unmarshal(raw, &str) == nil {
+			return str
+		}
+		var list []any
+		if json.Unmarshal(raw, &list) == nil && len(list) > 0 {
+			if m, ok := list[0].(map[string]any); ok {
+				if msg, ok := m["message"].(string); ok {
+					return msg
+				}
+			}
+			return fmt.Sprint(list[0])
+		}
+		return strings.Trim(string(raw), `"{}[]`)
+	}
+	return ""
+}
+
+// ---------- login / profile ----------
+
+var loginMu sync.Mutex
+
+func (s *Source) login(ctx context.Context) error {
+	loginMu.Lock()
+	defer loginMu.Unlock()
+	email, password, err := s.credentials()
+	if err != nil {
+		return model.Errorf(model.CodeSourceLogin, "未配置 Z-Library 账号（ZLIB_ENV_FILE）").WithAction(model.ActionSettings, "打开设置").Wrap(err)
+	}
+	var out struct {
+		apiResult
+		User struct {
+			ID             json.Number `json:"id"`
+			RemixUserkey   string      `json:"remix_userkey"`
+			DownloadsToday int         `json:"downloads_today"`
+			DownloadsLimit int         `json:"downloads_limit"`
+		} `json:"user"`
+	}
+	if err := s.call(ctx, s.base(), http.MethodPost, "/eapi/user/login", url.Values{"email": {email}, "password": {password}}, &out); err != nil {
+		return err
+	}
+	if out.Success != 1 || out.User.ID == "" || out.User.RemixUserkey == "" {
+		msg := out.message()
+		if msg == "" {
+			msg = "没有返回会话"
+		}
+		s.setErr("Z-Library 登录失败")
+		return model.Errorf(model.CodeSourceLogin, "Z-Library 登录失败：%s", msg).WithAction(model.ActionLogin, "重新登录")
+	}
+	exp := time.Now().Add(42 * 24 * time.Hour)
+	dom := s.cookieDomain()
+	if err := s.jar.Merge([]cookiestore.Cookie{
+		{Name: userIDCookie, Value: out.User.ID.String(), Domain: dom, Path: "/", Expires: exp, Secure: true},
+		{Name: userKeyCookie, Value: out.User.RemixUserkey, Domain: dom, Path: "/", Expires: exp, Secure: true},
+	}); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	s.profile = &profile{Today: out.User.DownloadsToday, Limit: out.User.DownloadsLimit, At: time.Now()}
+	s.lastErr = ""
+	s.mu.Unlock()
+	s.d.Log.Info("zlib logged in", "mirror", s.base())
+	return nil
+}
+
+// ensureLogin logs in when no session cookie exists (an explicit, logged precondition of every call).
+func (s *Source) ensureLogin(ctx context.Context) error {
+	if _, ok := s.jar.Get(userKeyCookie); ok {
+		return nil
+	}
+	s.d.Log.Info("zlib logging in", "reason", "no session")
+	err := s.login(ctx)
+	s.publish()
+	return err
+}
+
+func (s *Source) refreshProfile(ctx context.Context) error {
+	var out struct {
+		apiResult
+		User struct {
+			DownloadsToday int `json:"downloads_today"`
+			DownloadsLimit int `json:"downloads_limit"`
+		} `json:"user"`
+	}
+	if err := s.call(ctx, s.base(), http.MethodGet, "/eapi/user/profile", nil, &out); err != nil {
+		return err
+	}
+	if out.Success != 1 {
+		return s.loggedOut(out.message())
+	}
+	s.mu.Lock()
+	s.profile = &profile{Today: out.User.DownloadsToday, Limit: out.User.DownloadsLimit, At: time.Now()}
+	s.mu.Unlock()
+	return nil
+}
+
+// loggedOut drops the session after the API reported it invalid.
+func (s *Source) loggedOut(msg string) error {
+	_ = s.jar.Delete(userIDCookie, userKeyCookie)
+	s.publish()
+	return model.Errorf(model.CodeSourceLogin, "Z-Library 登录已失效").WithAction(model.ActionLogin, "重新登录").Wrap(errors.New(msg))
+}
+
+// ---------- search / detail / fetch ----------
+
+// book is the eapi book record.
+type book struct {
+	ID             json.Number `json:"id"`
+	Hash           string      `json:"hash"`
+	Title          string      `json:"title"`
+	Author         string      `json:"author"`
+	Year           json.Number `json:"year"`
+	Language       string      `json:"language"`
+	Publisher      string      `json:"publisher"`
+	Extension      string      `json:"extension"`
+	Filesize       json.Number `json:"filesize"`
+	FilesizeString string      `json:"filesizeString"`
+	Cover          string      `json:"cover"`
+	Description    string      `json:"description"`
+	Identifier     string      `json:"identifier"` // ISBNs, comma separated
+	Pages          json.Number `json:"pages"`
+	Series         string      `json:"series"`
+	Edition        string      `json:"edition"`
+	Href           string      `json:"href"`
+	MD5            string      `json:"md5"`
+}
+
+type searchResp struct {
+	apiResult
+	Books      []book `json:"books"`
+	Pagination struct {
+		TotalItems int `json:"total_items"`
+		TotalPages int `json:"total_pages"`
+	} `json:"pagination"`
+}
+
+type bookResp struct {
+	apiResult
+	Book book `json:"book"`
+}
+
+type fileResp struct {
+	apiResult
+	File struct {
+		DownloadLink string `json:"downloadLink"`
+		Description  string `json:"description"`
+		Author       string `json:"author"`
+		Extension    string `json:"extension"`
+	} `json:"file"`
+}
+
+// pageFrom maps a search answer to a SourcePage.
+func (s *Source) pageFrom(out searchResp, page int) *model.SourcePage {
+	res := &model.SourcePage{Items: make([]model.SourceItem, 0, len(out.Books)), Page: page}
+	for _, b := range out.Books {
+		if b.ID.String() == "" || b.Hash == "" || strings.TrimSpace(b.Title) == "" {
+			continue
+		}
+		res.Items = append(res.Items, s.toItem(b))
+	}
+	if out.Pagination.TotalPages > 0 {
+		res.HasMore = page < out.Pagination.TotalPages
+		if out.Pagination.TotalItems > 0 {
+			t := out.Pagination.TotalItems
+			res.Total = &t
+		}
+	} else {
+		res.HasMore = len(out.Books) >= pageSize
+	}
+	return res
+}
+
+var (
+	hashRE = regexp.MustCompile(`^[A-Za-z0-9]+$`)
+	isbnRE = regexp.MustCompile(`^(97[89]\d{10}|\d{9}[\dXx])$`)
+)
+
+// itemID is "{id}-{hash}" (both URL-safe).
+func itemID(b book) string { return b.ID.String() + "-" + b.Hash }
+
+func splitItemID(id string) (string, string, bool) {
+	a, h, ok := strings.Cut(id, "-")
+	if !ok || a == "" || !hashRE.MatchString(a) || !hashRE.MatchString(h) {
+		return "", "", false
+	}
+	return a, h, true
+}
+
+func (s *Source) toItem(b book) model.SourceItem {
+	size, _ := b.Filesize.Int64()
+	ext := strings.ToLower(b.Extension)
+	it := model.SourceItem{
+		SourceID: ID, ID: itemID(b), Kind: model.KindEbook, Title: strings.TrimSpace(b.Title),
+		Authors: splitAuthors(b.Author), Year: srcutil.Int(b.Year.String()), Language: srcutil.Str(b.Language),
+		Publisher: srcutil.Str(b.Publisher), Formats: []string{}, Size: srcutil.I64(size), Tags: []string{},
+		Description: srcutil.Str(b.Description),
+		URL:         srcutil.Str(s.base() + "/book/" + b.ID.String() + "/" + b.Hash),
+	}
+	if ext != "" {
+		it.Formats = []string{ext}
+	}
+	if strings.HasPrefix(b.Cover, "https://") && !strings.Contains(b.Cover, "cover-not-exists") {
+		c := b.Cover
+		it.CoverURL = &c
+	}
+	it.MD5 = strings.ToLower(b.MD5)
+	// identifier is "isbn13,isbn10,asin": take the first 13/10-digit ISBN.
+	for _, x := range strings.Split(b.Identifier, ",") {
+		if x = strings.TrimSpace(x); isbnRE.MatchString(x) {
+			it.ISBN = x
+			break
+		}
+	}
+	return it
+}
+
+func splitAuthors(s string) []string {
+	out := []string{}
+	for _, p := range strings.FieldsFunc(s, func(r rune) bool { return r == ';' || r == '；' }) {
+		for _, q := range strings.Split(p, ", ") {
+			if q = strings.TrimSpace(q); q != "" {
+				out = append(out, q)
+			}
+		}
+	}
+	return out
+}
+
+func (s *Source) Search(ctx context.Context, q model.Query) (*model.SourcePage, error) {
+	if strings.TrimSpace(q.Q) == "" {
+		return nil, model.Errorf(model.CodeBadRequest, "请输入关键词")
+	}
+	page := q.Page
+	if page < 1 {
+		page = 1
+	}
+	if err := s.ensureLogin(ctx); err != nil {
+		return nil, s.fail("login", err)
+	}
+	form := url.Values{"message": {strings.TrimSpace(q.Q)}, "page": {strconv.Itoa(page)}, "limit": {strconv.Itoa(pageSize)}}
+	for _, k := range []string{"extensions", "languages"} {
+		for _, x := range q.Filters[k] {
+			form.Add(k+"[]", x)
+		}
+	}
+	for _, k := range []string{"yearFrom", "yearTo"} {
+		if x := q.Filters[k]; len(x) > 0 && x[0] != "" {
+			form.Set(k, x[0])
+		}
+	}
+	var out searchResp
+	if err := s.call(ctx, s.base(), http.MethodPost, "/eapi/book/search", form, &out); err != nil {
+		return nil, s.fail("search", err)
+	}
+	if out.Success != 1 {
+		return nil, s.fail("search", model.Errorf(model.CodeSourceError, "Z-Library 搜索失败：%s", out.message()).WithAction(model.ActionRetry, "重试"))
+	}
+	res := s.pageFrom(out, page)
+	s.setErr("")
+	return res, nil
+}
+
+func (s *Source) Detail(ctx context.Context, id string) (*model.SourceDetail, error) {
+	bid, hash, ok := splitItemID(id)
+	if !ok {
+		return nil, srcutil.BadID()
+	}
+	if err := s.ensureLogin(ctx); err != nil {
+		return nil, s.fail("login", err)
+	}
+	var out bookResp
+	if err := s.call(ctx, s.base(), http.MethodGet, "/eapi/book/"+bid+"/"+hash, nil, &out); err != nil {
+		return nil, s.fail("detail", err)
+	}
+	if out.Success != 1 || out.Book.ID.String() == "" {
+		return nil, s.fail("detail", model.Errorf(model.CodeNotFound, "Z-Library 上没有这本书").Wrap(errors.New(out.message())))
+	}
+	return detailFrom(s.toItem(out.Book), out.Book), nil
+}
+
+func detailFrom(it model.SourceItem, b book) *model.SourceDetail {
+	d := &model.SourceDetail{SourceItem: it, Variants: []model.Variant{}, Chapters: []model.Chapter{}, Extra: []model.LabelValue{}}
+	add := func(label, v string) {
+		if v = strings.TrimSpace(v); v != "" && v != "0" {
+			d.Extra = append(d.Extra, model.LabelValue{Label: label, Value: v})
+		}
+	}
+	add("ISBN", b.Identifier)
+	add("页数", b.Pages.String())
+	add("丛书", b.Series)
+	add("版次", b.Edition)
+	size, _ := b.Filesize.Int64()
+	lang := ""
+	if it.Language != nil {
+		lang = *it.Language
+	}
+	// One file per Z-Library record. The variant id is the format (the file endpoint needs only id+hash).
+	format := strings.ToLower(b.Extension)
+	vid := format
+	if !srcutil.SafeID(vid) {
+		vid = "file"
+	}
+	d.Variants = append(d.Variants, model.Variant{ID: vid, Format: format, Size: srcutil.I64(size), Language: it.Language,
+		Label: srcutil.VariantLabel(format, size, lang)})
+	return d
+}
+
+func (s *Source) Fetch(ctx context.Context, id, variantID string) (*model.Download, error) {
+	bid, hash, ok := splitItemID(id)
+	if !ok {
+		return nil, srcutil.BadID()
+	}
+	if err := s.ensureLogin(ctx); err != nil {
+		return nil, s.fail("login", err)
+	}
+	var out fileResp
+	if err := s.call(ctx, s.base(), http.MethodGet, "/eapi/book/"+bid+"/"+hash+"/file", nil, &out); err != nil {
+		return nil, s.fail("download link", err)
+	}
+	if out.Success != 1 || out.File.DownloadLink == "" {
+		msg := out.message()
+		low := strings.ToLower(msg)
+		switch {
+		case strings.Contains(low, "limit") || strings.Contains(msg, "限制"):
+			_ = s.refreshProfile(ctx)
+			m := "Z-Library 今日下载次数已用完"
+			s.mu.Lock()
+			if s.profile != nil && s.profile.Limit > 0 {
+				m += fmt.Sprintf("（%d/%d）", s.profile.Today, s.profile.Limit)
+			}
+			s.mu.Unlock()
+			s.publish()
+			return nil, s.fail("download link", model.Errorf(model.CodeSourceLimit, "%s", m).Wrap(errors.New(msg)))
+		case strings.Contains(low, "log in") || strings.Contains(low, "login") || strings.Contains(low, "auth"):
+			return nil, s.fail("download link", s.loggedOut(msg))
+		}
+		if msg == "" {
+			msg = "没有下载链接"
+		}
+		return nil, s.fail("download link", model.Errorf(model.CodeSourceError, "Z-Library 未能给出下载链接：%s", msg).WithAction(model.ActionRetry, "重试"))
+	}
+	ext := strings.ToLower(out.File.Extension)
+	fn := strings.TrimSpace(out.File.Description)
+	if fn == "" {
+		fn = bid
+	}
+	if out.File.Author != "" {
+		fn += " (" + out.File.Author + ")"
+	}
+	if ext != "" {
+		fn += "." + ext
+	}
+	s.d.Log.Info("zlib download link resolved", "item", id, "cdn", hostOf(out.File.DownloadLink))
+	go func() { _ = s.refreshProfile(context.Background()); s.publish() }()
+	return s.cdnDownload(ctx, out.File.DownloadLink, sanitize(fn), ext)
+}
+
+func sanitize(fn string) string {
+	return strings.Map(func(r rune) rune {
+		if strings.ContainsRune(`/\?%*:|"<>`, r) || r < 32 {
+			return '_'
+		}
+		return r
+	}, fn)
+}
+
+// cdnDownload returns a Download over the CDN link (plain client, same User-Agent, Range resume).
+func (s *Source) cdnDownload(ctx context.Context, link, fn, ext string) (*model.Download, error) {
+	hdr := map[string]string{"User-Agent": userAgent}
+	return &model.Download{
+		Filename: fn, Format: ext, Size: -1,
+		Open: func(ctx context.Context, offset int64) (io.ReadCloser, int64, error) {
+			rc, total, resp, err := httpx.OpenRange(ctx, s.cdn, link, hdr, offset)
+			if err != nil {
+				return nil, -1, s.fail("cdn", err)
+			}
+			if ct := resp.Header.Get("Content-Type"); strings.HasPrefix(ct, "text/html") {
+				b, _ := httpx.ReadAll(rc, 64<<10)
+				rc.Close()
+				return nil, -1, s.fail("cdn", model.Errorf(model.CodeSourceError, "Z-Library 下载地址返回了网页而不是文件").
+					WithAction(model.ActionRetry, "重试").Wrap(errors.New(httpx.Snippet(b))))
+			}
+			return rc, total, nil
+		},
+	}, nil
+}
+
+var (
+	_ model.Source         = (*Source)(nil)
+	_ model.EbookFetcher   = (*Source)(nil)
+	_ model.StatusReporter = (*Source)(nil)
+	_ model.Configurable   = (*Source)(nil)
+	_ model.Actioner       = (*Source)(nil)
+)

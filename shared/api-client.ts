@@ -1,0 +1,245 @@
+// Typed client for docs/API.md, used by web and app (each passes its own base URL, token and fetch).
+// One function per endpoint; paths and shapes must match API.md exactly. SSE is in each client
+// (EventSource on web, streaming fetch in the app) and parses ServerEvent from api-types.ts.
+import type * as T from "./api-types";
+
+export interface ClientOptions {
+  baseUrl: string; // "" on web (same origin), "https://books.example.com" in the app
+  getToken?: () => string | null; // app: Bearer token; web: cookie (return null)
+  fetch?: typeof fetch;
+  onUnauthorized?: () => void;
+}
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: T.ErrorCode,
+    message: string,
+    public action?: T.ErrorAction,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+type Query = Record<string, string | number | boolean | undefined | null | string[]>;
+
+function qs(q?: Query): string {
+  if (!q) return "";
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(q)) {
+    if (v === undefined || v === null || v === "") continue;
+    if (Array.isArray(v)) v.forEach((x) => p.append(k, x));
+    else p.set(k, String(v));
+  }
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+
+const enc = encodeURIComponent;
+
+export function createApi(opts: ClientOptions) {
+  const f = opts.fetch ?? fetch;
+
+  function url(path: string, q?: Query) {
+    return opts.baseUrl + path + qs(q);
+  }
+
+  function headers(extra?: Record<string, string>): Record<string, string> {
+    const h: Record<string, string> = { ...extra };
+    const tok = opts.getToken?.();
+    if (tok) h.authorization = `Bearer ${tok}`;
+    return h;
+  }
+
+  async function req<R>(method: string, path: string, body?: unknown, q?: Query): Promise<R> {
+    const isForm = typeof FormData !== "undefined" && body instanceof FormData;
+    const res = await f(url(path, q), {
+      method,
+      headers: headers(body !== undefined && !isForm ? { "content-type": "application/json" } : undefined),
+      body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
+      credentials: "include",
+    });
+    if (res.status === 204) return undefined as R;
+    const text = await res.text();
+    const data = text ? JSON.parse(text) : undefined;
+    if (!res.ok) {
+      const e = (data as T.ApiErrorBody | undefined)?.error;
+      if (res.status === 401) opts.onUnauthorized?.();
+      throw new ApiError(res.status, e?.code ?? "internal", e?.message ?? `请求失败（${res.status}）`, e?.action);
+    }
+    return data as R;
+  }
+
+  const get = <R>(p: string, q?: Query) => req<R>("GET", p, undefined, q);
+  const post = <R>(p: string, b?: unknown, q?: Query) => req<R>("POST", p, b ?? {}, q);
+  const put = <R>(p: string, b?: unknown, q?: Query) => req<R>("PUT", p, b ?? {}, q);
+  const patch = <R>(p: string, b?: unknown) => req<R>("PATCH", p, b ?? {});
+  const del = <R = void>(p: string, b?: unknown, q?: Query) => req<R>("DELETE", p, b, q);
+
+  return {
+    /** Absolute URL for <img>, file links, the reader (adds nothing for auth: cookie on web, header in app). */
+    url,
+    authHeaders: () => headers(),
+
+    // 1. health and auth
+    health: () => get<T.Health>("/api/health"),
+    authState: () => get<{ setupRequired: boolean }>("/api/auth/state"),
+    setup: (username: string, password: string, device?: string) => post<T.LoginResult>("/api/auth/setup", { username, password, device }),
+    login: (username: string, password: string, device?: string) => post<T.LoginResult>("/api/auth/login", { username, password, device }),
+    logout: () => post<void>("/api/auth/logout"),
+    me: () => get<T.User>("/api/me"),
+    changePassword: (old: string, next: string) => put<void>("/api/me/password", { old, new: next }),
+    tokens: () => get<T.ApiToken[]>("/api/me/tokens"),
+    createToken: (name: string) => post<{ token: string; info: T.ApiToken }>("/api/me/tokens", { name }),
+    deleteToken: (id: T.Id) => del(`/api/me/tokens/${id}`),
+    kosyncAccount: () => get<{ username: string | null }>("/api/me/kosync"),
+    setKosyncAccount: (username: string, password: string) => put<void>("/api/me/kosync", { username, password }),
+    users: () => get<T.User[]>("/api/users"),
+    createUser: (username: string, password: string, role: T.User["role"]) => post<T.User>("/api/users", { username, password, role }),
+    deleteUser: (id: T.Id) => del(`/api/users/${id}`),
+
+    // 2. libraries
+    libraries: () => get<T.Library[]>("/api/libraries"),
+    formats: () => get<T.FormatInfo[]>("/api/formats"),
+    library: (id: T.Id) => get<T.Library>(`/api/libraries/${id}`),
+    createLibrary: (b: { name: string; kind: T.Kind; rootPath: string; watch?: boolean; autoImport?: boolean; namingPattern?: string }) =>
+      post<T.Library>("/api/libraries", b),
+    updateLibrary: (id: T.Id, b: Partial<Pick<T.Library, "name" | "watch" | "autoImport" | "namingPattern">>) => patch<T.Library>(`/api/libraries/${id}`, b),
+    deleteLibrary: (id: T.Id) => del(`/api/libraries/${id}`),
+    scanLibrary: (id: T.Id, full = false) => post<T.Task>(`/api/libraries/${id}/scan`, { full }),
+    dirs: (path?: string) => get<T.DirListing>("/api/fs/dirs", { path }),
+
+    // 3. books, series, people, tags, home, search
+    home: () => get<T.Home>("/api/home"),
+    search: (q: string, o: { library?: T.Id; kind?: T.Kind; limit?: number } = {}) => get<T.SearchResult>("/api/search", { q, ...o }),
+    books: (q: T.BookQuery = {}) => get<T.Paged<T.BookSummary>>("/api/books", q as Query),
+    book: (id: T.Id) => get<T.Book>(`/api/books/${id}`),
+    updateBook: (id: T.Id, b: T.BookPatch) => patch<T.Book>(`/api/books/${id}`, b),
+    deleteBook: (id: T.Id, files = false) => del(`/api/books/${id}`, undefined, { files }),
+    uploadCover: (id: T.Id, file: Blob | FormData, source: "upload" | "client" = "upload") => {
+      const fd = file instanceof FormData ? file : (() => { const d = new FormData(); d.append("file", file); return d; })();
+      return req<T.CoverRef>("PUT", `/api/books/${id}/cover`, fd, { source });
+    },
+    setCoverUrl: (id: T.Id, coverUrl: string) => put<T.CoverRef>(`/api/books/${id}/cover`, { url: coverUrl }),
+    resetCover: (id: T.Id) => del(`/api/books/${id}/cover`),
+    coverUrl: (c: T.CoverRef, w?: 160 | 320 | 640) => opts.baseUrl + c.url + (w ? `&w=${w}` : ""),
+    metadataSearch: (id: T.Id, b: { query?: string; providers?: string[] } = {}) => post<T.MetadataSearch>(`/api/books/${id}/metadata/search`, b),
+    metadataApply: (id: T.Id, b: { provider: string; candidateId: string; fields: T.MetadataField[] }) => post<T.Book>(`/api/books/${id}/metadata/apply`, b),
+    refreshBook: (id: T.Id) => post<T.Task>(`/api/books/${id}/refresh`),
+    metadataProviders: () => get<T.MetadataProviderInfo[]>("/api/metadata/providers"),
+    seriesList: (q: { library?: T.Id; kind?: T.Kind; person?: T.Id; tag?: string; sort?: "name" | "added" | "updated"; order?: "asc" | "desc"; offset?: number; limit?: number } = {}) =>
+      get<T.Paged<T.SeriesSummary>>("/api/series", q),
+    series: (id: T.Id) => get<T.Series>(`/api/series/${id}`),
+    updateSeries: (id: T.Id, b: Partial<Pick<T.Series, "name" | "sortName" | "originalName" | "description" | "status" | "totalCount" | "tags" | "lockedFields">>) =>
+      patch<T.Series>(`/api/series/${id}`, b),
+    checkSeriesUpdates: (id: T.Id) => post<T.Task>(`/api/series/${id}/check-updates`),
+    persons: (q: { role?: T.PersonRole; q?: string; offset?: number; limit?: number } = {}) => get<T.Paged<T.PersonSummary>>("/api/persons", q),
+    person: (id: T.Id) => get<T.Person>(`/api/persons/${id}`),
+    tags: () => get<T.TagCount[]>("/api/tags"),
+
+    // 4. collections
+    collections: () => get<T.Collection[]>("/api/collections"),
+    createCollection: (b: { name: string; kind: T.Collection["kind"]; shared?: boolean; rule?: T.SmartRule }) => post<T.Collection>("/api/collections", b),
+    updateCollection: (id: T.Id, b: { name?: string; shared?: boolean; rule?: T.SmartRule }) => patch<T.Collection>(`/api/collections/${id}`, b),
+    deleteCollection: (id: T.Id) => del(`/api/collections/${id}`),
+    addToCollection: (id: T.Id, bookIds: T.Id[]) => post<void>(`/api/collections/${id}/items`, { bookIds }),
+    removeFromCollection: (id: T.Id, bookIds: T.Id[]) => del(`/api/collections/${id}/items`, { bookIds }),
+    orderCollection: (id: T.Id, bookIds: T.Id[]) => put<void>(`/api/collections/${id}/order`, { bookIds }),
+
+    // 5. trash
+    trash: (q: { offset?: number; limit?: number } = {}) => get<T.Paged<T.BookSummary & { deletedAt: T.Time }>>("/api/trash", q),
+    restore: (bookId: T.Id) => post<T.BookSummary>(`/api/trash/${bookId}/restore`),
+    purgeTrash: (bookIds?: T.Id[]) => del("/api/trash", { bookIds }),
+
+    // 6. reading
+    fileContentUrl: (fileId: T.Id) => url(`/api/files/${fileId}/content`),
+    fileDownloadUrl: (fileId: T.Id) => url(`/api/files/${fileId}/download`),
+    filePages: (fileId: T.Id) => get<T.FilePages>(`/api/files/${fileId}/pages`),
+    pageUrlTemplate: (fileId: T.Id) => url(`/api/files/${fileId}/pages/{index}`),
+    progress: (bookId: T.Id) => get<T.Progress | null>(`/api/books/${bookId}/progress`),
+    saveProgress: (bookId: T.Id, b: T.ProgressPut) => put<T.ProgressPutResult>(`/api/books/${bookId}/progress`, b),
+    clearProgress: (bookId: T.Id) => del(`/api/books/${bookId}/progress`),
+    setFinished: (bookId: T.Id, finished: boolean) => post<T.Progress>(`/api/books/${bookId}/finished`, { finished }),
+    annotations: (bookId: T.Id) => get<T.Annotation[]>(`/api/books/${bookId}/annotations`),
+    createAnnotation: (bookId: T.Id, a: T.AnnotationInput) => post<T.Annotation>(`/api/books/${bookId}/annotations`, a),
+    updateAnnotation: (id: T.Id, p: T.AnnotationPatch) => patch<T.Annotation>(`/api/annotations/${id}`, p),
+    deleteAnnotation: (id: T.Id) => del(`/api/annotations/${id}`),
+    allAnnotations: (q: { offset?: number; limit?: number } = {}) => get<T.Paged<T.Annotation & { bookTitle: string }>>("/api/annotations", q),
+    // global is null until the user saves settings once: use DEFAULT_READER_SETTINGS (shared/reader-protocol.ts)
+    readerSettings: () => get<{ global: T.ReaderSettings | null; updatedAt: T.Time | null }>("/api/me/reader-settings"),
+    saveReaderSettings: (s: T.ReaderSettings) => put<void>("/api/me/reader-settings", s),
+    bookReaderSettings: (bookId: T.Id) => get<{ override: Partial<T.ReaderSettings> | null }>(`/api/books/${bookId}/reader-settings`),
+    saveBookReaderSettings: (bookId: T.Id, s: Partial<T.ReaderSettings>) => put<void>(`/api/books/${bookId}/reader-settings`, s),
+    clearBookReaderSettings: (bookId: T.Id) => del(`/api/books/${bookId}/reader-settings`),
+
+    // 7. sources
+    sources: () => get<T.SourceInfo[]>("/api/sources"),
+    source: (id: string) => get<T.SourceInfoWithSettings>(`/api/sources/${enc(id)}`),
+    saveSourceSettings: (id: string, values: Record<string, string | null>) => put<T.SourceInfo>(`/api/sources/${enc(id)}/settings`, { values }),
+    setSourceEnabled: (id: string, enabled: boolean) => post<T.SourceInfo>(`/api/sources/${enc(id)}/enabled`, { enabled }),
+    sourceAction: (id: string, actionId: string) => post<T.SourceStatus>(`/api/sources/${enc(id)}/actions/${enc(actionId)}`),
+    sourceSearch: (id: string, q: string, page = 1, filters: Record<string, string | string[]> = {}) =>
+      get<T.SourcePage>(`/api/sources/${enc(id)}/search`, { q, page, ...filters }),
+    sourceSections: (id: string) => get<T.ExploreSections>(`/api/sources/${enc(id)}/explore`),
+    sourceExplore: (id: string, sectionId: string, page = 1) => get<T.SourcePage>(`/api/sources/${enc(id)}/explore/${enc(sectionId)}`, { page }),
+    sourceItem: (id: string, itemId: string) => get<T.SourceDetail>(`/api/sources/${enc(id)}/items/${enc(itemId)}`),
+    chapterPages: (id: string, itemId: string, chapterId: string) =>
+      get<T.ChapterPages>(`/api/sources/${enc(id)}/items/${enc(itemId)}/chapters/${enc(chapterId)}/pages`),
+    installScript: (scriptUrl: string) => post<T.SourceInfo>("/api/sources/scripts", { url: scriptUrl }),
+    removeSource: (id: string) => del(`/api/sources/${enc(id)}`),
+
+    // 8. downloads, tasks, ingest
+    download: (b: T.DownloadRequest) => post<T.Task>("/api/downloads", b),
+    tasks: (q: { state?: "active" | "recent"; kind?: T.TaskKind; limit?: number } = {}) => get<T.Task[]>("/api/tasks", q),
+    task: (id: T.Id) => get<T.Task>(`/api/tasks/${id}`),
+    cancelTask: (id: T.Id) => post<T.Task>(`/api/tasks/${id}/cancel`),
+    retryTask: (id: T.Id) => post<T.Task>(`/api/tasks/${id}/retry`),
+    deleteTask: (id: T.Id) => del(`/api/tasks/${id}`),
+    clearTasks: () => del("/api/tasks", undefined, { state: "finished" }),
+    ingest: (status: T.IngestItem["status"] = "pending") => get<T.IngestItem[]>("/api/ingest", { status }),
+    /** The 待入库 list: items waiting for a decision and items that failed (unrecognised file, failed import),
+     * which stay until the user removes them, newest first. */
+    ingestQueue: async () => {
+      const [pending, failed] = await Promise.all([get<T.IngestItem[]>("/api/ingest", { status: "pending" }), get<T.IngestItem[]>("/api/ingest", { status: "failed" })]);
+      return [...pending, ...failed].sort((a, b) => b.id - a.id);
+    },
+    uploadIngest: (files: Blob[] | FormData, libraryId?: T.Id) => {
+      const fd = files instanceof FormData ? files : (() => { const d = new FormData(); files.forEach((x) => d.append("file", x)); return d; })();
+      if (libraryId) fd.append("libraryId", String(libraryId));
+      return req<T.IngestItem[]>("POST", "/api/ingest/upload", fd);
+    },
+    updateIngest: (id: T.Id, b: T.IngestPatch) => patch<T.IngestItem>(`/api/ingest/${id}`, b),
+    approveIngest: (id: T.Id, b: { libraryId?: T.Id; addAsFormatOf?: T.Id } = {}) => post<T.Task>(`/api/ingest/${id}/approve`, b),
+    rejectIngest: (id: T.Id) => post<void>(`/api/ingest/${id}/reject`),
+
+    // 9. events: see each client's SSE helper; URL here
+    eventsUrl: (lastEventId?: string) => url("/api/events", { lastEventId }),
+
+    // 10. system
+    system: () => get<T.SystemInfo>("/api/system"),
+    clearCache: () => post<{ freed: number }>("/api/system/cache/clear"),
+  };
+}
+
+export type Api = ReturnType<typeof createApi>;
+
+/** Of two copies of the same task, the one to keep: the newest `updatedAt` (ms precision, docs/API.md §8).
+ * An SSE event can arrive after a GET or POST response that already reflects a later state, and vice versa. */
+/** Sources a search goes to: enabled, able to search, and set up. A source in needs_setup (no address, no
+ * account) is not queried; clients show it with its action instead. */
+export function searchableSources<S extends { enabled: boolean; caps: { search: boolean }; status: { state: string } }>(list: S[]): S[] {
+  return list.filter((s) => s.enabled && s.caps.search && s.status.state !== "needs_setup" && s.status.state !== "disabled");
+}
+
+/** How a book is named in lists and cards: a comic chapter or volume (「第3话」) carries its series name, since
+ * chapters of different series share names. Detail pages show the plain title under the series link. */
+export function displayTitle(b: { kind: string; title: string; series: { name: string } | null }): string {
+  if (b.kind !== "comic" || !b.series || b.title.includes(b.series.name)) return b.title;
+  return `${b.series.name} ${b.title}`;
+}
+
+export function newerTask<T extends { updatedAt: string }>(cur: T | null | undefined, next: T): T {
+  if (!cur) return next;
+  return Date.parse(next.updatedAt) >= Date.parse(cur.updatedAt) ? next : cur;
+}

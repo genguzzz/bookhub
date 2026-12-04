@@ -1,0 +1,16 @@
+{
+ "success": 1,
+ "user": {
+  "id": 1234567,
+  "email": "user@example.com",
+  "name": "user",
+  "kindle_email": "",
+  "remix_userkey": "0123456789abcdef0123456789abcdef",
+  "donations_active": 0,
+  "donations_expire": null,
+  "downloads_today": 2,
+  "downloads_limit": 10,
+  "confirmed": 1,
+  "isPremium": 0
+ }
+}

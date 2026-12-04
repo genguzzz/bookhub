@@ -1,0 +1,138 @@
+// Book and series cards. Tapping opens the detail page with the iOS zoom transition from the cover
+// (Link.AppleZoom → Link.AppleZoomTarget on the detail page; a plain push elsewhere); long press opens the
+// 更多 sheet (components/BookMenu.tsx).
+import { useState, type ReactNode } from "react";
+import { Animated, Platform, Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Link, type Href } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { Cover } from "./Cover";
+import { ProgressBar, Tag, tap, tapMedium } from "./ui";
+import { openBookMenu } from "./BookMenu";
+import { colors } from "@/lib/theme";
+import type { BookSummary, SeriesSummary } from "@/lib/api";
+import { authors, bookLine, pct, progressText } from "@/lib/format";
+import { displayTitle } from "@shared/api-client";
+import { useOffline } from "@/lib/offline";
+
+function ZoomLink({ href, children, onLongPress, style, label }: { href: Href; children: ReactNode; onLongPress?: () => void; style?: StyleProp<ViewStyle>; label: string }) {
+  // Link's Slot does not merge a style function, so the pressed scale lives on an inner Animated.View.
+  const [scale] = useState(() => new Animated.Value(1));
+  const to = (v: number) => Animated.spring(scale, { toValue: v, useNativeDriver: Platform.OS !== "web", speed: 40, bounciness: 6 }).start();
+  return (
+    <Link href={href} asChild>
+      <Pressable
+        accessibilityLabel={label}
+        onPressIn={() => { tap(); to(0.96); }}
+        onPressOut={() => to(1)}
+        onLongPress={onLongPress ? () => { tapMedium(); onLongPress(); } : undefined}
+        delayLongPress={350}
+      >
+        <Animated.View style={[style, { transform: [{ scale }] }]}>{children}</Animated.View>
+      </Pressable>
+    </Link>
+  );
+}
+
+function OfflineDot({ bookId }: { bookId: number }) {
+  const { entry } = useOffline(bookId);
+  if (!entry) return null;
+  return (
+    <View style={{ position: "absolute", top: 6, right: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: "rgba(0,0,0,0.55)", alignItems: "center", justifyContent: "center" }}>
+      <Ionicons name="arrow-down-circle" size={16} color="#fff" />
+    </View>
+  );
+}
+
+export function BookTile({ book, width, showProgress = true }: { book: BookSummary; width: number; showProgress?: boolean }) {
+  const p = book.progress;
+  return (
+    <ZoomLink href={`/book/${book.id}`} label={displayTitle(book)} onLongPress={() => openBookMenu(book)} style={{ width }}>
+      <View>
+        <Link.AppleZoom>
+          <Cover cover={book.cover} title={displayTitle(book)} width={width} />
+        </Link.AppleZoom>
+        <OfflineDot bookId={book.id} />
+        {book.status !== "ok" ? <View style={{ position: "absolute", left: 6, top: 6 }}><Tag solid color={colors.danger} text={book.status === "missing" ? "文件缺失" : "出错"} /></View> : null}
+        {p?.finished ? <View style={{ position: "absolute", left: 6, bottom: 6 }}><Tag solid color={colors.success} text="已读完" /></View> : null}
+      </View>
+      {showProgress && p && !p.finished ? <ProgressBar value={p.percentage} height={3} style={{ marginTop: 6 }} /> : null}
+      <Text style={{ fontSize: 13, fontWeight: "600", color: colors.text, marginTop: 6, lineHeight: 18 }} numberOfLines={2}>{displayTitle(book)}</Text>
+      <Text style={{ fontSize: 12, color: colors.textFaint, marginTop: 2 }} numberOfLines={1}>{authors(book.authors) || (book.series?.name ?? "")}</Text>
+    </ZoomLink>
+  );
+}
+
+export function BookRow({ book, right }: { book: BookSummary; right?: ReactNode }) {
+  const pt = progressText(book);
+  return (
+    <ZoomLink href={`/book/${book.id}`} label={displayTitle(book)} onLongPress={() => openBookMenu(book)} style={{ flexDirection: "row", gap: 12, paddingVertical: 8, alignItems: "center" }}>
+      <View>
+        <Link.AppleZoom>
+          <Cover cover={book.cover} title={displayTitle(book)} width={52} radius={6} />
+        </Link.AppleZoom>
+      </View>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text style={{ fontSize: 15, fontWeight: "600", color: colors.text }} numberOfLines={1}>{displayTitle(book)}</Text>
+        <Text style={{ fontSize: 13, color: colors.textSoft }} numberOfLines={1}>{bookLine(book) || "未知作者"}</Text>
+        <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
+          {book.formats.slice(0, 3).map((f) => <Tag key={f} text={f.toUpperCase()} color={colors.textSoft} />)}
+          {pt ? <Text style={{ fontSize: 12, color: book.progress?.finished ? colors.success : colors.primary }}>{pt}</Text> : null}
+        </View>
+      </View>
+      {right}
+    </ZoomLink>
+  );
+}
+
+// Wide card for 继续阅读: cover, title, chapter progress.
+export function ContinueCard({ book, width }: { book: BookSummary; width: number }) {
+  const p = book.progress;
+  return (
+    <ZoomLink href={`/book/${book.id}`} label={`继续阅读 ${displayTitle(book)}`} onLongPress={() => openBookMenu(book)} style={{ width, flexDirection: "row", gap: 12, padding: 12, borderRadius: 16, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
+      <View>
+        <Link.AppleZoom>
+          <Cover cover={book.cover} title={displayTitle(book)} width={64} radius={6} />
+        </Link.AppleZoom>
+      </View>
+      <View style={{ flex: 1, justifyContent: "space-between", paddingVertical: 2 }}>
+        <View style={{ gap: 3 }}>
+          <Text style={{ fontSize: 15, fontWeight: "700", color: colors.text }} numberOfLines={2}>{displayTitle(book)}</Text>
+          <Text style={{ fontSize: 12, color: colors.textFaint }} numberOfLines={1}>{authors(book.authors)}</Text>
+        </View>
+        <View style={{ gap: 5 }}>
+          <Text style={{ fontSize: 12, color: colors.primary, fontWeight: "600" }}>已读 {pct(p?.percentage ?? 0)}</Text>
+          <ProgressBar value={p?.percentage ?? 0} height={3} />
+        </View>
+      </View>
+    </ZoomLink>
+  );
+}
+
+export function SeriesTile({ series, width }: { series: SeriesSummary; width: number }) {
+  return (
+    <ZoomLink href={`/series/${series.id}`} label={series.name} style={{ width }}>
+      <View>
+        <Link.AppleZoom>
+          <Cover cover={series.cover} title={series.name} width={width} />
+        </Link.AppleZoom>
+        {/* stacked-volumes edge so a series reads differently from a single book */}
+        <View style={{ position: "absolute", right: 6, top: 6, flexDirection: "row", gap: 4 }}>
+          {series.unreadCount > 0 ? <Tag solid text={`${series.unreadCount} 未读`} /> : null}
+        </View>
+        <View style={{ position: "absolute", left: 6, bottom: 6, flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: "rgba(0,0,0,0.55)", borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 }}>
+          <Ionicons name="layers-outline" size={11} color="#fff" />
+          <Text style={{ color: "#fff", fontSize: 11, fontWeight: "700" }}>{series.bookCount}</Text>
+        </View>
+      </View>
+      <Text style={{ fontSize: 13, fontWeight: "600", color: colors.text, marginTop: 6 }} numberOfLines={2}>{series.name}</Text>
+      <Text style={{ fontSize: 12, color: colors.textFaint, marginTop: 2 }} numberOfLines={1}>{series.status === "completed" ? "已完结" : series.status === "ongoing" ? "连载中" : authors(series.authors)}</Text>
+    </ZoomLink>
+  );
+}
+
+// Columns for a grid of 2:3 tiles at the given content width.
+export function gridColumns(width: number, min = 104) {
+  const gap = 14;
+  const cols = Math.max(3, Math.floor((width + gap) / (min + gap)));
+  return { cols, gap, tile: Math.floor((width - gap * (cols - 1)) / cols) };
+}

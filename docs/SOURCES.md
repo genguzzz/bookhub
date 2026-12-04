@@ -1,0 +1,185 @@
+# Online sources
+
+Owned by the sources builder. Describes each source in `server/internal/sources/registry.go`: hosts, settings,
+status details and actions, how search / detail / fetch work, known failure codes, and how to test it
+(offline fixtures in `testdata/`, live checks only where stated — Z-Library, see below).
+
+Design and interfaces: [DESIGN.md §7](DESIGN.md), `server/internal/model/source.go`, [API.md §7](API.md).
+
+| id | kind | status (live checks 2026-12-04 from the dev machine through a local HTTP proxy) |
+|---|---|---|
+| `zlib` | ebook | works — EAPI + Chrome TLS impersonation; login, search, detail, download + resume verified |
+| `annas` | ebook | **blocked from the dev machine**: search answers HTTP 403 DDoS-Guard to the Go client (curl passed earlier the same day); parser and LibGen download path verified with fixtures; re-test on the server host |
+| `libgen` | ebook | works — search, detail, download (32 MB PDF) + Range resume verified |
+| `mangadex` | comic | works — search, detail/chapters, at-home pages, explore verified |
+| `baozi` | comic | works via mirror `www.twmanga.com` (`www.baozimh.com` → 403 from this exit); search, chapters, pages verified |
+| `opds` | ebook + comic | works against a local test catalog (httptest); public catalogs were unavailable (Gutenberg 503 maintenance, Standard Ebooks 401) |
+| `sample` | ebook | works — `data/sample/books` (scripts/sample-library.sh), offline pipeline tests |
+| `sample-comic` | comic | works — `data/sample/comics/<title>/<chapter>/` page images |
+| `venera:*` | comic | planned (goja sandbox; `InstallScript` returns 501) |
+
+Run all live checks: `go test -tags live -run TestLiveSources -v ./internal/sources/` (`LIVE_SOURCES=annas,libgen`
+limits the set; downloads read only the first 64 KB and test one Range resume). Z-Library has its own live test
+(below). Offline: `go test ./internal/sources/...` (fixtures in each `testdata/`, captured 2026-12-04, no account data).
+
+## Shared infrastructure
+
+- `httpx/` — `Plain(cfg, id, timeout)`: net/http with `Config.ProxyFunc(id)` (honours `HTTPS_PROXY`,
+  `BOOKHUB_SOURCE_PROXY` per source). `Browser`: bogdanfinn/tls-client (v1.16.0, the last release that builds with
+  Go 1.26) with a Chrome profile picked by `ProfileFor(userAgent)` (newest profile ≤ the UA's Chrome major; the table
+  in `browser.go` is the only list), Chrome header order, cookies from a `cookiestore.Jar`, no redirect following.
+  `NetError` maps transport/HTTP failures to `source_error` / `rate_limited` with a Chinese message and 重试.
+  `OpenRange` opens a resumable download (a server that ignores `Range` is an error, not a silent restart).
+- `cookiestore/` — persisted cookie jar per source (`data/sources/<id>/cookies.json`, 0600); `Names()` for logs.
+- `solver/` — challenge solver chosen by config, never as an automatic fallback: `FLARESOLVERR_URL` (FlareSolverr
+  `/v1`, one persistent session per source, the source's proxy passed along so the egress IP matches) or
+  `BOOKHUB_SOLVER_COMMAND` (local development; wins when both are set). The command gets the URL (`{url}` or appended)
+  and prints JSON `{url,title,cookies[],headers{User-Agent,…}}` — the shape of the owner's shield-bypass export:
+  `BOOKHUB_SOLVER_COMMAND="xvfb-run -a bash <shield-bypass>/scripts/bypass.sh export {url} --format json"`
+  (cleared DiamWall in 7 s on the dev machine; the 1 h clearance cookie is `__Host-dw_session_v2`). The registry builds the solver
+  once and passes it in `Deps.Solver`. No source needs it today (Z-Library's EAPI passes with the TLS profile); it is
+  the documented path for Anna's Archive behind DDoS-Guard (not wired yet).
+- `srcutil/` — HTML helpers (skip `<template>` content: Z-Library hides bot-trap `/dl/` links there), id encoding,
+  sizes, persisted settings, status builders, and `Mirrors`: an ordered mirror list (config list or built-in),
+  current mirror = setting `mirror`; requests use only the current mirror; the `check` action probes all mirrors,
+  shows each result as a status row and switches to the first working one when the current one fails.
+
+## Registry API (for core)
+
+`registry.go` is the only list of sources. Besides the contract methods (`List`, `Get`, `Info`, `SetEnabled`,
+`EncodePageRef`, `DecodePageRef`, `FetchPage`, `InstallScript`, `RemoveScript`) it has additive wrappers the API
+handlers and tasks should use, because they check `enabled`, fill empty slices and route covers through the proxy:
+`Search(ctx,id,q)`, `Detail(ctx,id,item)`, `Sections`, `Explore`, `Ebook(id)` / `Comic(id)` (fetchers for tasks),
+`PageURLs(ctx,id,item,chapter)` → `[{index,url:"/api/sources/{id}/page?ref=…"}]`, `FetchCover(ctx,id,ref)`,
+`Settings(id)`, `ApplySettings(ctx,id,values)`, `RunAction(ctx,id,action)`.
+
+- Enabled flags persist in the store (`source_state`, source `_registry`, key `enabled`); default on.
+- Page and cover refs are `base64url(payload).base64url(HMAC-SHA256[:16])`, keyed per source id, with the key in the
+  store (`_registry/refKey`), so refs survive restarts and cannot be forged or replayed against another source.
+- Sources implementing `CoverFetcher` (today: `opds`, whose covers may need credentials) get their `coverUrl`
+  rewritten to `/api/sources/{id}/cover?ref=…`; others return direct https cover URLs.
+
+## zlib — Z-Library
+
+Code: `server/internal/sources/zlib/` (+ `httpx/browser.go`, `cookiestore/`). Port of the owner's skill scripts,
+reworked onto the JSON **eapi** the official apps use (reference: the owner's `ebook-client` TS library).
+
+- **Transport.** DiamWall rejects non-browser TLS/HTTP2 fingerprints: Go `net/http` and curl get **HTTP 517**
+  "Access Denied | DiamWall". Requests go through `bogdanfinn/tls-client` with a Chrome profile matching our fixed
+  Chrome 146 User-Agent (`httpx.ProfileFor`; profile and UA must agree). No browser and no solver are needed. The
+  first request gets **307 to the same URL** with a `__diamwall` cookie (5 min); the client follows it once with the
+  cookie. Any later 307/513/517 or DiamWall page → `source_needs_verification` (action `verify` = the `check`
+  re-test), a log line, no retry loop. Proxy: `Config.ProxyURL("zlib")` (default `HTTPS_PROXY`).
+- **Solver.** `zlib.Deps.Solver` is an optional hook kept for the registry signature; it is `nil`-safe and the
+  eapi path never calls it. FlareSolverr is not needed for Z-Library.
+- **Calls.** `POST /eapi/user/login` (form `email`,`password`) → `user.id`, `user.remix_userkey` → cookies
+  `remix_userid`/`remix_userkey` on `.z-library.sk` (42 days, `data/sources/zlib/cookies.json`, 0600) and the same
+  values as `remix-userid`/`remix-userkey` headers. `POST /eapi/book/search` (form `message`, `page`, `limit`=25,
+  `extensions[]`, `languages[]`, `yearFrom`, `yearTo`) → `books[]` + `pagination.total_pages/total_items`.
+  `GET /eapi/book/{id}/{hash}` → detail. `GET /eapi/book/{id}/{hash}/file` → `file.downloadLink` (CDN, e.g.
+  `cdl.ncdn.ec`), fetched with the plain proxy-aware client, Range resume. `GET /eapi/user/profile` →
+  `downloads_today`/`downloads_limit` (status row 今日下载 n/m). Application errors come back as HTTP 400
+  `{"success":0,"error":"…"}` (e.g. 拒绝访问 without login, 无效哈希).
+- **Ids.** Item id `{id}-{hash}`; one variant per item, id = extension (`epub`). Items carry `MD5` and the first
+  ISBN of `identifier` for library matching.
+- **Login.** `ZLIB_EMAIL`/`ZLIB_PASSWORD` read from `ZLIB_ENV_FILE` at login time only (dev:
+  the ebook-search-download skill's `scripts/.env/zlib`); never stored in the DB or logged. Login happens
+  automatically (logged) when no `remix_userkey` cookie exists; a logged-out answer drops the cookies →
+  `source_needs_login`. Daily limit → `source_limit` "今日下载次数已用完（n/m）".
+- **Status / actions.** States: `needs_setup` (no credentials), `ok` (logged in, or credentials set and not logged in yet: the first use logs in, message 「还未登录，第一次使用时自动登录」), `error` (last failure).
+  Actions `check` (probes every mirror's `/eapi/info/languages` through the fingerprinted client, switches away from a
+  dead current mirror), `login`, `logout`. Settings: `mirror` (`ZLIB_MIRRORS`, default `zh.z-library.sk`,
+  `z-library.sk`); the account row is read-only.
+- **Tests.** `go test ./internal/sources/zlib/` uses `testdata/` (live eapi answers with account fields removed,
+  synthetic `login.json`/`file.json`, DiamWall 307/517 pages). Live:
+  `ZLIB_ENV_FILE=… go test -tags live -run Live -v ./internal/sources/zlib/` (search + detail; add
+  `ZLIB_LIVE_DOWNLOAD=1` to fetch the smallest result and test Range resume — uses one download of the quota).
+- **Live result 2026-12-04, dev machine via a local HTTP proxy:** login OK, search 三体 → 25 items / 167 pages, detail OK,
+  file link → `cdl.ncdn.ec`, 382 KB EPUB downloaded (ZIP magic), resume from offset OK, status 今日下载 2/10.
+  Not yet run from the server host (expected to work the same; no solver involved).
+
+## annas — Anna's Archive
+
+Code: `server/internal/sources/annas/`. Plain client with a cookie jar (DDoS-Guard answers the first request with a
+302 to `?check=1` and `__ddg*` cookies).
+
+- Search `GET {mirror}/search?q=&ext=&lang=&sort=&page=` → result blocks parsed by the title link
+  (`a.js-vim-focus` → `/md5/{md5}`), author/publisher links (icons `mdi--user-edit` / `mdi--company`) and the info line
+  `English [en] · EPUB · 0.5MB · 2011 · 📕 Book (fiction) · …`. Detail `GET /md5/{md5}`. Item and variant id = MD5.
+- Download strategy is a setting (`download`), never an automatic fallback: `libgen` (default without a key: resolve
+  the MD5 through the LibGen source's current mirror, see below) or `fast` (default with `ANNAS_ARCHIVE_KEY`:
+  `GET /dyn/api/fast_download.json?md5=&key=` → `download_url`; "no downloads left" → `source_limit`).
+- Mirrors: `ANNAS_MIRRORS`, default `annas-archive.gl`, `.pk`, `.gd` (2026-12-04: `.org`/`.se`/`.in`/`.pm` do not
+  resolve or connect, `.li` is a parked domain — detected and reported as a mirror failure).
+- Status rows: 当前镜像, mirror check results, 会员密钥 (set, N chars), 下载方式. Action `check`.
+- **Live 2026-12-04:** curl from the dev machine passed DDoS-Guard (search 50 results, `/md5/` page) in the morning; the Go
+  client later got **HTTP 403 "DDoS-Guard"** for search. Surfaced as `source_error` "Anna's Archive 拒绝了访问（HTTP
+  403），可能被防护拦截" with a log line. Next step (not done): re-test on the server host; if DDoS-Guard still refuses, route
+  search pages through `solver` (FlareSolverr) as the research recommends.
+
+## libgen — Library Genesis
+
+Code: `server/internal/sources/libgen/`. Plain client; mirrors `LIBGEN_MIRRORS`, default `libgen.li`, `.vg`, `.la`,
+`.bz` (2026-12-04: `.rs`/`.is`/`.st`/`.gs` do not connect).
+
+- Search `GET {mirror}/index.php?req=&res=25&columns[]=t,a,s,y,p,i&objects[]=f&topics[]=l,f,c&curtab=f&page=` → table
+  `#tablelibgen` (title, authors, publisher, year, language, pages, size, ext, mirror links with the MD5); page count
+  from the `Paginator("paginator_example_top", N, …)` script. Filter `topics` (l 非小说, f 小说, c 漫画, m 杂志).
+- Detail `GET /ads.php?md5=` (Title / Author(s) / Publisher / Year / ISBN lines, cover `/fictioncovers/…`, the
+  one-time `get.php?md5=&key=` link) + `GET /json.php?object=f&md5=` (filesize, extension). Item/variant id = MD5.
+- Fetch (`libgen.Resolve`, also used by `annas`): fresh `ads.php` → `get.php` → **307 to `cdnN.booksdl.lc`** →
+  file with `Content-Disposition` filename; the CDN supports `Range` (206). The first response is opened inside
+  `Fetch`, so a refusal fails before the task writes anything; resumes reuse the CDN URL.
+- Errors: unreachable mirror / HTTP status → `source_error` with action 检测镜像 (settings); a page instead of the
+  file → `source_error` with the page title in the log.
+
+## mangadex — MangaDex
+
+Code: `server/internal/sources/mangadex/`. Public API `api.mangadex.org`, honest User-Agent (`httpx.UA`; a fake
+browser UA gets a 302 to an edge challenge).
+
+- Search `GET /manga?title=&order[relevance]=desc&limit=20&offset=&includes[]=cover_art,author,artist&contentRating[]=`
+  (filters `contentRating` default safe+suggestive, `status`). Title prefers the configured languages (alt titles).
+- Detail `GET /manga/{id}` + the whole feed `GET /manga/{id}/feed` (500 per page, `translatedLanguage[]` from the
+  `languages` setting, default `zh,zh-hk,en`), one chapter per number (preferred language, then earliest upload),
+  external/unavailable chapters dropped, oldest first; title "第N卷 第N话 标题"; group = scanlation group.
+- Pages `GET /at-home/server/{chapterId}` → `baseUrl/data|data-saver/{hash}/{file}`; page refs keep
+  `chapter/mode/hash/file`, the base URL is cached 10 min per chapter and resolved again after that. Setting
+  `dataSaver` uses the compressed images. Covers: `uploads.mangadex.org/covers/{id}/{file}.512.jpg` (direct).
+- Explore sections 最近更新 / 最受欢迎 / 新作. Ids are UUIDs (validated).
+
+## baozi — 包子漫画
+
+Code: `server/internal/sources/baozi/`. Chosen as the Chinese comic source (research/readers.md §5): plain HTML, no
+login, no JS, no signed API (拷贝漫画's app API needs rotating HMAC headers and answered "请升级到最新的APP"; it stays a
+Venera-script candidate).
+
+- Mirrors (setting `mirror`): `www.twmanga.com` (default), `www.baozimh.com`, `cn.baozimh.com`; the latter two answer
+  403 from the dev machine's exit. Search `GET /search?q=` → `div.comics-card` (one page of results). Detail `GET /comic/{slug}`
+  → title, author, tags (first tag = 连载中/已完结 → 状态 row), description, cover, chapter links
+  `/user/page_direct?comic_id=&section_slot=&chapter_slot=` (chapter id `{section}_{chapter}`, sorted by slot).
+- Pages: `page_direct` redirects to the reader host (`www.twbzmg.com/comic/chapter/{slug}/{s}_{c}.html`); images are
+  `amp-img#chapter-img-*` `data-src` on `s1.bzcdn.net`; a chapter split over `{s}_{c}_2.html`… is followed (up to 30
+  parts) via its 下一页 link. Images need no Referer. Page refs are image URLs restricted to the hosts in
+  `imageHosts`. Covers `static-tw.baozimh.com/cover/…` (direct).
+
+## opds — remote OPDS 1.x catalog
+
+Code: `server/internal/sources/opds/`. One configurable catalog (settings `url`, `title`, `username`, `password` —
+password never returned). `needs_setup` until a URL is set; action `check` loads the root feed.
+
+- Search via the root feed's `rel="search"` (OpenSearch description → the atom `Url` template, or a direct atom
+  template); `{searchTerms}` filled, optional parameters emptied; page N follows `rel="next"`.
+- Explore: navigation entries of the root feed are the sections (id = base64url of the feed URL).
+- Item id = base64url(feed URL + "\n" + entry id); detail refetches that feed and finds the entry. Variants = plain /
+  open-access acquisition links (buy/borrow skipped), id = link index; format from the MIME type (or extension).
+  OPDS-PSE stream links (`pse:count`, `{pageNumber}`) become one chapter "全本" for online reading.
+- Every link must stay on the catalog's host (credentials are sent only there); covers go through the registry's
+  cover proxy for the same reason. 401 → `source_needs_login` with action 打开设置.
+
+## sample, sample-comic — offline test data
+
+Code: `server/internal/sources/sample/`. Serve `data/sample/books` and `data/sample/comics` from
+`scripts/sample-library.sh`; an empty query lists everything; ids are base64url file/folder names (no path
+traversal). The ebook `Download` leaves `Format` empty so the format registry detects it (`not-a-book.epub` is an HTML
+file on purpose). Missing data dir → `needs_setup` / `unavailable` "没有样例数据".

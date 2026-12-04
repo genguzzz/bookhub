@@ -1,0 +1,284 @@
+# 书库 (bookhub) — design
+
+Personal ebook and comic server, managed the way Emby manages video: libraries are folders on disk, the server
+scans and watches them, extracts metadata and covers, groups books into series / authors / collections, syncs
+reading progress, and can search online sources, download a pick and ingest it into a library.
+Clients: the web SPA (served by the server) and the iPhone app. Both read through one reader bundle.
+
+Research behind the decisions: [research/managers.md](research/managers.md) (managers, metadata, Z-Library),
+[research/readers.md](research/readers.md) (foliate-js, page curl, comic sources, source plugins).
+The HTTP contract is [API.md](API.md); the reader bundle and its host protocol are [READER.md](READER.md).
+
+## 1. Components
+
+```
+ web SPA (React, /)  ─┐                       ┌─ libraries on disk  (fsnotify)
+ iPhone app (Expo)  ──┼─ HTTPS /api, SSE ──▶ server (Go, one binary) ─┼─ SQLite (+FTS5)  data/bookhub.db
+ KOReader / OPDS app ─┘  /opds, /kosync        │                      ├─ data/covers, data/cache, data/staging
+                                               │                      └─ online sources (zlib, annas, libgen, mangadex, opds, venera:*)
+ reader bundle (/reader/reader.html) ◀─ iframe (web) / WebView (app), postMessage protocol
+```
+
+| Dir | What | Built with |
+|---|---|---|
+| `server/` | API, scanner, watcher, metadata, sources, tasks, OPDS, KOSync, serves web + reader | Go 1.25, `CGO_ENABLED=0`, chi, modernc.org/sqlite |
+| `shared/` | `api-types.ts` (every API shape), `api-client.ts` (typed client, one function per endpoint), `reader-protocol.ts` (host ↔ reader messages, settings, locator) | plain TS, no deps; web and reader import via Vite alias `@shared`, the app via Metro `watchFolders` + tsconfig path |
+| `reader/` | reader bundle: foliate-js (vendored) for text formats + own comic/PDF viewer + page-turn engine | Vite → `dist/reader.html` (+ lazy `dist/pdf/`) |
+| `web/` | SPA: library, book pages, search & download, tasks, settings, reader host | Vite + React + TS |
+| `app/` | iPhone app: same features, reader in a WebView | Expo SDK 58, RN 0.88, expo-router |
+
+The server embeds `server/internal/webui/dist` (web build output) at `/` and `server/internal/webui/reader`
+(reader build output) at `/reader/`. In development the web dev server proxies `/api`, `/reader`, `/opds` to
+the Go server.
+
+## 2. Configuration and data dir
+
+Config comes from the environment, optionally loaded from an env file (`BOOKHUB_ENV_FILE`, default `./.env`;
+real environment wins). Full list in `server/internal/config/config.go` (single source); the important keys:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `BOOKHUB_LISTEN` | `127.0.0.1:8090` | HTTP listen address (nginx in front on the server host) |
+| `BOOKHUB_DATA_DIR` | `./data` | db, covers, cache, staging, inbox, source state |
+| `BOOKHUB_BASE_URL` | `http://127.0.0.1:8090` | public URL, used in OPDS links |
+| `BOOKHUB_LIBRARY_ROOTS` | empty | colon-separated allowlist of folders libraries may live under (empty = anywhere) |
+| `BOOKHUB_PROXY` | from `HTTPS_PROXY`/`HTTP_PROXY`/`NO_PROXY` | outbound proxy for sources and metadata |
+| `BOOKHUB_SOURCE_PROXY` | empty | per-source override, `zlib=socks5://…,mangadex=direct` |
+| `FLARESOLVERR_URL` | empty | optional challenge solver, used only by sources that need one (e.g. Anna's Archive behind DDoS-Guard, if that path is enabled); no source needs it today — Z-Library uses its EAPI |
+| `BOOKHUB_SOLVER_COMMAND` | empty | optional, same use as `FLARESOLVERR_URL`: local-development solver command instead of FlareSolverr (`{url}` is replaced; prints JSON cookies + UA); config picks one solver, never both (docs/SOURCES.md) |
+| `ZLIB_ENV_FILE` | empty | env file holding `ZLIB_EMAIL`/`ZLIB_PASSWORD` (never copied into the repo or DB) |
+| `ZLIB_MIRRORS`, `ANNAS_MIRRORS`, `LIBGEN_MIRRORS` | built-in lists | ordered mirror lists, comma-separated |
+| `ANNAS_ARCHIVE_KEY` | empty | members key for `fast_download.json` |
+| `BOOKHUB_LOG_LEVEL` | `info` | `debug` / `info` / `warn` |
+
+Data dir layout:
+
+```
+data/
+  bookhub.db            SQLite (WAL)
+  covers/ab/abcdef….jpg  cover originals by content hash; thumbs in covers/thumbs/<w>/…
+  cache/                 metadata HTTP cache, page cache, tmp
+  staging/<taskId>/      downloads in progress and finished downloads waiting for import
+  inbox/                 drop folder (BookDrop): files placed here become ingest items
+  sources/<id>/          per-source state: cookies.json (0600), scripts (venera), session files
+```
+
+Secrets are never printed: logs say `set, N chars`. `scripts/sample-library.sh` builds `data/sample` (EPUB, PDF,
+CBZ, page-image chapters) for offline tests; point two libraries at `data/sample/library-books` and
+`data/sample/library-comics`, and the `sample` source serves `data/sample/books` and `data/sample/comics`.
+
+## 3. Data model (SQLite)
+
+Schema is `server/internal/db/migrations/*.sql` (single source; this is the overview).
+All ids are `INTEGER PRIMARY KEY`; times are unix seconds in the DB and RFC 3339 UTC in JSON.
+
+- `user(id, name UNIQUE, password_hash, role[admin|user], created_at)`;
+  `token(id, user_id, name, hash UNIQUE, kind[session|api], created_at, last_used_at)` — opaque random tokens,
+  only the SHA-256 is stored. `kosync_user(user_id, username UNIQUE, key_hash)` for KOReader.
+- `library(id, name, kind[ebook|comic], root_path UNIQUE, watch, naming_pattern, auto_import, created_at, scanned_at)`.
+- `book(id, library_id, kind[ebook|comic], title, sort_title, subtitle, description, language, publisher,
+  published_date, series_id, series_index REAL, cover_id, page_count, reading_direction[ltr|rtl],
+  status[ok|missing|error], error_message, locked_fields JSON, added_at, updated_at, deleted_at)`.
+  A **book is the work**; it has 1..n `book_file(id, book_id, path UNIQUE, format, size, mtime, partial_md5,
+  page_count, analysed_at, status, error_message)` (EPUB + PDF + AZW3 of one title share one book).
+  `deleted_at` = in the trash.
+- **Comic model**: a comic is a `series`; every volume or chapter is a `book` (kind `comic`) with one CBZ/PDF file,
+  `series_id` and `series_index` (fractional for 12.5). Downloaded chapters become `<library>/<series>/<series> - <index>.cbz`
+  carrying `ComicInfo.xml`. Ebook series use the same table.
+- `series(id, library_id, kind, name, sort_name, original_name, description, status[ongoing|completed|unknown],
+  total_count, cover_id, locked_fields)`.
+- `person(id, name, sort_name, original_name)` + `book_person(book_id, person_id, role[author|translator|illustrator|editor], position)`.
+- `tag(id, name UNIQUE)` + `book_tag`. `collection(id, user_id NULL=shared, name, kind[manual|smart], rule JSON)` +
+  `collection_item(collection_id, book_id, series_id, position)`.
+- `external_id(entity[book|series|person], entity_id, provider, value)` — isbn, douban, neodb, bangumi, anilist,
+  openlibrary, googlebooks, zlib, md5.
+- `source_link(entity[book|series], entity_id, source_id, item_id, chapter_id, url, checked_at)` — where an item
+  came from; used by the update scanner (new chapters) and to show 来源.
+- `cover(id, hash, source[embedded|file|provider|upload|client], width, height, locked)`.
+- Per user: `read_progress(user_id, book_id, book_file_id, locator JSON, percentage, finished, device, updated_at)`;
+  `annotation(id, user_id, book_id, book_file_id, kind[bookmark|highlight|note], locator JSON, text, note, color,
+  created_at, updated_at)`; `reader_settings(user_id, book_id NULL=global, settings JSON, updated_at)`.
+- `kosync_progress(user_id, document, progress, percentage, device, device_id, updated_at)` — KOReader's own
+  position string; mapped to ours by percentage only (document = KOReader partial MD5 = `book_file.partial_md5`).
+- `task(id, kind, status, title, progress JSON, steps JSON, message, error JSON, payload JSON, result JSON,
+  user_id, created_at, updated_at, finished_at)`.
+- `ingest_item(id, task_id, staging_path, format, size, detected JSON, source JSON, metadata JSON,
+  library_id, status[pending|approved|rejected|imported|failed], message, created_at)`.
+- `metadata_cache(provider, key, value JSON, fetched_at)`; `source_state(source_id, key, value JSON, updated_at)`.
+- Search: `book_fts` FTS5 table, `tokenize='trigram'` (so 三体 matches inside a longer title), one row per book
+  (rowid = book id) rewritten by the indexer (`library.Index`) whenever a book, its people, series or tags change:
+  title, subtitle, series name, people, tags, publisher, isbn, description and pinyin of title, series and people
+  (full + initials, `santi`, `st`). Each query term of 3+ characters is a trigram phrase match (ranked by bm25, title
+  weighted highest); shorter terms use `LIKE` on the same columns. `sort_title` / `sort_name` hold a sort key (pinyin
+  for Han text, leading English articles dropped, numbering in natural order: 第二卷 after 第一卷, Vol 10 after Vol 9)
+  so lists sort alphabetically across scripts. When the key rules change, `sortKeyVersion` makes startup rebuild the
+  stored keys once (locked sort keys are kept).
+
+## 4. Format registry
+
+One table in code, `server/internal/formats/formats.go` — nothing else lists formats. Each entry: id, extensions,
+MIME, magic-byte check, kind (ebook|comic), reader engine (`foliate` | `comic` | `pdf`), metadata extractor,
+cover extractor.
+
+| Format | Magic | Reader | Metadata | Cover |
+|---|---|---|---|---|
+| epub | ZIP + `mimetype`=application/epub+zip | foliate | OPF | OPF cover / first image |
+| mobi, azw3 | `BOOKMOBI` at 60 | foliate | EXTH | EXTH cover |
+| fb2 (+ fb2.zip) | `<FictionBook` | foliate | description | binary coverpage |
+| cbz | ZIP, images | comic | ComicInfo.xml | first image (or `cover.*`) |
+| cbr | `Rar!` | comic (unpacked once into `cache/pages/<file>-<mtime>/raw`, RAR has no random access) | ComicInfo.xml | first image |
+| image folder | a folder of page images, comic libraries only | comic | `ComicInfo.xml` in the folder | first image |
+| pdf | `%PDF` | pdf (PDF.js) | uncompressed Info dict, page tree `/Count` | rendered by the client (see 9) |
+| txt | UTF-8 / UTF-16 / GB18030 text | foliate (server converts to EPUB on read, cached; chapters split on 第…章 / Chapter n headings) | file name (`书名 作者：某人`) | none |
+
+CB7 and DjVu are listed as `unsupported` with a clear message. A file whose content does not match any format (or
+cannot be read) still becomes a book with `status=error` and the reason, so the user sees it. RAR support uses the
+pure-Go `nwaples/rardecode`.
+
+## 5. Library: scan, watch, ingest
+
+- **Watch**: one fsnotify watcher per library with `watch=1`, registered recursively (new dirs re-registered).
+  Events are debounced per folder: the folder is rescanned (recursively) 5 s after its last event, so a copy in
+  progress is not analysed half-written. `data/inbox` has its own (non-recursive) watcher.
+  If the watcher cannot be set up (too many watches, network mount), the library shows
+  `watch_error` with the reason and the 重新扫描 action — no polling replacement.
+- **Scan** (one folder or whole library): stat files → new / changed / missing. Moved files are matched by
+  `partial_md5` + size so progress and annotations survive. Missing → `book.status=missing`, and when the last
+  file of a book is gone the book moves to the trash (`deleted_at`). Purge is an explicit action.
+- **Stages** (Komga's split, each a `task` step): scan → analyse (format check, page count, embedded metadata,
+  cover) → metadata (providers, only for fields not locked and only when the library setting allows) → index (FTS).
+- **Startup**: one reconciliation scan per library, logged as a task. Manual 重新扫描 per library.
+  Tasks left `running` by a restart become failed (服务重启，任务已中断, action 重试); queued tasks start again.
+  A retried download resumes its `.part` file, and a retry after the import step only redoes 元数据 and 索引.
+- **Ingest** — the only way new files enter a library besides the user copying files in:
+  1. A file lands in `data/staging/<taskId>/` (download task), `data/inbox/` (drop folder), or arrives by upload.
+  2. The format registry checks it by magic bytes; a mismatch fails the task with the detected type.
+  3. An `ingest_item` is created with detected metadata (embedded) + source metadata (what the user picked). For a
+     download the source item's title and authors win over the file's (a scanned PDF's embedded Title is often
+     「封面」); they are applied and locked like user edits. A file the registry does not recognise becomes a
+     `failed` item with the reason; 待入库 lists pending and failed items, and a failed one can only be removed.
+  4. If the download request had `autoImport` (default true) or the library has `auto_import`, it is approved
+     at once; otherwise it waits in 待入库 for the user to confirm the target library and metadata.
+  5. Import moves the file to `<library root>/<naming pattern>` (default `{author}/{title}.{ext}` for ebooks,
+     `{series}/{series} - {index}.{ext}` for comics; tokens `{author} {title} {series} {index} {ext} {language}`; an
+     existing name gets ` (2)`), or next to the book it is another format of (`addAsFormatOf`). Import scans that one
+     file right away (the watcher later sees it unchanged), applies the fields the user edited in 待入库 (and locks
+     them), stores the full MD5 and records `source_link` (book; plus series for comic chapters).
+  - Grouping: in ebook libraries a new file with the same folder and file stem as an existing book's file becomes
+    another format of that book; otherwise it is a new book. In comic libraries every file or image folder is one
+    book; the series comes from ComicInfo, else from the parent folder name, the index from ComicInfo `Number` or
+    the last number in the file name.
+  - Duplicates: an ingest item whose MD5 or ISBN is already in a library shows `duplicateOf` and is never
+    auto-imported.
+
+## 6. Download pipeline (search → pick → download → import → metadata → index)
+
+```
+client: GET /api/sources/{id}/search → GET /api/sources/{id}/items/{itemId} → POST /api/downloads
+task (kind=download): steps  download → verify → import → metadata → index
+  download   ebook: source.Fetch() returns a Download{Open(ctx, offset)}; tasks streams it into staging,
+             resumable by Range, progress over SSE (bytes).
+             comic: for each chapter: source.Pages() + FetchPage() into staging/<task>/<chapter>/, then pack
+             a CBZ with ComicInfo.xml (series, number, title, writer, web, source ids). Progress = pages.
+  verify     format registry magic check
+  import     ingest_item → approved → moved into the library (section 5)
+  metadata   empty, unlocked fields are filled from the source item the user picked (description, publisher, year,
+             language, tags, authors, cover); online metadata providers are never applied automatically (§8)
+  index      scanner + FTS; result.bookIds set; SSE library.changed
+```
+
+Every failure stops the task with `error {code, message, action}` and a log line. The user gets a toast with the
+action (重试 / 重新验证 / 去登录 / 打开设置). There are no automatic retries; `POST /api/tasks/{id}/retry` is
+the explicit retry (resumes the partial download).
+
+## 7. Source registry
+
+`server/internal/sources/registry.go` is the only list of sources (native Go sources plus installed Venera scripts
+through one adapter). Interfaces are in `server/internal/model/source.go` (shared with core):
+
+- `Source`: `Info()`, `Search(ctx, Query)`, `Detail(ctx, itemID)`.
+- `EbookFetcher`: `Fetch(ctx, itemID, variantID) (*Download, error)` — a Variant is one file (format, size, language).
+- `ComicFetcher`: `Pages(ctx, itemID, chapterID)`, `FetchPage(ctx, PageRef)`.
+- Optional: `Explorer` (sections / rankings), `StatusReporter` (state + detail rows shown in the UI),
+  `Configurable` (settings form, secrets masked), `Actioner` (named actions such as `verify`, `login`, `logout`).
+
+Sources: `zlib` (EAPI — `/eapi/user/login`, `/eapi/book/search`, `/eapi/book/{id}/{hash}/file` — through a tls-client
+Chrome fingerprint; no challenge solver), `annas`,
+`libgen` (mirror lists, MD5 as the join key), `mangadex`, `opds` (any OPDS feed incl. Komga/Kavita), `venera:<id>`
+(Venera JS sources run in goja, one VM per source, deadlines, no file/process access). Shared infrastructure in
+`server/internal/sources/`: `httpx` (proxy-aware clients from config), `solver` (optional FlareSolverr or
+solver command, for sources behind a JS challenge), `cookiestore` (per-source file, 0600). Parser tests run on saved
+fixtures in `testdata/`; live checks are opt-in (`-tags live`). Details live in `docs/SOURCES.md` (sources builder).
+
+Item, variant and chapter ids are opaque, URL-safe strings (`[A-Za-z0-9._~-]`, sources base64url-encode
+anything else). A `sample` source serves `data/sample` so the whole pipeline is testable offline.
+
+## 8. Metadata providers
+
+`server/internal/metadata/registry.go` lists providers; each has `Search`, `Get`, kinds, languages, rate limit,
+needs-key. Results cached in `metadata_cache`. Order per kind and language (configurable per library):
+
+Implemented providers (registry order): 豆瓣读书 (`douban`, zh only: `subject_suggest` + subject page, 1 req/s),
+Open Library, Google Books (`GOOGLE_BOOKS_KEY` optional; without it Google answers 429 quickly), Bangumi
+(`POST api.bgm.tv/v0/search/subjects`, type 1 = books incl. manga; offered for comics and ebooks), AniList (comics,
+GraphQL). NeoDB, Hardcover and MangaUpdates are not built (their config keys exist for later).
+
+- Which providers answer: those of the book's kind, language-specific ones first (douban for `zh`); comics are
+  searched by series name. Results are scored 0..1 (ISBN equality = 1, else title bigram similarity with an author
+  bonus) and sorted.
+- Matching is manual: `metadata/search` lists candidates per provider, `metadata/apply` copies the chosen fields,
+  locks them and records the provider id in `external_id`. Search results are cached 1 day, details 30 days
+  (`metadata_cache`). `POST /books/{id}/refresh` re-reads the book's files only.
+
+A provider failure is returned per provider in the candidates response (`豆瓣：未能获取（403）`) with a retry; it
+never silently falls through. Field locks: any field the user edits is added to `locked_fields` and never overwritten.
+Known limit: douban's image CDN refuses plain requests (HTTP 418), so applying a douban cover fails with that error;
+untick 封面 or use another provider's cover.
+
+## 9. Covers
+
+Covers are stored by content hash in `data/covers`, thumbnails generated on demand (pure Go `x/image/draw`,
+JPEG) at fixed widths (160, 320, 640; other widths are refused) and cached in `data/covers/thumbs/<w>/`. Comic pages
+resized with `?w=` are cached in `data/cache/pages/`. The cover's average colour is stored for placeholders. Sources: embedded > file next to the book (`cover.jpg`) > provider > upload.
+PDF covers cannot be rendered in pure Go: the reader renders page 1 with PDF.js when a PDF without cover is
+opened and emits `cover`; the host uploads it with `PUT /api/books/{id}/cover` (`source=client`). Until then the
+UI shows a generated placeholder (title on a tinted card).
+
+## 10. Reading progress and sync
+
+- One locator JSON for every reader (defined once in `shared/reader-protocol.ts`, explained in READER.md):
+  `{type:"cfi", cfi, href?, fraction}` for reflowable text, `{type:"page", page, pages, fraction}` for comic/PDF.
+- `PUT /api/books/{id}/progress` is last-writer-wins by the client's `updatedAt`. When a book is opened and the
+  server copy is newer and differs by more than one page, the reader asks 「已在另一台设备读到 x%，是否跳转」 —
+  it never jumps silently. Other devices learn about changes through the `progress.updated` SSE event.
+- KOReader: `/kosync/*` implements the kosync protocol; positions are stored as-is and exposed to our clients only
+  as a percentage hint.
+
+## 11. Auth
+
+Users with roles `admin` / `user`. First run: `POST /api/auth/setup` creates the admin (only while no user
+exists). Login returns an opaque token (`kind=session`, named after the device); the web also gets it as an
+HttpOnly cookie `bookhub_token` so `<img>`/`EventSource`/iframe requests work. The app sends
+`Authorization: Bearer`. API tokens (`kind=api`) are for OPDS readers and scripts. OPDS accepts HTTP Basic
+(username + password or username + API token). KOSync uses its own `x-auth-user`/`x-auth-key` with a separate
+KOReader password. Admin-only: libraries, sources settings and actions, users, ingest approval into shared libraries.
+Every user sees every library (single household); progress, annotations, collections and settings are per user.
+
+## 12. Events (SSE)
+
+`GET /api/events` — one stream per client, `data: <json>` lines, `: ping` every 20 s, `id:` = sequence number,
+`Last-Event-ID` replays up to 500 recent events. Types: `task.updated`, `task.removed`, `library.changed`,
+`library.scan`, `ingest.changed`, `progress.updated`, `source.status`. Clients refetch what an event names;
+they never poll for task progress. Exact shapes in API.md.
+
+## 13. OPDS and KOSync
+
+- OPDS 1.2 at `/opds` (navigation: 继续阅读, 最近添加, libraries, series, authors; acquisition feeds with
+  pagination; OpenSearch at `/opds/search.xml`; PSE page streaming for comics). Basic auth.
+- KOSync at `/kosync` (`/users/auth`, `/syncs/progress`). User creation through KOReader is disabled; the
+  KOReader account is set in 书库 settings.
+
+## 14. Logging
+
+Server logs through `log/slog` with a module attribute (`logger("scan")`). Every failure that reaches a user
+leaves one log line with what failed and why; repeats are collapsed; secrets never appear.

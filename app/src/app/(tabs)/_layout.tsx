@@ -1,0 +1,38 @@
+import { View } from "react-native";
+import { NativeTabs } from "expo-router/native-tabs";
+import { colors } from "@/lib/theme";
+import { useActiveCount, useIngestPending } from "@/lib/tasks";
+
+// Five tabs on the system tab bar. 任务 badge = running/queued tasks + files waiting in 待入库 (from SSE).
+export default function TabsLayout() {
+  const active = useActiveCount();
+  const pending = useIngestPending();
+  const badge = active + pending;
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <NativeTabs tintColor={colors.primary} minimizeBehavior="onScrollDown">
+        <NativeTabs.Trigger name="index">
+          <NativeTabs.Trigger.Icon sf={{ default: "house", selected: "house.fill" }} md="home" />
+          <NativeTabs.Trigger.Label>首页</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="library">
+          <NativeTabs.Trigger.Icon sf={{ default: "books.vertical", selected: "books.vertical.fill" }} md="library_books" />
+          <NativeTabs.Trigger.Label>书库</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="discover">
+          <NativeTabs.Trigger.Icon sf={{ default: "safari", selected: "safari.fill" }} md="explore" />
+          <NativeTabs.Trigger.Label>发现</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="tasks">
+          <NativeTabs.Trigger.Icon sf={{ default: "arrow.down.circle", selected: "arrow.down.circle.fill" }} md="downloading" />
+          <NativeTabs.Trigger.Label>任务</NativeTabs.Trigger.Label>
+          {badge > 0 ? <NativeTabs.Trigger.Badge>{String(badge)}</NativeTabs.Trigger.Badge> : null}
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="me">
+          <NativeTabs.Trigger.Icon sf={{ default: "person.crop.circle", selected: "person.crop.circle.fill" }} md="person" />
+          <NativeTabs.Trigger.Label>我的</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+      </NativeTabs>
+    </View>
+  );
+}

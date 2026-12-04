@@ -1,0 +1,111 @@
+// 首页: continue reading, recently added, series with new books, libraries.
+import { Link } from "react-router";
+import { api } from "@/api";
+import { useMe } from "@/lib/auth";
+import { authors, pct, ago } from "@/lib/format";
+import { useLoad, useReloadOn } from "@/lib/hooks";
+import { displayTitle } from "@shared/api-client";
+import { BookCard, Cover, SeriesCard } from "@/ui/covers";
+import { Icon } from "@/ui/icons";
+import { Empty, ErrorState, GridSkeleton } from "@/ui/kit";
+
+export function Home() {
+  const me = useMe();
+  const home = useLoad(() => api.home(), []);
+  useReloadOn(home.reload, (ev) => ev.type === "library.changed" || ev.type === "progress.updated");
+  const h = home.data;
+  const hour = new Date().getHours();
+  const greet = hour < 6 ? "夜深了" : hour < 12 ? "早上好" : hour < 18 ? "下午好" : "晚上好";
+  return (
+    <>
+      <div className="ph">
+        <h1>
+          {greet}，{me.name}
+        </h1>
+      </div>
+      {home.error ? <ErrorState error={home.error} retry={home.reload} /> : null}
+      {!h && !home.error ? <GridSkeleton n={8} /> : null}
+      {h && !h.libraries.length ? (
+        <Empty
+          icon="library"
+          title="还没有书库"
+          body={me.role === "admin" ? "添加一个放电子书或漫画的文件夹，书库会自动扫描并整理。" : "请让管理员先添加书库。"}
+          action={me.role === "admin" ? <Link className="btn primary" to="/settings/libraries">添加书库</Link> : null}
+        />
+      ) : null}
+      {h && h.continueReading.length ? (
+        <section className="section">
+          <div className="section-h">
+            <h2>继续阅读</h2>
+          </div>
+          <div className="cont">
+            {h.continueReading.slice(0, 6).map((b, i) => (
+              <Link key={b.id} to={`/read/${b.id}`} className="card" style={{ animation: `card-in 320ms var(--ease) ${i * 40}ms both` }}>
+                <Cover cover={b.cover} title={displayTitle(b)} w={160} />
+                <div className="info">
+                  <b>{displayTitle(b)}</b>
+                  <span>{authors(b.authors) || " "}</span>
+                  <div className="bar">
+                    <i style={{ width: pct(b.progress?.percentage ?? 0) }} />
+                  </div>
+                  <span className="small faint">
+                    已读 {pct(b.progress?.percentage ?? 0)} · {ago(b.progress?.updatedAt)}
+                  </span>
+                </div>
+                <Icon name="play" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
+      {h && h.recentlyAdded.length ? (
+        <section className="section">
+          <div className="section-h">
+            <h2>最近添加</h2>
+          </div>
+          <div className="hrow">
+            {h.recentlyAdded.map((b, i) => (
+              <BookCard key={b.id} b={b} i={i} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+      {h && h.recentSeries.length ? (
+        <section className="section">
+          <div className="section-h">
+            <h2>系列更新</h2>
+          </div>
+          <div className="hrow">
+            {h.recentSeries.map((s, i) => (
+              <SeriesCard key={s.id} s={s} i={i} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+      {h && h.libraries.length ? (
+        <section className="section">
+          <div className="section-h">
+            <h2>书库</h2>
+          </div>
+          <div className="cont">
+            {h.libraries.map((l) => (
+              <Link key={l.id} to={`/library/${l.id}`} className="card">
+                <span className="ibtn" style={{ background: "var(--primary-soft)", color: "var(--primary)" }}>
+                  <Icon name={l.kind === "comic" ? "comic" : "books"} />
+                </span>
+                <div className="info">
+                  <b>{l.name}</b>
+                  <span>
+                    {l.bookCount} 本{l.seriesCount ? ` · ${l.seriesCount} 个系列` : ""}
+                    {l.state === "scanning" ? " · 正在扫描…" : l.stateMessage ? ` · ${l.stateMessage}` : ""}
+                  </span>
+                </div>
+                <Icon name="chevron" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
+    </>
+  );
+}

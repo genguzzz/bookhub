@@ -153,7 +153,10 @@ func (s *Server) sourceItemFind(r *http.Request) (any, error) {
 				log.Warn("find: source failed", "source", si.ID, "q", res.Query, "code", g.Error.Code, "err", err)
 			} else {
 				s.fillInLibrary(r, p.Items)
-				g.Items, g.Total, g.HasMore = p.Items, p.Total, p.HasMore
+				g.Total, g.HasMore = p.Total, p.HasMore
+				if p.Items != nil {
+					g.Items = p.Items
+				}
 			}
 			res.Groups[i] = g
 		}()

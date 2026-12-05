@@ -68,13 +68,14 @@ export function FindSection({ sourceId, find, onQuery }: { sourceId: string; fin
 function Group({ g, query, retry }: { g: FindGroup; query: string; retry: () => Promise<void> }) {
   const router = useRouter();
   const [all, setAll] = useState(false);
-  const items = all ? g.items : g.items.slice(0, PREVIEW);
-  const more = g.items.length > PREVIEW && !all;
+  const list = g.items ?? []; // older servers sent null for a source that found nothing
+  const items = all ? list : list.slice(0, PREVIEW);
+  const more = list.length > PREVIEW && !all;
   return (
     <View style={{ marginTop: 18, paddingHorizontal: 18 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 2 }}>
         <Text style={{ fontSize: 17, fontWeight: "700", color: colors.text }}>{g.sourceName}</Text>
-        {!g.error ? <Text style={styles.faint}>{g.total ?? g.items.length}{g.hasMore && g.total === null ? "+" : ""} 条</Text> : null}
+        {!g.error ? <Text style={styles.faint}>{g.total ?? list.length}{g.hasMore && g.total === null ? "+" : ""} 条</Text> : null}
         <View style={{ flex: 1 }} />
         {more || g.hasMore ? (
           <Pressable hitSlop={8} onPress={() => (more ? setAll(true) : router.push({ pathname: "/source/[sourceId]", params: { sourceId: g.sourceId, q: query } }))}>
@@ -85,7 +86,7 @@ function Group({ g, query, retry }: { g: FindGroup; query: string; retry: () => 
       {g.error ? (
         <ErrorBox style={{ margin: 0, marginTop: 6 }} text={g.error.message} code={g.error.code} action={g.error.action} onAction={(a) => void runErrorAction(a, { sourceId: g.sourceId, retry })} onRetry={() => void retry()} />
       ) : null}
-      {!g.error && !g.items.length ? <Text style={[styles.faint, { paddingVertical: 8 }]}>没有找到</Text> : null}
+      {!g.error && !list.length ? <Text style={[styles.faint, { paddingVertical: 8 }]}>没有找到</Text> : null}
       {items.map((it) => <SourceItemRow key={it.id} item={it} />)}
     </View>
   );

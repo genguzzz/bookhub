@@ -307,8 +307,21 @@ func (r *Registry) Search(ctx context.Context, id string, q model.Query) (*model
 	if err != nil {
 		return nil, err
 	}
+	p = page0(p)
 	r.fixItems(id, s, p.Items)
 	return p, nil
+}
+
+// page0 makes a source's page safe to serialize: never nil, items never null (a source that found nothing may
+// leave Items nil; clients index into the list).
+func page0(p *model.SourcePage) *model.SourcePage {
+	if p == nil {
+		p = &model.SourcePage{}
+	}
+	if p.Items == nil {
+		p.Items = []model.SourceItem{}
+	}
+	return p
 }
 
 // Detail returns an item's detail from an enabled source.
@@ -368,6 +381,7 @@ func (r *Registry) Explore(ctx context.Context, id, sectionID string, page int) 
 	if err != nil {
 		return nil, err
 	}
+	p = page0(p)
 	r.fixItems(id, s, p.Items)
 	return p, nil
 }

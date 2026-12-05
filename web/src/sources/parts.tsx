@@ -6,7 +6,7 @@ import type { SourceInfo, SourceItem, SourcePage, SourceState, Task } from "@sha
 import { api, ApiError } from "@/api";
 import { isAdmin, useMe } from "@/lib/auth";
 import { bytes } from "@/lib/format";
-import { useServerEvent } from "@/lib/hooks";
+import { useSentinel, useServerEvent } from "@/lib/hooks";
 import { latestTask } from "@/api/events";
 import { newerTask } from "@shared/api-client";
 import { Cover } from "@/ui/covers";
@@ -90,10 +90,11 @@ export function SourceError({ error, sourceId, retry }: { error: unknown; source
   );
 }
 
-/** One source's search results, paged with 加载更多. */
+/** One source's search results; further pages load as the list scrolls to its end (AutoMore). */
 export function useSourceSearch(sourceId: string, q: string, filters: Record<string, string> = {}, enabled = true) {
   const [pages, setPages] = useState<SourcePage[]>([]);
   const [error, setError] = useState<unknown>(null);
+  const [moreFailed, setMoreFailed] = useState(false); // a later page failed: the results stay, AutoMore offers 重试
   const [busy, setBusy] = useState(false);
   const key = `${sourceId}|${q}|${JSON.stringify(filters)}`;
   const load = async (page: number, replace: boolean) => {
@@ -102,9 +103,11 @@ export function useSourceSearch(sourceId: string, q: string, filters: Record<str
       const r = await api.sourceSearch(sourceId, q, page, filters);
       setPages((p) => (replace ? [r] : [...p, r]));
       setError(null);
+      setMoreFailed(false);
     } catch (e) {
-      console.warn("[web] source search failed", sourceId, e);
-      setError(e);
+      console.warn("[web] source search failed", sourceId, page, e);
+      if (page > 1) setMoreFailed(true);
+      else setError(e);
     } finally {
       setBusy(false);
     }
@@ -112,6 +115,7 @@ export function useSourceSearch(sourceId: string, q: string, filters: Record<str
   useEffect(() => {
     setPages([]);
     setError(null);
+    setMoreFailed(false);
     if (enabled && q.trim()) load(1, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, enabled]);
@@ -124,7 +128,10 @@ export function useSourceSearch(sourceId: string, q: string, filters: Record<str
     busy,
     done: pages.length > 0 || !!error,
     hasMore: !!last?.hasMore,
-    more: () => last && load(last.page + 1, false),
+    moreFailed,
+    more: () => {
+      if (last && !busy) load(last.page + 1, false);
+    },
     retry: () => load(1, true),
   };
 }
@@ -140,14 +147,22 @@ export function SourceResults({ sourceId, s }: { sourceId: string; s: ReturnType
           <SourceItemCard key={it.id} item={it} i={i} />
         ))}
       </div>
-      {s.hasMore ? (
-        <div style={{ textAlign: "center", marginTop: 18 }}>
-          <Button onClick={s.more} disabled={s.busy}>
-            {s.busy ? "正在加载…" : "加载更多"}
-          </Button>
-        </div>
-      ) : null}
+      <AutoMore hasMore={s.hasMore} busy={s.busy} failed={s.moreFailed} load={s.more} />
     </>
+  );
+}
+
+/** The end of a paged list: loads the next page by itself when it scrolls into view (no 加载更多 button); shows
+ * 正在加载… while it does, and 重试 after a failure (no automatic retry loop). */
+export function AutoMore({ hasMore, busy, failed, load }: { hasMore: boolean; busy: boolean; failed: boolean; load: () => void }) {
+  const ref = useSentinel(() => {
+    if (hasMore && !busy && !failed) load();
+  });
+  if (!hasMore) return null;
+  return (
+    <div ref={ref} style={{ textAlign: "center", marginTop: 18, minHeight: 36 }}>
+      {failed ? <Button onClick={load}>未能加载更多，重试</Button> : <span className="small muted">{busy ? "正在加载…" : ""}</span>}
+    </div>
   );
 }
 

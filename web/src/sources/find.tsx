@@ -68,16 +68,17 @@ export function FindSection({ sourceId, find, onQuery }: { sourceId: string; fin
 function Group({ g, query, kind, retry }: { g: FindGroup; query: string; kind: string; retry: () => void }) {
   const [all, setAll] = useState(false);
   const err = g.error ? new ApiError(0, g.error.code, g.error.message, g.error.action) : null;
-  const shown = all ? g.items : g.items.slice(0, PREVIEW);
-  const count = g.total ?? g.items.length;
+  const items = g.items ?? []; // older servers sent null for a source that found nothing
+  const shown = all ? items : items.slice(0, PREVIEW);
+  const count = g.total ?? items.length;
   return (
     <div className="find-src">
       <h3>
         {g.sourceName}
         {!err ? <span className="chip" style={{ height: 20, padding: "0 7px" }}>{count}{g.hasMore && g.total === null ? "+" : ""}</span> : null}
         <span className="spacer" />
-        {g.items.length > PREVIEW && !all ? (
-          <button className="btn ghost sm" onClick={() => setAll(true)}>显示全部 {g.items.length} 条</button>
+        {items.length > PREVIEW && !all ? (
+          <button className="btn ghost sm" onClick={() => setAll(true)}>显示全部 {items.length} 条</button>
         ) : null}
         {g.hasMore ? (
           <Link className="btn ghost sm" to={`/discover?${new URLSearchParams({ ...(kind === "comic" ? { kind } : {}), source: g.sourceId, q: query })}`}>
@@ -86,7 +87,7 @@ function Group({ g, query, kind, retry }: { g: FindGroup; query: string; kind: s
         ) : null}
       </h3>
       {err ? <SourceError error={err} sourceId={g.sourceId} retry={retry} /> : null}
-      {!err && !g.items.length ? <div className="small muted">没有找到</div> : null}
+      {!err && !items.length ? <div className="small muted">没有找到</div> : null}
       {shown.length ? (
         <div className="sgrid">
           {shown.map((it, i) => (

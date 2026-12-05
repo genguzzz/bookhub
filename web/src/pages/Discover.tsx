@@ -12,7 +12,7 @@ import { lastChapter } from "@/lib/readMarks";
 import { Icon } from "@/ui/icons";
 import { Button, Empty, ErrorState, ListSkeleton, Modal, Segmented, Toggle } from "@/ui/kit";
 import { toast } from "@/ui/toast";
-import { SourceChip, SourceCover, SourceError, SourceItemCard, SourceResults, TaskProgress, useSourceSearch, useTask } from "@/sources/parts";
+import { AutoMore, SourceChip, SourceCover, SourceError, SourceItemCard, SourceResults, TaskProgress, useSourceSearch, useTask } from "@/sources/parts";
 import { FindSection } from "@/sources/find";
 
 export function Discover() {
@@ -115,20 +115,20 @@ function Explore({ s }: { s: SourceInfo }) {
   const [sec, setSec] = useState<string | null>(null);
   const cur = sec ?? sections.data?.sections[0]?.id ?? null;
   const page = useLoad(() => (cur ? api.sourceExplore(s.id, cur) : Promise.resolve(null)), [s.id, cur]);
-  const [more, setMore] = useState<{ key: string; items: SourceItem[]; page: number; hasMore: boolean; busy: boolean }>({ key: "", items: [], page: 1, hasMore: false, busy: false });
+  const [more, setMore] = useState<{ key: string; items: SourceItem[]; page: number; hasMore: boolean; busy: boolean; failed: boolean }>({ key: "", items: [], page: 1, hasMore: false, busy: false, failed: false });
   const key = `${s.id}|${cur}`;
   const extra = more.key === key ? more : null;
   const hasMore = extra ? extra.hasMore : !!page.data?.hasMore;
   const loadMore = async () => {
-    if (!cur) return;
+    if (!cur || extra?.busy) return;
     const next = (extra?.page ?? 1) + 1;
-    setMore({ key, items: extra?.items ?? [], page: next - 1, hasMore: true, busy: true });
+    setMore({ key, items: extra?.items ?? [], page: next - 1, hasMore: true, busy: true, failed: false });
     try {
       const p = await api.sourceExplore(s.id, cur, next);
-      setMore({ key, items: [...(extra?.items ?? []), ...p.items], page: next, hasMore: p.hasMore, busy: false });
+      setMore({ key, items: [...(extra?.items ?? []), ...p.items], page: next, hasMore: p.hasMore, busy: false, failed: false });
     } catch (e) {
-      setMore({ key, items: extra?.items ?? [], page: next - 1, hasMore: true, busy: false });
-      toast("未能加载更多", e instanceof Error ? e.message : String(e));
+      console.warn("[web] explore page failed", s.id, cur, next, e);
+      setMore({ key, items: extra?.items ?? [], page: next - 1, hasMore: true, busy: false, failed: true });
     }
   };
   if (sections.error) return <SourceError error={sections.error} sourceId={s.id} retry={sections.reload} />;
@@ -148,11 +148,7 @@ function Explore({ s }: { s: SourceInfo }) {
           <SourceItemCard key={`${it.id}-${i}`} item={it} i={i} />
         ))}
       </div>
-      {page.data && hasMore ? (
-        <div style={{ textAlign: "center", marginTop: 18 }}>
-          <Button onClick={loadMore} disabled={extra?.busy}>{extra?.busy ? "正在加载…" : "加载更多"}</Button>
-        </div>
-      ) : null}
+      {page.data ? <AutoMore hasMore={hasMore} busy={!!extra?.busy} failed={!!extra?.failed} load={() => void loadMore()} /> : null}
     </>
   );
 }

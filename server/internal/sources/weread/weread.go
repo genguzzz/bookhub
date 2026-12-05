@@ -114,7 +114,8 @@ func (s *Source) Search(ctx context.Context, q model.Query) (*model.SourcePage, 
 	return copyPage(p), nil
 }
 
-var keyRE = regexp.MustCompile(`^[0-9a-f]{8,40}$`)
+// keys are mostly hex, but newer books carry a "g" as a separator (cc932860813ab67c2g014597)
+var keyRE = regexp.MustCompile(`^[0-9a-z]{8,40}$`)
 
 func (s *Source) Detail(ctx context.Context, itemID string) (*model.SourceDetail, error) {
 	if !keyRE.MatchString(itemID) {
@@ -189,7 +190,7 @@ type bookInfo struct {
 	IsPub      int `json:"ispub"`
 }
 
-var readerRE = regexp.MustCompile(`/web/reader/([0-9a-f]+)`)
+var readerRE = regexp.MustCompile(`/web/reader/([0-9a-z]+)`)
 
 func (b bookInfo) item() (model.SourceItem, bool) {
 	m := readerRE.FindStringSubmatch(b.ReaderLink)

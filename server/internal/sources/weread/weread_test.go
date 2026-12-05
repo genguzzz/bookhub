@@ -73,3 +73,14 @@ func TestLargeCover(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+// Newer books have a "g" in the reader key; cutting the key at it gave a 404 「微信读书上没有这本书」.
+func TestReaderKeyWithG(t *testing.T) {
+	it, ok := bookInfo{Title: "长安的荔枝", ReaderLink: "https://weread.qq.com/web/reader/cc932860813ab67c2g014597"}.item()
+	if !ok || it.ID != "cc932860813ab67c2g014597" {
+		t.Fatalf("id %q ok %v", it.ID, ok)
+	}
+	if !keyRE.MatchString(it.ID) {
+		t.Errorf("keyRE rejects %q", it.ID)
+	}
+}

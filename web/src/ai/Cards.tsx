@@ -25,8 +25,8 @@ function CardView({ it }: { it: Item }) {
   if (!c) {
     return (
       <div className="ai-card sh-cover">
-        <div className="skeleton" style={{ aspectRatio: "2/3", borderRadius: 8 }} />
-        <div className="skeleton" style={{ height: 12, width: "80%", marginTop: 6 }} />
+        <div className="cover sk" />
+        <div className="sk" style={{ height: 12, width: "80%", marginTop: 6 }} />
       </div>
     );
   }

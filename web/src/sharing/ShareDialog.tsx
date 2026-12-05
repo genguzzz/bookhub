@@ -8,7 +8,8 @@ import { api } from "@/api";
 import { date } from "@/lib/format";
 import { useLoad } from "@/lib/hooks";
 import { Icon } from "@/ui/icons";
-import { Button, confirm, Empty, Field, ListSkeleton, Modal, Segmented, Toggle } from "@/ui/kit";
+import { Button, confirm, Empty, Field, Modal, Segmented, Toggle } from "@/ui/kit";
+import { Bars } from "@/ui/skeleton";
 import { toast, toastError } from "@/ui/toast";
 
 
@@ -88,7 +89,7 @@ export function ShareDialog({ kind, targetId, title, onClose }: { kind: ShareKin
         <input className="input" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="不设密码" autoComplete="new-password" />
       </Field>
       <div className="small muted" style={{ margin: "16px 0 6px" }}>已有的链接</div>
-      {!list.data && !list.error ? <ListSkeleton n={1} h={48} /> : null}
+      {!list.data && !list.error ? <Bars n={1} h={48} /> : null}
       {list.data && !list.data.length ? <div className="small faint">还没有分享过</div> : null}
       {list.data?.length ? <div className="list">{list.data.map((s) => <ShareRow key={s.id} s={s} onChanged={list.reload} />)}</div> : null}
     </Modal>
@@ -102,7 +103,7 @@ export function ShareList() {
     <div className="card pad" style={{ marginBottom: 16 }}>
       <div className="section-h"><h2>分享管理</h2></div>
       <p className="small muted" style={{ marginBottom: 12 }}>分享链接不需要登录就能打开，撤销后立即失效。在图书或书单页点「分享」生成新的链接。</p>
-      {!list.data && !list.error ? <ListSkeleton n={3} h={56} /> : null}
+      {!list.data && !list.error ? <Bars n={3} h={56} /> : null}
       {list.data && !list.data.length ? <Empty icon="share" title="还没有分享" body="在图书详情页或书单页点「分享」。" /> : null}
       {list.data?.length ? <div className="list">{list.data.map((s) => <ShareRow key={s.id} s={s} showTitle onChanged={list.reload} />)}</div> : null}
     </div>

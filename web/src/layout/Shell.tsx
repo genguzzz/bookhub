@@ -88,8 +88,10 @@ export function Shell() {
     }
   };
 
+  // Navigation links switch at once, without a view transition: during one the page is a snapshot that takes no
+  // clicks, so a second click soon after the first was lost. Cards keep theirs (cover morph into the detail page).
   const item = (to: string, icon: string, label: string, badge?: number, end?: boolean) => (
-    <NavLink key={to} to={to} end={end} viewTransition className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
+    <NavLink key={to} to={to} end={end} className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
       <Icon name={icon} />
       <span>{label}</span>
       {badge ? <span className="badge">{badge}</span> : null}
@@ -144,29 +146,30 @@ export function Shell() {
             ]}
           />
         </header>
-        <main className="page" key={loc.pathname}>
+        {/* one page per path (state starts fresh); the settings sections share one page so its section list stays put */}
+        <main className="page" key={loc.pathname.startsWith("/settings") ? "/settings" : loc.pathname}>
           <Outlet />
         </main>
       </div>
       <nav className="tabbar">
-        <NavLink to="/" end viewTransition>
+        <NavLink to="/" end>
           <Icon name="home" />
           首页
         </NavLink>
-        <NavLink to="/libraries" viewTransition className={({ isActive }) => (isActive || loc.pathname.startsWith("/library/") ? "active" : "")}>
+        <NavLink to="/libraries" className={({ isActive }) => (isActive || loc.pathname.startsWith("/library/") ? "active" : "")}>
           <Icon name="library" />
           书库
         </NavLink>
-        <NavLink to="/discover" viewTransition>
+        <NavLink to="/discover">
           <Icon name="discover" />
           找书
         </NavLink>
-        <NavLink to="/tasks" viewTransition>
+        <NavLink to="/tasks">
           <Icon name="tasks" />
           任务
           {counts.tasks + counts.pending ? <span className="badge">{counts.tasks + counts.pending}</span> : null}
         </NavLink>
-        <NavLink to="/settings" viewTransition>
+        <NavLink to="/settings">
           <Icon name="settings" />
           设置
         </NavLink>

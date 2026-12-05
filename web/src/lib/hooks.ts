@@ -1,6 +1,8 @@
 // Data hooks: load once, reload on demand or when an SSE event names what is shown (no polling). The last result of
 // each call site and arguments is kept for the session, so going back to a page shows it at once and refreshes it
-// quietly instead of starting over with a skeleton.
+// quietly instead of starting over with a skeleton. `fresh` says the data on screen came from the network after a
+// skeleton (no kept copy when these arguments became current): only then do lists play their entrance animation
+// (the `enter` class, styles.css), so coming back to a page shows it as it was, without animating it again.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import type { ServerEvent } from "@shared/api-types";
@@ -10,6 +12,8 @@ export interface Loaded<T> {
   data: T | undefined;
   error: unknown;
   loading: boolean;
+  /** Shown after a skeleton, not from the kept copy: put the `enter` class on the content. */
+  fresh: boolean;
   reload: () => Promise<void>;
   set: (fn: (d: T | undefined) => T | undefined) => void;
 }
@@ -33,6 +37,7 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): Loaded<T> {
     key, data: key ? (kept.get(key) as T | undefined) : undefined, error: null,
   }));
   const [loading, setLoading] = useState(() => !(key && kept.has(key)));
+  const [cold, setCold] = useState(() => ({ key, v: !(key && kept.has(key)) }));
   const seq = useRef(0);
   const fnRef = useRef(fn);
   fnRef.current = fn;
@@ -57,6 +62,7 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): Loaded<T> {
   }, []);
   useEffect(() => {
     setSt({ key, data: key ? (kept.get(key) as T | undefined) : undefined, error: null });
+    setCold((c) => (c.key === key ? c : { key, v: !(key && kept.has(key)) }));
     reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
@@ -65,6 +71,7 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): Loaded<T> {
     data: current ? st.data : key ? (kept.get(key) as T | undefined) : undefined,
     error: current ? st.error : null,
     loading: current ? loading : !(key && kept.has(key)),
+    fresh: cold.key === key ? cold.v : !(key && kept.has(key)),
     reload,
     set: (f) => setSt((cur) => {
       const n = f(cur.key === keyRef.current ? cur.data : undefined);
@@ -130,12 +137,15 @@ export function usePaged<T>(fetch: (offset: number, limit: number) => Promise<{ 
   keyRef.current = key;
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [appending, setAppending] = useState(false);
+  const [fresh, setFresh] = useState(!start);
   const seq = useRef(0);
   const ref = useRef(fetch);
   ref.current = fetch;
   const load = useCallback(async (offset: number, count: number, replace: boolean) => {
     const my = ++seq.current;
     setBusy(true);
+    setAppending(!replace);
     try {
       const r = await ref.current(offset, count);
       if (my !== seq.current) return;
@@ -151,7 +161,10 @@ export function usePaged<T>(fetch: (offset: number, limit: number) => Promise<{ 
       console.warn("[web] list failed", e);
       setError(e);
     } finally {
-      if (my === seq.current) setBusy(false);
+      if (my === seq.current) {
+        setBusy(false);
+        setAppending(false);
+      }
     }
   }, []);
   useEffect(() => {
@@ -159,6 +172,7 @@ export function usePaged<T>(fetch: (offset: number, limit: number) => Promise<{ 
     const have = k ? (kept.get(k) as { items: T[]; total: number } | undefined) : undefined;
     setItems(have?.items);
     setTotal(have?.total ?? 0);
+    setFresh(!have);
     // with kept items: refresh what was loaded (as many rows), quietly
     load(0, have ? Math.max(limit, Math.min(200, have.items.length)) : limit, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -168,7 +182,8 @@ export function usePaged<T>(fetch: (offset: number, limit: number) => Promise<{ 
     load(items.length, limit, false);
   }, [busy, items, total, limit, load]);
   const reload = useCallback(() => load(0, Math.max(limit, Math.min(200, items?.length ?? limit)), true), [items, limit, load]);
-  return { items, total, error, busy, more, reload, hasMore: !!items && items.length < total };
+  // `appending`: a next page is on its way (a quiet refresh of what is shown does not count)
+  return { items, total, error, busy, appending, fresh, more, reload, hasMore: !!items && items.length < total };
 }
 
 /** Calls `fn` when the sentinel element scrolls into view. */

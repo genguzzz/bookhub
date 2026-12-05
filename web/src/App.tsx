@@ -17,11 +17,11 @@ import { Discover, SourceItemPage } from "./pages/Discover";
 import { IngestPage, TasksPage } from "./pages/Tasks";
 import { SettingsPage } from "./pages/Settings";
 import { OnlineReaderPage, ReaderPage } from "./pages/Reader";
-import { Empty, ListSkeleton } from "./ui/kit";
+import { Empty } from "./ui/kit";
 
 function Gate({ children }: { children: React.ReactNode }) {
   return (
-    <AuthGate fallback={<div className="page"><ListSkeleton /></div>}>
+    <AuthGate fallback={<div className="page" />}>
       <ErrorActions />
       {children}
     </AuthGate>

@@ -9,7 +9,8 @@ import { useLoad, useReloadOn, useServerEvent } from "@/lib/hooks";
 import { getThemePref, setThemePref, type ThemePref } from "@/theme/theme";
 import { Cover } from "@/ui/covers";
 import { Icon } from "@/ui/icons";
-import { Button, confirm, Empty, ErrorState, Field, ListSkeleton, Modal, Segmented, Toggle } from "@/ui/kit";
+import { Button, confirm, Empty, ErrorState, Field, Modal, Segmented, Toggle } from "@/ui/kit";
+import { KvSkeleton, SetRowsSkeleton } from "@/ui/skeleton";
 import { toast, toastError } from "@/ui/toast";
 import { SourceChip, STATE_LABEL } from "@/sources/parts";
 import { ShareList } from "@/sharing/ShareDialog";
@@ -25,10 +26,17 @@ const SECTIONS: { id: string; label: string; icon: string; admin?: boolean }[] =
   { id: "trash", label: "回收站", icon: "trash" },
 ];
 
+/** Sections shown this session: the content area fades in only the first time a section opens. */
+const seenSections = new Set<string>();
+
 export function SettingsPage() {
   const me = useMe();
   const { section = "appearance" } = useParams();
   const list = SECTIONS.filter((s) => !s.admin || isAdmin(me));
+  const first = !seenSections.has(section);
+  useEffect(() => {
+    seenSections.add(section);
+  }, [section]);
   return (
     <>
       <div className="ph">
@@ -43,7 +51,8 @@ export function SettingsPage() {
             </NavLink>
           ))}
         </nav>
-        <div key={section} style={{ minWidth: 0, animation: "page-in 240ms var(--ease)" }}>
+        {/* only this content area changes with the section; the title and the section list stay still */}
+        <div key={section} className={first ? "enter-fade" : undefined} style={{ minWidth: 0 }}>
           {section === "appearance" ? <Appearance /> : null}
           {section === "account" ? <Account /> : null}
           {section === "libraries" && isAdmin(me) ? <Libraries /> : null}
@@ -247,7 +256,7 @@ function Libraries() {
   return (
     <Card title="书库" action={<Button size="sm" kind="primary" icon="plus" onClick={() => setEdit("new")}>添加书库</Button>}>
       {libs.error ? <ErrorState error={libs.error} retry={libs.reload} /> : null}
-      {!libs.data ? <ListSkeleton n={2} /> : !libs.data.length ? <Empty icon="library" title="还没有书库" body="添加一个放电子书或漫画的文件夹。" /> : null}
+      {!libs.data ? (libs.error ? null : <SetRowsSkeleton n={2} control="buttons" />) : !libs.data.length ? <Empty icon="library" title="还没有书库" body="添加一个放电子书或漫画的文件夹。" /> : null}
       {libs.data?.map((l) => (
         <div key={l.id} className="setrow">
           <Icon name={l.kind === "comic" ? "comic" : "books"} />
@@ -416,7 +425,7 @@ function Sources() {
       <Card title="来源">
         <p className="small muted" style={{ marginTop: -4 }}>在线找书和下载用的来源。每个来源单独显示状态和需要你处理的事。</p>
         {sources.error ? <ErrorState error={sources.error} retry={sources.reload} /> : null}
-        {!sources.data ? <ListSkeleton n={3} /> : null}
+        {!sources.data && !sources.error ? <SetRowsSkeleton n={4} control="toggle" /> : null}
         {sources.data?.map((s) => (
           <SourceRow key={s.id} s={s} open={open === s.id} toggle={() => setOpen(open === s.id ? null : s.id)} onChanged={sources.reload} admin={isAdmin(me)} />
         ))}
@@ -495,7 +504,7 @@ function SourceDetailPanel({ id, admin, onChanged }: { id: string; admin: boolea
     if (ev.type === "source.status" && ev.sourceId === id) d.set((x) => (x ? { ...x, status: ev.status } : x));
   });
   if (d.error) return <div style={{ padding: "0 0 14px" }}><ErrorState error={d.error} retry={d.reload} /></div>;
-  if (!d.data) return <div style={{ padding: "0 0 14px" }}><ListSkeleton n={2} h={40} /></div>;
+  if (!d.data) return <div style={{ padding: "0 0 14px 34px" }}><SetRowsSkeleton n={2} icon={false} /></div>;
   const s: SourceInfoWithSettings = d.data;
   const run = async (actionId: string, label: string) => {
     const st = await api.sourceAction(id, actionId);
@@ -700,7 +709,7 @@ function System() {
       }
     >
       {sys.error ? <ErrorState error={sys.error} retry={sys.reload} /> : null}
-      {!d ? <ListSkeleton n={3} h={30} /> : (
+      {!d ? (sys.error ? null : <KvSkeleton n={9} />) : (
         <dl className="kv">
           <dt>版本</dt>
           <dd>{d.version}</dd>
@@ -753,7 +762,7 @@ function Trash() {
       }
     >
       {trash.error ? <ErrorState error={trash.error} retry={trash.reload} /> : null}
-      {!trash.data ? <ListSkeleton n={3} /> : !items.length ? <Empty icon="trash" title="回收站是空的" /> : null}
+      {!trash.data ? (trash.error ? null : <SetRowsSkeleton n={3} control="buttons" />) : !items.length ? <Empty icon="trash" title="回收站是空的" /> : null}
       {items.map((b) => (
         <div key={b.id} className="setrow">
           <div style={{ width: 40 }}>

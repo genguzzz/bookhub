@@ -18,7 +18,7 @@ for it in api("GET", "/api/sources/sample/search?q="+urllib.parse.quote("桃花"
 item = [i for i in api("GET", "/api/sources/sample/search?q="+urllib.parse.quote("桃花"), tok=T)["items"] if "epub" in i["formats"]][0]
 errors = []
 with sync_playwright() as pw:
-    br = pw.chromium.launch(args=["--no-proxy-server"])
+    br = pw.chromium.launch(args=["--no-proxy-server","--disable-dev-shm-usage"])
     pg = br.new_page(viewport={"width": 1280, "height": 860})
     pg.on("console", lambda m: m.type == "error" and errors.append(m.text))
     pg.on("pageerror", lambda e: errors.append(str(e)))

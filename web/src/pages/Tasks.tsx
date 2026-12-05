@@ -7,7 +7,8 @@ import { api } from "@/api";
 import { ago, bytes } from "@/lib/format";
 import { useLoad, useServerEvent } from "@/lib/hooks";
 import { Icon } from "@/ui/icons";
-import { Button, confirm, Empty, ErrorState, Field, ListSkeleton, Modal } from "@/ui/kit";
+import { Button, confirm, Empty, ErrorState, Field, Modal } from "@/ui/kit";
+import { TaskSkeleton } from "@/ui/skeleton";
 import { toast, toastError } from "@/ui/toast";
 import { STATUS_TEXT, TaskProgress } from "@/sources/parts";
 
@@ -76,41 +77,46 @@ export function TasksPage() {
           <h2>进行中</h2>
         </div>
         {active.error ? <ErrorState error={active.error} retry={active.reload} /> : null}
-        {!active.data && !active.error ? <ListSkeleton n={2} h={90} /> : null}
+        {!active.data && !active.error ? <TaskSkeleton n={1} /> : null}
         {active.data && !act.length ? <div className="card pad muted small">现在没有进行中的任务。去「找书」下载，或在书库里扫描。</div> : null}
-        {act.map((t) => (
-          <TaskCard key={t.id} t={t} nav={nav} />
-        ))}
+        <div className={active.fresh ? "enter" : undefined}>
+          {act.map((t) => (
+            <TaskCard key={t.id} t={t} nav={nav} />
+          ))}
+        </div>
       </section>
       <section className="section">
         <div className="section-h">
           <h2>最近 7 天</h2>
         </div>
         {recent.error ? <ErrorState error={recent.error} retry={recent.reload} /> : null}
-        {!recent.data && !recent.error ? <ListSkeleton n={3} h={80} /> : null}
+        {!recent.data && !recent.error ? <TaskSkeleton n={4} /> : null}
         {recent.data && !rec.length ? <Empty icon="tasks" title="没有任务记录" /> : null}
-        {rec.map((t) => (
-          <TaskCard key={t.id} t={t} nav={nav} onRemoved={() => setRemoved((s) => new Set(s).add(t.id))} />
-        ))}
+        <div className={recent.fresh ? "enter" : undefined}>
+          {rec.map((t, i) => (
+            <TaskCard key={t.id} t={t} i={i} nav={nav} onRemoved={() => setRemoved((s) => new Set(s).add(t.id))} />
+          ))}
+        </div>
       </section>
     </>
   );
 }
 
-function TaskCard({ t, nav, onRemoved }: { t: Task; nav: ReturnType<typeof useNavigate>; onRemoved?: () => void }) {
+// Colour only where it means something: the accent while running, red when failed; finished tasks stay neutral.
+function TaskCard({ t, i = 0, nav, onRemoved }: { t: Task; i?: number; nav: ReturnType<typeof useNavigate>; onRemoved?: () => void }) {
   const [label, icon] = KIND[t.kind];
   const running = t.status === "queued" || t.status === "running";
   const bookId = t.result?.bookIds[0];
   return (
-    <div className="card task">
+    <div className={`card task ${running ? "running" : t.status}`} style={{ "--i": Math.min(i, 20) } as React.CSSProperties}>
       <div className="top">
-        <span className="ibtn" style={{ background: t.status === "failed" ? "var(--danger-soft)" : t.status === "done" ? "var(--success-soft)" : "var(--primary-soft)", color: t.status === "failed" ? "var(--danger)" : t.status === "done" ? "var(--success)" : "var(--primary)" }}>
-          {running ? <span className="spin" /> : <Icon name={t.status === "done" ? "check" : t.status === "failed" ? "alert" : icon} />}
+        <span className="task-ic">
+          {running ? <span className="spin" /> : <Icon name={t.status === "failed" ? "alert" : icon} size="sm" />}
         </span>
         <div className="grow">
           <div className="title">{t.title}</div>
           <div className="msg">
-            {label} · {STATUS_TEXT[t.status]} · {ago(t.finishedAt ?? t.updatedAt)}
+            {label} · <span className="st">{STATUS_TEXT[t.status]}</span> · {ago(t.finishedAt ?? t.updatedAt)}
             {t.source ? ` · ${t.source.title}` : ""}
           </div>
         </div>
@@ -126,12 +132,12 @@ function TaskCard({ t, nav, onRemoved }: { t: Task; nav: ReturnType<typeof useNa
             </Button>
           ) : null}
           {t.status === "done" && bookId ? (
-            <Button size="sm" kind="primary" onClick={() => nav(`/books/${bookId}`)}>
+            <Button size="sm" onClick={() => nav(`/books/${bookId}`)}>
               查看
             </Button>
           ) : null}
           {t.status === "done" && t.result?.seriesId && !bookId ? (
-            <Button size="sm" kind="primary" onClick={() => nav(`/series/${t.result!.seriesId}`)}>
+            <Button size="sm" onClick={() => nav(`/series/${t.result!.seriesId}`)}>
               查看
             </Button>
           ) : null}
@@ -142,7 +148,7 @@ function TaskCard({ t, nav, onRemoved }: { t: Task; nav: ReturnType<typeof useNa
           ) : null}
           {!running && onRemoved ? (
             <button
-              className="ibtn"
+              className="ibtn task-x"
               title="删除记录"
               aria-label="删除记录"
               onClick={async () => {
@@ -240,12 +246,13 @@ export function IngestPage() {
         <div style={{ marginTop: 6 }}>把电子书或漫画文件拖到这里上传</div>
       </div>
       {items.error ? <ErrorState error={items.error} retry={items.reload} /> : null}
-      {!items.data && !items.error ? <ListSkeleton n={3} h={100} /> : null}
+      {!items.data && !items.error ? <TaskSkeleton n={3} tall /> : null}
       {items.data && !items.data.length ? <Empty icon="inbox" title="没有待入库的文件" /> : null}
-      {items.data?.map((it) => (
-        <div key={it.id} className="card task">
+      <div className={items.fresh ? "enter" : undefined}>
+      {items.data?.map((it, i) => (
+        <div key={it.id} className="card task" style={{ "--i": Math.min(i, 20) } as React.CSSProperties}>
           <div className="top" style={{ alignItems: "flex-start" }}>
-            {it.coverUrl ? <img src={api.url(it.coverUrl)} alt="" style={{ width: 56, aspectRatio: "2/3", objectFit: "cover", borderRadius: 6, boxShadow: "var(--cover-shadow)" }} /> : <span className="ibtn" style={{ background: "var(--card-muted)" }}><Icon name="books" /></span>}
+            {it.coverUrl ? <img src={api.url(it.coverUrl)} alt="" className="task-cover" style={{ aspectRatio: "2/3", objectFit: "cover", boxShadow: "var(--cover-shadow)" }} /> : <span className="task-ic"><Icon name="books" size="sm" /></span>}
             <div className="grow">
               <div className="title">{it.detected.title ?? it.filename}</div>
               <div className="msg">
@@ -285,6 +292,7 @@ export function IngestPage() {
           </div>
         </div>
       ))}
+      </div>
       {edit ? <IngestEdit it={edit} libs={libs.data ?? []} onClose={() => setEdit(null)} onSaved={(n) => items.set((l) => l?.map((x) => (x.id === n.id ? n : x)))} /> : null}
     </>
   );

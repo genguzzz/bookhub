@@ -1,4 +1,5 @@
 // Small building blocks: buttons (with busy state), toggles, segmented controls, modal, menu, confirm, states.
+// Loading skeletons are in skeleton.tsx.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -249,30 +250,6 @@ export function ErrorState({ error, retry }: { error: unknown; retry?: () => voi
           重试
         </button>
       ) : null}
-    </div>
-  );
-}
-
-export function GridSkeleton({ n = 12 }: { n?: number }) {
-  return (
-    <div className="bgrid">
-      {Array.from({ length: n }, (_, i) => (
-        <div key={i} className="bcard" style={{ animation: "none" }}>
-          <div className="skeleton" style={{ aspectRatio: "2/3", borderRadius: 8 }} />
-          <div className="skeleton" style={{ height: 14, width: "80%" }} />
-          <div className="skeleton" style={{ height: 12, width: "50%" }} />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export function ListSkeleton({ n = 6, h = 64 }: { n?: number; h?: number }) {
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      {Array.from({ length: n }, (_, i) => (
-        <div key={i} className="skeleton" style={{ height: h, borderRadius: 14, opacity: 1 - i * 0.1 }} />
-      ))}
     </div>
   );
 }

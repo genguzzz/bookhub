@@ -10,7 +10,8 @@ import { bytes, date } from "@/lib/format";
 import { useLoad, useReloadOn, useBack } from "@/lib/hooks";
 import { lastChapter } from "@/lib/readMarks";
 import { Icon } from "@/ui/icons";
-import { Button, Empty, ErrorState, ListSkeleton, Modal, Segmented, Toggle } from "@/ui/kit";
+import { Button, Empty, ErrorState, Modal, Segmented, Toggle } from "@/ui/kit";
+import { ChipsSkeleton, HeroSkeleton, SourceGridSkeleton, TabsSkeleton } from "@/ui/skeleton";
 import { toast } from "@/ui/toast";
 import { AutoMore, SourceChip, SourceCover, SourceError, SourceItemCard, SourceResults, TaskProgress, useSourceSearch, useTask } from "@/sources/parts";
 import { FindSection } from "@/sources/find";
@@ -69,7 +70,13 @@ export function Discover() {
         </form>
       </div>
       {sources.error ? <ErrorState error={sources.error} retry={sources.reload} /> : null}
-      {!sources.data ? <ListSkeleton n={2} /> : null}
+      {!sources.data && !sources.error ? (
+        <>
+          <ChipsSkeleton n={4} big />
+          <TabsSkeleton />
+          <SourceGridSkeleton />
+        </>
+      ) : null}
       {sources.data && !list.length ? <Empty icon="discover" title={`还没有${kind === "comic" ? "漫画" : "电子书"}来源`} body="在 设置 → 来源 里启用或安装来源。" /> : null}
       {list.length ? (
         <div className="chips" style={{ marginBottom: 18, gap: "10px 18px" }}>
@@ -134,7 +141,8 @@ function Explore({ s }: { s: SourceInfo }) {
   if (sections.error) return <SourceError error={sections.error} sourceId={s.id} retry={sections.reload} />;
   return (
     <>
-      <div className="tabs">
+      {!sections.data ? <TabsSkeleton /> : null}
+      <div className="tabs" style={sections.data ? undefined : { display: "none" }}>
         {sections.data?.sections.map((x) => (
           <button key={x.id} className={cur === x.id ? "on" : ""} onClick={() => setSec(x.id)}>
             {x.title}
@@ -142,8 +150,8 @@ function Explore({ s }: { s: SourceInfo }) {
         ))}
       </div>
       {page.error ? <SourceError error={page.error} sourceId={s.id} retry={page.reload} /> : null}
-      {!page.data && !page.error ? <ListSkeleton n={4} h={110} /> : null}
-      <div className="sgrid">
+      {!page.data && !page.error ? <SourceGridSkeleton /> : null}
+      <div className={`sgrid${page.fresh ? " enter" : ""}`}>
         {[...(page.data?.items ?? []), ...(extra?.items ?? [])].map((it, i) => (
           <SourceItemCard key={`${it.id}-${i}`} item={it} i={i} />
         ))}
@@ -189,9 +197,9 @@ export function SourceItemPage() {
         返回
       </button>
       {item.error ? <div style={{ marginTop: 12 }}><SourceError error={item.error} sourceId={sourceId} retry={item.reload} /></div> : null}
-      {!d && !item.error ? <ListSkeleton n={3} h={120} /> : null}
+      {!d && !item.error ? <HeroSkeleton back={false} actions={2} /> : null}
       {d ? (
-        <>
+        <div className={item.fresh ? "enter-fade" : undefined}>
           <div className="hero" style={{ marginTop: 12 }}>
             <SourceCover item={d} w={320} />
             <div style={{ minWidth: 0 }}>
@@ -277,7 +285,7 @@ export function SourceItemPage() {
           {dlg ? (
             <DownloadDialog d={d} selecting={selecting} target={target} setTarget={setTarget} onClose={() => setDlg(false)} onSelect={() => { setDlg(false); setSelecting(true); }} />
           ) : null}
-        </>
+        </div>
       ) : null}
     </>
   );

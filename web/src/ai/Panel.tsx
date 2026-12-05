@@ -7,7 +7,8 @@ import { aiCostLine } from "@shared/api-client";
 import type { AiChatSummary, AiMemory, AiMemoryKind, AiOptions, AiStatus } from "@shared/api-types";
 import { api } from "@/api";
 import { Icon } from "@/ui/icons";
-import { confirm, ListSkeleton, Toggle } from "@/ui/kit";
+import { confirm, Toggle } from "@/ui/kit";
+import { Bars } from "@/ui/skeleton";
 import { toast, toastError } from "@/ui/toast";
 import { Markdown } from "./Markdown";
 import { setPanelOpen, usePanelOpen } from "./panel";
@@ -193,7 +194,7 @@ function History({ onOpen }: { onOpen: () => void }) {
     void load();
     return onChatsChanged(() => void load());
   }, []);
-  if (!list) return <div className="ai-pane"><ListSkeleton n={5} h={52} /></div>;
+  if (!list) return <div className="ai-pane"><Bars n={5} h={52} /></div>;
   if (!list.length) return <div className="ai-pane ai-hint">还没有对话。</div>;
   return (
     <div className="ai-pane">
@@ -256,7 +257,7 @@ function Memory() {
         <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="写一条口味或规则，如：不看恐怖小说" maxLength={300} />
         <button className="btn primary" disabled={saving || !text.trim()}>{saving ? <span className="spin" /> : null}添加</button>
       </form>
-      {!list ? <ListSkeleton n={4} h={44} /> : !list.length ? <div className="ai-hint">还没有记忆。</div> : null}
+      {!list ? <Bars n={4} h={44} /> : !list.length ? <div className="ai-hint">还没有记忆。</div> : null}
       {list?.map((m) => (
         <div key={m.id} className="ai-note">
           <span className={`ai-kind ${m.kind}`}>{KIND[m.kind] ?? m.kind}</span>
@@ -373,7 +374,7 @@ export function AiPanel() {
             stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
           }}
         >
-          {st.loading ? <ListSkeleton n={3} h={70} /> : null}
+          {st.loading ? <Bars n={3} h={70} gap={10} /> : null}
           {!st.loading && !st.msgs.length ? (
             <div className="ai-empty">
               <h3>想读点什么</h3>

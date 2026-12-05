@@ -10,7 +10,8 @@ import { DEFAULT_READER_SETTINGS, type OpenBook } from "@shared/reader-protocol"
 import { api, ApiError } from "@/api";
 import { bytes, date } from "@/lib/format";
 import { Icon } from "@/ui/icons";
-import { Empty, ErrorState, ListSkeleton } from "@/ui/kit";
+import { Empty, ErrorState } from "@/ui/kit";
+import { HeroSkeleton } from "@/ui/skeleton";
 import { isDark } from "@/theme/theme";
 import { safeArea, useReaderFrame } from "./Reader";
 
@@ -207,7 +208,7 @@ export function SharePage() {
     <Frame>
       {s.error ? <Gone error={s.error} /> : null}
       {s.needPw ? <Password wrong={s.wrong} submit={s.submit} /> : null}
-      {!d && !s.error && !s.needPw ? <ListSkeleton n={3} h={120} /> : null}
+      {!d && !s.error && !s.needPw ? <HeroSkeleton back={false} actions={2} /> : null}
       {d?.book ? <BookView token={token} b={d.book} share={d} /> : null}
       {d?.series ? <SeriesView token={token} s={d.series} share={d} /> : null}
       {d?.collection ? (
@@ -249,7 +250,7 @@ export function ShareBookPage() {
       ) : null}
       {s.error || book.error ? <Gone error={s.error ?? book.error} /> : null}
       {s.needPw ? <Password wrong={s.wrong} submit={s.submit} /> : null}
-      {!book.b && !s.error && !book.error && !s.needPw ? <ListSkeleton n={3} h={120} /> : null}
+      {!book.b && !s.error && !book.error && !s.needPw ? <HeroSkeleton back={false} actions={2} /> : null}
       {book.b && s.data ? <div style={{ marginTop: 12 }}><BookView token={token} b={book.b} share={s.data} /></div> : null}
     </Frame>
   );

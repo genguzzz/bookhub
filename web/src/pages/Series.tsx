@@ -10,6 +10,7 @@ import { useLoad, useLocalState, useReloadOn, useBack } from "@/lib/hooks";
 import { BookCard, Cover, SeriesCard, sharedName } from "@/ui/covers";
 import { Icon } from "@/ui/icons";
 import { Button, confirm, Empty, ErrorState, Field, IconButton, Modal } from "@/ui/kit";
+import { BookGridSkeleton, HeroSkeleton, SectionHeadSkeleton } from "@/ui/skeleton";
 import { toast, toastError } from "@/ui/toast";
 import { ShareDialog } from "@/sharing/ShareDialog";
 
@@ -28,7 +29,16 @@ export function SeriesPage() {
   const [relate, setRelate] = useState(false);
   const d = s.data;
   if (s.error) return <ErrorState error={s.error} retry={s.reload} />;
-  if (!d) return <div className="skeleton" style={{ height: 300, borderRadius: 16 }} />;
+  if (!d)
+    return (
+      <>
+        <HeroSkeleton actions={3} />
+        <section className="section">
+          <SectionHeadSkeleton w={72} />
+          <BookGridSkeleton n={6} />
+        </section>
+      </>
+    );
   const next = d.books.find((b) => !b.progress?.finished) ?? d.books[0];
   const started = d.books.some((b) => b.progress);
   const check = async () => {
@@ -36,7 +46,7 @@ export function SeriesPage() {
     toast("已开始检查更新", "有新章节时会出现在任务里", { label: "查看任务", onClick: () => nav("/tasks") });
   };
   return (
-    <>
+    <div className={s.fresh ? "enter-fade" : undefined}>
       <div className="hero-bg" style={{ background: d.cover?.color ?? "var(--primary-soft)" }} />
       <button className="back" onClick={() => back()}>
         <Icon name="back" size="sm" />
@@ -55,7 +65,7 @@ export function SeriesPage() {
             ))}
           </div>
           <div className="chips" style={{ marginTop: 12 }}>
-            <span className={`chip${d.status === "ongoing" ? " warn" : d.status === "completed" ? " ok" : ""}`}>{STATUS[d.status]}</span>
+            <span className="chip">{STATUS[d.status]}</span>
             <span className="chip">
               {d.bookCount}
               {d.totalCount ? ` / ${d.totalCount}` : ""} {UNIT_WORD[d.unit]}
@@ -154,7 +164,7 @@ export function SeriesPage() {
       {share ? <ShareDialog kind="series" targetId={d.id} title={d.name} onClose={() => setShare(false)} /> : null}
       {relate ? <RelateDialog s={d} onClose={() => setRelate(false)} onSaved={(n) => s.set(() => n)} /> : null}
       {edit ? <SeriesEdit s={d} onClose={() => setEdit(false)} onSaved={(n) => s.set(() => n)} /> : null}
-    </>
+    </div>
   );
 }
 

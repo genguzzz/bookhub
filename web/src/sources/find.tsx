@@ -7,7 +7,8 @@ import type { FindGroup, FindResult } from "@shared/api-types";
 import { ApiError } from "@/api";
 import type { Loaded } from "@/lib/hooks";
 import { Icon } from "@/ui/icons";
-import { Empty, ListSkeleton } from "@/ui/kit";
+import { Empty } from "@/ui/kit";
+import { SourceGridSkeleton } from "@/ui/skeleton";
 import { SourceError, SourceItemCard } from "./parts";
 
 const PREVIEW = 6;
@@ -56,7 +57,7 @@ export function FindSection({ sourceId, find, onQuery }: { sourceId: string; fin
       {!r && !find.error ? (
         <>
           <div className="small muted" style={{ marginBottom: 10 }}>正在各下载来源里搜索…</div>
-          <ListSkeleton n={3} h={110} />
+          <SourceGridSkeleton n={4} />
         </>
       ) : null}
       {r && !r.groups.length ? <Empty icon="download" title={`没有可用的${r.kind === "comic" ? "漫画" : "电子书"}下载来源`} body="在 设置 → 来源 里启用或设置下载来源。" /> : null}

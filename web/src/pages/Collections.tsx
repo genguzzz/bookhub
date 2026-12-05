@@ -4,9 +4,10 @@ import { Link, useNavigate, useParams } from "react-router";
 import type { Collection, RuleTerm, SmartRule } from "@shared/api-types";
 import { api } from "@/api";
 import { useLoad, usePaged, useSentinel, useBack } from "@/lib/hooks";
-import { BookCard, Cover } from "@/ui/covers";
+import { Cover, WorkCard, workKey } from "@/ui/covers";
 import { Icon } from "@/ui/icons";
-import { Button, confirm, Empty, ErrorState, Field, GridSkeleton, MenuButton, Modal, Segmented, Toggle } from "@/ui/kit";
+import { Button, confirm, Empty, ErrorState, Field, MenuButton, Modal, Segmented, Toggle } from "@/ui/kit";
+import { BookGridSkeleton, CollectionGridSkeleton, Text } from "@/ui/skeleton";
 import { toast } from "@/ui/toast";
 import { ShareDialog } from "@/sharing/ShareDialog";
 
@@ -24,13 +25,13 @@ export function Collections() {
         </div>
       </div>
       {cols.error ? <ErrorState error={cols.error} retry={cols.reload} /> : null}
-      {!cols.data && !cols.error ? <GridSkeleton n={6} /> : null}
+      {!cols.data && !cols.error ? <CollectionGridSkeleton n={6} /> : null}
       {cols.data && !cols.data.length ? <Empty icon="collection" title="还没有书单" body="把想一起读的书放进一个书单；智能书单按规则自动收集。" /> : null}
-      <div className="bgrid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))" }}>
+      <div className={`bgrid cgrid${cols.fresh ? " enter" : ""}`}>
         {cols.data?.map((c, i) => (
           <Link key={c.id} to={`/collections/${c.id}`} viewTransition className="bcard" style={{ "--i": i } as React.CSSProperties}>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4, aspectRatio: "4/3", padding: 8, borderRadius: 14, background: "var(--card-muted)" }}>
-              {[0, 1, 2, 3].map((k) => (c.covers[k] ? <Cover key={k} cover={c.covers[k]} title="" w={160} className="mini" /> : <div key={k} style={{ borderRadius: 6, background: "var(--border)", opacity: 0.5 }} />))}
+            <div className="ctile">
+              {[0, 1, 2, 3].map((k) => (c.covers[k] ? <Cover key={k} cover={c.covers[k]} title="" w={160} className="mini" /> : <div key={k} className="ph" />))}
             </div>
             <div className="t">{c.name}</div>
             <div className="a">
@@ -52,7 +53,7 @@ export function CollectionPage() {
   const back = useBack("/collections");
   const cols = useLoad(() => api.collections(), [cid]);
   const c = cols.data?.find((x) => x.id === cid);
-  const books = usePaged((offset, limit) => api.books({ collection: cid, offset, limit }), [cid]);
+  const books = usePaged((offset, limit) => api.works({ collection: cid, offset, limit }), [cid]);
   const sentinel = useSentinel(books.more);
   const [edit, setEdit] = useState(false);
   const [share, setShare] = useState(false);
@@ -69,7 +70,7 @@ export function CollectionPage() {
         返回
       </button>
       <div className="ph">
-        <h1>{c?.name ?? "书单"}</h1>
+        <h1>{c?.name ?? (cols.error ? "书单" : <Text w={160} />)}</h1>
         <div className="actions">
           <Button icon="share" onClick={() => setShare(true)} disabled={!c}>
             分享
@@ -79,13 +80,13 @@ export function CollectionPage() {
           </Button>
           <MenuButton items={[{ label: "删除书单", icon: "trash", danger: true, onClick: remove }]} />
         </div>
-        {c ? <div className="sub">{`${c.bookCount} 本${c.kind === "smart" ? " · 智能书单，按规则自动收集" : ""}${c.shared ? " · 所有用户可见" : ""}`}</div> : null}
+        <div className="sub">{c ? `${c.bookCount} 本${c.kind === "smart" ? " · 智能书单，按规则自动收集" : ""}${c.shared ? " · 所有用户可见" : ""}` : <Text w={120} />}</div>
       </div>
       {books.error ? <ErrorState error={books.error} retry={books.reload} /> : null}
-      {!books.items ? <GridSkeleton /> : !books.items.length ? <Empty icon="collection" title="书单是空的" body={c?.kind === "smart" ? "没有符合规则的书。" : "在图书详情页的「更多 → 加入书单」添加。"} /> : (
-        <div className="bgrid">
-          {books.items.map((b, i) => (
-            <BookCard key={b.id} b={b} i={i} />
+      {!books.items ? (books.error ? null : <BookGridSkeleton />) : !books.items.length ? <Empty icon="collection" title="书单是空的" body={c?.kind === "smart" ? "没有符合规则的书。" : "在图书详情页的「更多 → 加入书单」添加。"} /> : (
+        <div className={`bgrid${books.fresh ? " enter" : ""}`}>
+          {books.items.map((it, i) => (
+            <WorkCard key={workKey(it)} it={it} i={i} />
           ))}
         </div>
       )}

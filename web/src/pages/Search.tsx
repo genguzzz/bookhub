@@ -7,7 +7,8 @@ import { api } from "@/api";
 import { useLoad } from "@/lib/hooks";
 import { BookCard, SeriesCard } from "@/ui/covers";
 import { Icon } from "@/ui/icons";
-import { Empty, ErrorState, GridSkeleton } from "@/ui/kit";
+import { Empty, ErrorState } from "@/ui/kit";
+import { BookGridSkeleton, SectionHeadSkeleton } from "@/ui/skeleton";
 import { SourceResults, useSourceSearch } from "@/sources/parts";
 import { searchableSources } from "@shared/api-client";
 
@@ -69,12 +70,18 @@ function SourceSearch({ s, q, on, onClick, bar }: { s: SourceInfo; q: string; on
 function LocalResults({ q }: { q: string }) {
   const res = useLoad(() => api.search(q, { limit: 40 }), [q]);
   if (res.error) return <ErrorState error={res.error} retry={res.reload} />;
-  if (!res.data) return <GridSkeleton n={8} />;
+  if (!res.data)
+    return (
+      <section className="section" style={{ marginTop: 0 }}>
+        <SectionHeadSkeleton w={40} />
+        <BookGridSkeleton n={8} />
+      </section>
+    );
   const { books, series, persons } = res.data;
   if (!books.length && !series.length && !persons.length)
     return <Empty icon="search" title="书库里没有找到" body="可以切到右边的在线来源标签，从网上找这本书。" />;
   return (
-    <>
+    <div className={res.fresh ? "enter" : undefined}>
       {persons.length ? (
         <section className="section" style={{ marginTop: 0 }}>
           <div className="section-h">
@@ -92,11 +99,11 @@ function LocalResults({ q }: { q: string }) {
         </section>
       ) : null}
       {series.length ? (
-        <section className="section">
+        <section className="section" style={persons.length ? undefined : { marginTop: 0 }}>
           <div className="section-h">
-            <h2>系列</h2>
+            <h2>作品</h2>
           </div>
-          <div className="hrow">
+          <div className="bgrid">
             {series.map((s, i) => (
               <SeriesCard key={s.id} s={s} i={i} />
             ))}
@@ -104,7 +111,7 @@ function LocalResults({ q }: { q: string }) {
         </section>
       ) : null}
       {books.length ? (
-        <section className="section">
+        <section className="section" style={persons.length || series.length ? undefined : { marginTop: 0 }}>
           <div className="section-h">
             <h2>书籍</h2>
           </div>
@@ -115,6 +122,6 @@ function LocalResults({ q }: { q: string }) {
           </div>
         </section>
       ) : null}
-    </>
+    </div>
   );
 }

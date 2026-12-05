@@ -11,7 +11,8 @@ import { latestTask } from "@/api/events";
 import { newerTask } from "@shared/api-client";
 import { Cover } from "@/ui/covers";
 import { Icon } from "@/ui/icons";
-import { Button, Empty, ListSkeleton } from "@/ui/kit";
+import { Button, Empty } from "@/ui/kit";
+import { SourceGridSkeleton } from "@/ui/skeleton";
 import { toast } from "@/ui/toast";
 
 export const STATE_LABEL: Record<SourceState, string> = {
@@ -137,12 +138,15 @@ export function useSourceSearch(sourceId: string, q: string, filters: Record<str
 }
 
 export function SourceResults({ sourceId, s }: { sourceId: string; s: ReturnType<typeof useSourceSearch> }) {
+  // results animate in when they arrive after the skeleton, not when this tab is opened again with them loaded
+  const [enter, setEnter] = useState(!s.done);
+  if (!s.done && !enter) setEnter(true);
   if (s.error) return <SourceError error={s.error} sourceId={sourceId} retry={s.retry} />;
-  if (!s.done) return <ListSkeleton n={4} h={110} />;
+  if (!s.done) return <SourceGridSkeleton />;
   if (!s.items.length) return <Empty icon="search" title="这个来源没有找到结果" body="换个关键词，或者试试别的来源。" />;
   return (
     <>
-      <div className="sgrid">
+      <div className={`sgrid${enter ? " enter" : ""}`}>
         {s.items.map((it, i) => (
           <SourceItemCard key={it.id} item={it} i={i} />
         ))}

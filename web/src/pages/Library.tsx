@@ -1,13 +1,15 @@
-// 书库: the list of libraries (mobile tab) and one library's books or series, with filters, sort and paging.
+// 书库: the list of libraries (mobile tab) and one library's books or series, with filters, sort and paging. A comic
+// library lists works (GET /api/works: a series once, never its chapters); an ebook library has 书籍 / 系列 views.
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import type { BookQuery, Library } from "@shared/api-types";
 import { api } from "@/api";
 import { isAdmin, useMe } from "@/lib/auth";
 import { ago } from "@/lib/format";
 import { useLoad, useLocalState, usePaged, useReloadOn, useSentinel } from "@/lib/hooks";
-import { BookCard, BookRow, SeriesCard } from "@/ui/covers";
+import { BookCard, BookRow, SeriesCard, WorkCard, WorkRow, workKey } from "@/ui/covers";
 import { Icon } from "@/ui/icons";
-import { Button, Empty, ErrorState, GridSkeleton, IconButton, ListSkeleton, MenuButton, Segmented } from "@/ui/kit";
+import { Button, Empty, ErrorState, IconButton, MenuButton, Segmented } from "@/ui/kit";
+import { BookGridSkeleton, RowsSkeleton, Text } from "@/ui/skeleton";
 import { toast } from "@/ui/toast";
 
 export function Libraries() {
@@ -31,9 +33,9 @@ export function Libraries() {
         </div>
       </div>
       {libs.error ? <ErrorState error={libs.error} retry={libs.reload} /> : null}
-      {!libs.data ? <ListSkeleton n={3} /> : null}
+      {!libs.data && !libs.error ? <RowsSkeleton n={3} lead="icon" meta={false} /> : null}
       {libs.data && !libs.data.length ? <Empty icon="library" title="还没有书库" body="在设置里添加一个文件夹作为书库。" /> : null}
-      <div className="list card" style={{ padding: 6, display: libs.data?.length ? undefined : "none" }}>
+      <div className={`list card${libs.fresh ? " enter-fade" : ""}`} style={{ padding: 6, display: libs.data?.length ? undefined : "none" }}>
         {libs.data?.map((l) => (
           <Link key={l.id} to={`/library/${l.id}`} className="lrow">
             <span className="ibtn" style={{ background: "var(--primary-soft)", color: "var(--primary)" }}>
@@ -60,7 +62,7 @@ function libraryLine(l: Library) {
   return parts.join(" · ");
 }
 
-type View = "books" | "series";
+type View = "books" | "series" | "works";
 const SORTS: [NonNullable<BookQuery["sort"]>, string][] = [
   ["added", "最近添加"],
   ["recent", "最近阅读"],
@@ -69,18 +71,24 @@ const SORTS: [NonNullable<BookQuery["sort"]>, string][] = [
   ["updated", "最近更新"],
 ];
 
+const WORK_SORTS = new Set(["added", "recent", "title", "updated"]);
+
 export function LibraryPage() {
   const nav = useNavigate();
   const { id } = useParams();
   const libId = Number(id);
   const me = useMe();
   const [params, setParams] = useSearchParams();
-  const view = (params.get("view") as View) || "books";
-  const sort = (params.get("sort") as BookQuery["sort"]) || "added";
+  const lib = useLoad(() => api.library(libId), [libId]);
+  const l = lib.data;
+  // a comic library shows works only; until the library is known nothing is asked for
+  const comic = l ? l.kind === "comic" : null;
+  const view: View | null = comic === null ? null : comic ? "works" : (params.get("view") as View) === "series" ? "series" : "books";
+  const sortParam = (params.get("sort") as BookQuery["sort"]) || "added";
+  const sort = view === "works" && !WORK_SORTS.has(sortParam!) ? "added" : sortParam;
   const status = (params.get("status") as BookQuery["status"]) || undefined;
   const format = params.get("format") || undefined;
   const [layout, setLayout] = useLocalState<"grid" | "list">("libraryLayout", "grid");
-  const lib = useLoad(() => api.library(libId), [libId]);
   const fmts = useLoad(() => api.formats(), []);
   const set = (k: string, v: string | undefined) => {
     const p = new URLSearchParams(params);
@@ -88,19 +96,20 @@ export function LibraryPage() {
     else p.delete(k);
     setParams(p, { replace: true });
   };
-  const books = usePaged((offset, limit) => (view === "books" ? api.books({ library: libId, sort, status, format, offset, limit }) : Promise.resolve({ items: [], total: 0 })), [libId, view, sort, status, format]);
-  const series = usePaged((offset, limit) => (view === "series" ? api.seriesList({ library: libId, sort: sort === "title" ? "name" : sort === "updated" ? "updated" : "added", offset, limit }) : Promise.resolve({ items: [], total: 0 })), [libId, view, sort]);
+  const none = () => Promise.resolve({ items: [], total: 0 });
+  const books = usePaged((offset, limit) => (view === "books" ? api.books({ library: libId, sort, status, format, offset, limit }) : none()), [libId, view, sort, status, format]);
+  const series = usePaged((offset, limit) => (view === "series" ? api.seriesList({ library: libId, sort: sort === "title" ? "name" : sort === "updated" ? "updated" : "added", offset, limit }) : none()), [libId, view, sort]);
+  const works = usePaged((offset, limit) => (view === "works" ? api.works({ library: libId, sort: sort as "added" | "updated" | "title" | "recent", status, format, offset, limit }) : none()), [libId, view, sort, status, format]);
+  const list = view === "works" ? works : view === "series" ? series : books;
   useReloadOn(
     () => {
       lib.reload();
-      if (view === "books") books.reload();
-      else series.reload();
+      list.reload();
     },
     (ev) => (ev.type === "library.changed" || ev.type === "library.scan") && ev.libraryId === libId,
   );
-  const sentinel = useSentinel(view === "books" ? books.more : series.more);
-  const l = lib.data;
-  const list = view === "books" ? books : series;
+  const sentinel = useSentinel(list.more);
+  const ready = view !== null && !!list.items;
 
   const scan = async (full: boolean) => {
     await api.scanLibrary(libId, full);
@@ -111,7 +120,7 @@ export function LibraryPage() {
     <>
       <div className="ph">
         <h1>
-          {l?.name ?? <span className="skeleton" style={{ width: 160, height: 28, display: "inline-block" }} />}
+          {l?.name ?? <Text w={160} />}
           {l?.state === "scanning" ? <span className="chip warn"><span className="spin" style={{ width: 12, height: 12 }} />正在扫描</span> : null}
         </h1>
         <div className="actions">
@@ -129,7 +138,7 @@ export function LibraryPage() {
             </>
           ) : null}
         </div>
-        {l ? <div className="sub">{libraryLine(l)}</div> : null}
+        <div className="sub">{l ? libraryLine(l) : <Text w={180} />}</div>
       </div>
       {l?.state === "watch_error" || l?.state === "missing_root" ? (
         <div className="notice" style={{ marginBottom: 16 }}>
@@ -138,15 +147,17 @@ export function LibraryPage() {
         </div>
       ) : null}
       <div className="toolbar">
-        <Segmented<View> value={view} options={[["books", "书籍"], ["series", "系列"]]} onChange={(v) => set("view", v === "books" ? undefined : v)} />
+        {comic === false ? (
+          <Segmented<View> value={view!} options={[["books", "书籍"], ["series", "系列"]]} onChange={(v) => set("view", v === "books" ? undefined : v)} />
+        ) : null}
         <select className="select" style={{ width: "auto" }} value={sort} onChange={(e) => set("sort", e.target.value === "added" ? undefined : e.target.value)} aria-label="排序">
-          {SORTS.filter(([k]) => view === "books" || ["added", "title", "updated"].includes(k)).map(([k, label]) => (
+          {SORTS.filter(([k]) => (view === "series" ? ["added", "title", "updated"].includes(k) : view === "works" ? WORK_SORTS.has(k) : true)).map(([k, label]) => (
             <option key={k} value={k}>
               {label}
             </option>
           ))}
         </select>
-        {view === "books" ? (
+        {view !== "series" ? (
           <>
             <Segmented<string>
               value={status ?? "all"}
@@ -165,24 +176,44 @@ export function LibraryPage() {
           </>
         ) : null}
         <span className="spacer" />
-        <span className="small muted">{list.items ? `共 ${list.total} ${view === "books" ? "本" : "个系列"}` : ""}</span>
-        <IconButton name="grid" label="网格" on={layout === "grid"} onClick={() => setLayout("grid")} />
-        <IconButton name="list" label="列表" on={layout === "list"} onClick={() => setLayout("list")} />
+        <span className="small muted">{ready ? `共 ${list.total} ${view === "books" ? "本" : view === "works" ? "部" : "个系列"}` : ""}</span>
+        {view !== "series" ? (
+          <>
+            <IconButton name="grid" label="网格" on={layout === "grid"} onClick={() => setLayout("grid")} />
+            <IconButton name="list" label="列表" on={layout === "list"} onClick={() => setLayout("list")} />
+          </>
+        ) : null}
       </div>
+      {lib.error ? <ErrorState error={lib.error} retry={lib.reload} /> : null}
       {list.error ? <ErrorState error={list.error} retry={list.reload} /> : null}
-      {!list.items && !list.error ? layout === "grid" ? <GridSkeleton /> : <ListSkeleton /> : null}
-      {list.items && !list.items.length ? (
+      {!ready && !list.error && !lib.error ? (layout === "grid" || view === "series" ? <BookGridSkeleton /> : <RowsSkeleton />) : null}
+      {ready && !list.items!.length ? (
         <Empty icon={l?.kind === "comic" ? "comic" : "books"} title={status || format ? "没有符合条件的书" : "这个书库还是空的"} body={status || format ? "换个筛选条件试试。" : "把文件放进书库文件夹，或者去「找书」下载。"} />
+      ) : null}
+      {view === "works" && works.items ? (
+        layout === "grid" ? (
+          <div className={`bgrid${works.fresh ? " enter" : ""}`}>
+            {works.items.map((it, i) => (
+              <WorkCard key={workKey(it)} it={it} i={i} />
+            ))}
+          </div>
+        ) : (
+          <div className={`list card${works.fresh ? " enter-fade" : ""}`} style={{ padding: 6 }}>
+            {works.items.map((it) => (
+              <WorkRow key={workKey(it)} it={it} />
+            ))}
+          </div>
+        )
       ) : null}
       {view === "books" && books.items ? (
         layout === "grid" ? (
-          <div className="bgrid">
+          <div className={`bgrid${books.fresh ? " enter" : ""}`}>
             {books.items.map((b, i) => (
               <BookCard key={b.id} b={b} i={i} showSeries={sort === "series"} />
             ))}
           </div>
         ) : (
-          <div className="list card" style={{ padding: 6 }}>
+          <div className={`list card${books.fresh ? " enter-fade" : ""}`} style={{ padding: 6 }}>
             {books.items.map((b) => (
               <BookRow key={b.id} b={b} />
             ))}
@@ -190,14 +221,14 @@ export function LibraryPage() {
         )
       ) : null}
       {view === "series" && series.items ? (
-        <div className="bgrid">
+        <div className={`bgrid${series.fresh ? " enter" : ""}`}>
           {series.items.map((s, i) => (
             <SeriesCard key={s.id} s={s} i={i} />
           ))}
         </div>
       ) : null}
       <div ref={sentinel} style={{ height: 1 }} />
-      {list.busy && list.items ? <div className="empty small"><span className="spin" /></div> : null}
+      {list.appending ? <div className="empty small"><span className="spin" /></div> : null}
     </>
   );
 }

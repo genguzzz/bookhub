@@ -2,13 +2,15 @@
 // morphs into the detail page's cover (shared element transition) where the browser supports it.
 import { useState } from "react";
 import { Link } from "react-router";
-import type { BookSummary, CoverRef, SeriesSummary } from "@shared/api-types";
-import { displayTitle } from "@shared/api-client";
+import type { BookSummary, CoverRef, SeriesSummary, ShelfItem } from "@shared/api-types";
+import { displayTitle, UNIT_WORD } from "@shared/api-client";
 import { api } from "@/api";
 import { authors, hue, pct } from "@/lib/format";
 import { Icon } from "./icons";
 
 let lastShared: string | null = null;
+/** Cover images already shown this session: they appear at once when a page is shown again (no fade-in again). */
+const shown = new Set<string>();
 export const sharedName = (kind: "book" | "series", id: number) => `cover-${kind}-${id}`;
 
 export function Cover({ cover, title, sub, w = 320, progress, finished, shared, tag, className }: {
@@ -22,7 +24,8 @@ export function Cover({ cover, title, sub, w = 320, progress, finished, shared, 
   tag?: string | null;
   className?: string;
 }) {
-  const [ready, setReady] = useState(false);
+  const src = cover ? api.coverUrl(cover, w) : "";
+  const [ready, setReady] = useState(() => shown.has(src));
   const [failed, setFailed] = useState(false);
   const h = hue(title);
   const bg = cover?.color ?? `linear-gradient(160deg, hsl(${h} 38% 46%), hsl(${(h + 40) % 360} 42% 30%))`;
@@ -34,12 +37,15 @@ export function Cover({ cover, title, sub, w = 320, progress, finished, shared, 
     >
       {showImg ? (
         <img
-          src={api.coverUrl(cover, w)}
+          src={src}
           alt=""
           loading="lazy"
           decoding="async"
           className={ready ? "ready" : ""}
-          onLoad={() => setReady(true)}
+          onLoad={() => {
+            shown.add(src);
+            setReady(true);
+          }}
           onError={() => {
             console.warn("[web] cover failed", cover.url);
             setFailed(true);
@@ -81,9 +87,9 @@ export function SeriesCard({ s, i = 0, tag, line }: { s: SeriesSummary; i?: numb
   const name = sharedName("series", s.id);
   return (
     <Link to={`/series/${s.id}`} viewTransition className="bcard" style={{ "--i": Math.min(i, 30) } as React.CSSProperties} onClick={() => (lastShared = name)}>
-      <Cover cover={s.cover} title={s.name} sub={authors(s.authors)} shared={lastShared === name ? name : null} tag={tag ?? `${s.bookCount} ${s.kind === "comic" ? "话/卷" : "本"}`} />
+      <Cover cover={s.cover} title={s.name} sub={authors(s.authors)} shared={lastShared === name ? name : null} tag={tag ?? `${s.bookCount} ${UNIT_WORD[s.unit]}`} />
       <div className="t">{s.name}</div>
-      <div className="a">{line ?? (s.unreadCount ? `${s.unreadCount} 本未读` : authors(s.authors) || " ")}</div>
+      <div className="a">{line ?? (s.unreadCount ? `${s.unreadCount} ${UNIT_WORD[s.unit]}未读` : authors(s.authors) || " ")}</div>
     </Link>
   );
 }
@@ -102,3 +108,31 @@ export function BookRow({ b, right }: { b: BookSummary; right?: React.ReactNode 
     </Link>
   );
 }
+
+export function SeriesRow({ s }: { s: SeriesSummary }) {
+  return (
+    <Link to={`/series/${s.id}`} viewTransition className="lrow">
+      <Cover cover={s.cover} title={s.name} w={160} />
+      <div className="grow">
+        <div className="t">{s.name}</div>
+        <div className="s">{authors(s.authors) || " "}</div>
+      </div>
+      <div className="meta">{s.unreadCount ? `${s.unreadCount} ${UNIT_WORD[s.unit]}未读 · ` : ""}{s.bookCount} {UNIT_WORD[s.unit]}</div>
+    </Link>
+  );
+}
+
+/** One work of a shelf (GET /api/works, home 最近添加): a series card, or a book card. */
+export function WorkCard({ it, i = 0, tag, line }: { it: ShelfItem; i?: number; tag?: string | null; line?: string | null }) {
+  if (it.series) return <SeriesCard s={it.series} i={i} tag={tag} line={line} />;
+  if (it.book) return <BookCard b={it.book} i={i} />;
+  return null;
+}
+
+export function WorkRow({ it }: { it: ShelfItem }) {
+  if (it.series) return <SeriesRow s={it.series} />;
+  if (it.book) return <BookRow b={it.book} />;
+  return null;
+}
+
+export const workKey = (it: ShelfItem) => (it.series ? `s${it.series.id}` : `b${it.book?.id}`);

@@ -5,9 +5,10 @@ import { useMe } from "@/lib/auth";
 import { authors, pct, ago } from "@/lib/format";
 import { useLoad, useReloadOn } from "@/lib/hooks";
 import { displayTitle, newBooksLabel } from "@shared/api-client";
-import { BookCard, Cover, SeriesCard } from "@/ui/covers";
+import { Cover, WorkCard, workKey } from "@/ui/covers";
 import { Icon } from "@/ui/icons";
-import { Empty, ErrorState, GridSkeleton } from "@/ui/kit";
+import { Empty, ErrorState } from "@/ui/kit";
+import { ContSkeleton, SectionHeadSkeleton, ShelfSkeleton } from "@/ui/skeleton";
 
 export function Home() {
   const me = useMe();
@@ -24,7 +25,19 @@ export function Home() {
         </h1>
       </div>
       {home.error ? <ErrorState error={home.error} retry={home.reload} /> : null}
-      {!h && !home.error ? <GridSkeleton n={8} /> : null}
+      {!h && !home.error ? (
+        <>
+          <section className="section">
+            <SectionHeadSkeleton w={72} />
+            <ContSkeleton n={2} />
+          </section>
+          <section className="section">
+            <SectionHeadSkeleton w={72} />
+            <ShelfSkeleton />
+          </section>
+        </>
+      ) : null}
+      <div className={home.fresh ? "enter" : undefined}>
       {h && !h.libraries.length ? (
         <Empty
           icon="library"
@@ -40,7 +53,7 @@ export function Home() {
           </div>
           <div className="cont">
             {h.continueReading.slice(0, 6).map((b, i) => (
-              <Link key={b.id} to={`/read/${b.id}`} className="card" style={{ animation: `card-in 320ms var(--ease) ${i * 40}ms both` }}>
+              <Link key={b.id} to={`/read/${b.id}`} className="card" style={{ "--i": i * 2 } as React.CSSProperties}>
                 <Cover cover={b.cover} title={displayTitle(b)} w={160} />
                 <div className="info">
                   <b>{displayTitle(b)}</b>
@@ -65,13 +78,9 @@ export function Home() {
           </div>
           {/* by work: a comic imported with its chapters is one series card 「新增 12 话」 */}
           <div className="hrow">
-            {h.recent.map((it, i) =>
-              it.series ? (
-                <SeriesCard key={`s${it.series.id}`} s={it.series} i={i} tag={newBooksLabel(it)} line={authors(it.series.authors) || "\u00a0"} />
-              ) : it.book ? (
-                <BookCard key={`b${it.book.id}`} b={it.book} i={i} />
-              ) : null,
-            )}
+            {h.recent.map((it, i) => (
+              <WorkCard key={workKey(it)} it={it} i={i} tag={newBooksLabel(it)} line={it.series ? authors(it.series.authors) || "\u00a0" : undefined} />
+            ))}
           </div>
         </section>
       ) : null}
@@ -81,8 +90,8 @@ export function Home() {
             <h2>书库</h2>
           </div>
           <div className="cont">
-            {h.libraries.map((l) => (
-              <Link key={l.id} to={`/library/${l.id}`} className="card">
+            {h.libraries.map((l, i) => (
+              <Link key={l.id} to={`/library/${l.id}`} className="card" style={{ "--i": i * 2 } as React.CSSProperties}>
                 <span className="ibtn" style={{ background: "var(--primary-soft)", color: "var(--primary)" }}>
                   <Icon name={l.kind === "comic" ? "comic" : "books"} />
                 </span>
@@ -99,6 +108,7 @@ export function Home() {
           </div>
         </section>
       ) : null}
+      </div>
     </>
   );
 }

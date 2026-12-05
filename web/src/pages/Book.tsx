@@ -9,6 +9,7 @@ import { useLoad, useReloadOn, useBack } from "@/lib/hooks";
 import { BookCard, Cover, sharedName } from "@/ui/covers";
 import { Icon } from "@/ui/icons";
 import { Button, confirm, Empty, ErrorState, Field, MenuButton, Modal, Toggle } from "@/ui/kit";
+import { HeroSkeleton } from "@/ui/skeleton";
 import { toast, toastError } from "@/ui/toast";
 import { ShareDialog } from "@/sharing/ShareDialog";
 
@@ -28,17 +29,7 @@ export function BookPage() {
   const b = book.data;
 
   if (book.error) return <ErrorState error={book.error} retry={book.reload} />;
-  if (!b)
-    return (
-      <div className="hero">
-        <div className="skeleton" style={{ aspectRatio: "2/3", width: 220, borderRadius: 8 }} />
-        <div>
-          <div className="skeleton" style={{ height: 30, width: "60%", marginBottom: 14 }} />
-          <div className="skeleton" style={{ height: 16, width: "30%", marginBottom: 28 }} />
-          <div className="skeleton" style={{ height: 40, width: 260 }} />
-        </div>
-      </div>
-    );
+  if (!b) return <HeroSkeleton actions={4} />;
 
   const authors = b.people.filter((p) => p.role === "author");
   const others = b.people.filter((p) => p.role !== "author");
@@ -73,7 +64,7 @@ export function BookPage() {
   };
 
   return (
-    <>
+    <div className={book.fresh ? "enter-fade" : undefined}>
       <div className="hero-bg" style={{ background: b.cover?.color ?? "var(--primary-soft)" }} />
       <button className="back" onClick={() => back()}>
         <Icon name="back" size="sm" />
@@ -301,7 +292,7 @@ export function BookPage() {
       {dialog === "meta" ? <MetadataDialog book={b} onClose={() => setDialog(null)} onApplied={(nb) => book.set(() => nb)} /> : null}
       {dialog === "share" ? <ShareDialog kind="book" targetId={b.id} title={b.title} onClose={() => setDialog(null)} /> : null}
       {dialog === "collect" ? <CollectDialog book={b} onClose={() => setDialog(null)} onChanged={book.reload} /> : null}
-    </>
+    </div>
   );
 }
 

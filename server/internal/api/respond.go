@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -62,6 +63,11 @@ func principal(r *http.Request) *auth.Principal { return auth.FromContext(r.Cont
 
 func (s *Server) requireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// an in-process call by the AI assistant's tools already carries the asking user (no network request can)
+		if auth.FromContext(r.Context()) != nil {
+			next.ServeHTTP(w, r)
+			return
+		}
 		tok := auth.TokenFromRequest(r)
 		if tok == "" {
 			writeError(w, r, model.Errorf(model.CodeUnauthorized, "请先登录").WithAction(model.ActionReauth, "登录"))
@@ -112,8 +118,8 @@ func requestLog(next http.Handler) http.Handler {
 		start := time.Now()
 		next.ServeHTTP(ww, r)
 		d := time.Since(start)
-		if r.URL.Path == "/api/events" {
-			return
+		if r.URL.Path == "/api/events" || r.URL.Path == "/api/ai/chat" || strings.HasSuffix(r.URL.Path, "/stream") && strings.HasPrefix(r.URL.Path, "/api/ai/") {
+			return // long-lived streams; a failed turn logs itself (mod=ai)
 		}
 		if ww.Status() >= 500 || d > 3*time.Second {
 			log.Warn("request", "method", r.Method, "path", r.URL.Path, "status", ww.Status(), "ms", d.Milliseconds())

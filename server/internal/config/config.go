@@ -65,6 +65,14 @@ type Config struct {
 	GoogleBooksKey string // GOOGLE_BOOKS_KEY (optional, secret)
 	HardcoverToken string // HARDCOVER_TOKEN (optional, secret)
 	NeoDBToken     string // NEODB_TOKEN (optional, secret)
+
+	// AI assistant (docs/AI.md): the model runs in agentd, the host's shared Claude Agent SDK runtime.
+	AgentdURL   string // AGENTD_URL, default http://127.0.0.1:8795
+	AgentdToken string // AGENTD_TOKEN: this app's tenant token (secret); empty = assistant off
+	AIMCPBase   string // AI_MCP_BASE: URL agentd's CLI uses for our per-turn tools, default http://<BOOKHUB_LISTEN>/internal/mcp/
+	AIModel     string // AI_MODEL, default claude-sonnet-5
+	AIEffort    string // AI_EFFORT off|low|medium|high, default medium
+	AIWebSearch bool   // AI_WEB_SEARCH (0 = off), default on
 }
 
 // Load reads BOOKHUB_ENV_FILE (default ./.env, missing is fine) and then the real environment,
@@ -110,6 +118,12 @@ func Load() (*Config, error) {
 		HardcoverToken:  get("HARDCOVER_TOKEN", ""),
 		NeoDBToken:      get("NEODB_TOKEN", ""),
 
+		AgentdURL:   strings.TrimRight(get("AGENTD_URL", "http://127.0.0.1:8795"), "/"),
+		AgentdToken: get("AGENTD_TOKEN", ""),
+		AIModel:     get("AI_MODEL", ""),
+		AIEffort:    get("AI_EFFORT", ""),
+		AIWebSearch: get("AI_WEB_SEARCH", "1") != "0",
+
 		OpenListURL:       strings.TrimRight(get("OPENLIST_URL", ""), "/"),
 		OpenListPublicURL: strings.TrimRight(get("OPENLIST_PUBLIC_URL", ""), "/"),
 		OpenListToken:     get("OPENLIST_TOKEN", ""),
@@ -146,6 +160,11 @@ func Load() (*Config, error) {
 			*n.dst = x
 		}
 	}
+	c.AIMCPBase = get("AI_MCP_BASE", "")
+	if c.AIMCPBase == "" {
+		c.AIMCPBase = "http://" + loopbackAddr(c.Listen) + "/internal/mcp/"
+	}
+	c.AIMCPBase = strings.TrimRight(c.AIMCPBase, "/") + "/"
 	c.FileCacheMB = 2048
 	if v := strings.TrimSpace(get("BOOKHUB_FILE_CACHE_MB", "")); v != "" {
 		n, err := strconv.Atoi(v)
@@ -267,6 +286,19 @@ func parseMap(s string) map[string]string {
 		}
 	}
 	return out
+}
+
+// loopbackAddr turns a listen address into one a local client can dial (":8090" / "0.0.0.0:8090" → 127.0.0.1:8090).
+func loopbackAddr(listen string) string {
+	i := strings.LastIndex(listen, ":")
+	if i < 0 {
+		return listen
+	}
+	host, port := listen[:i], listen[i+1:]
+	if host == "" || host == "0.0.0.0" || host == "[::]" || host == "::" {
+		host = "127.0.0.1"
+	}
+	return host + ":" + port
 }
 
 func firstNonEmpty(v ...string) string {

@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"bookhub/internal/ai"
 	"bookhub/internal/api"
 	"bookhub/internal/auth"
 	"bookhub/internal/config"
@@ -123,6 +124,7 @@ func run(cfg *config.Config) error {
 		Auth: authSvc, Hub: hub, Tasks: tm, Library: lib, Meta: meta, Sources: src,
 		OPDS: opds.New(cfg, lib), KOSync: kosync.New(database, authSvc),
 		Updates: updates.New(cfg.Path("updates"), cfg.BaseURL),
+		AI:      ai.New(cfg, database),
 	}
 
 	if err := tm.Start(ctx); err != nil {
@@ -138,7 +140,7 @@ func run(cfg *config.Config) error {
 		BaseContext: func(net.Listener) context.Context { return ctx }}
 	errc := make(chan error, 1)
 	go func() { errc <- hs.ListenAndServe() }()
-	log.Info("listening", "addr", cfg.Listen, "data", cfg.DataDir, "version", version, "proxy", cfg.Proxy != "", "flaresolverr", cfg.FlareSolverrURL != "")
+	log.Info("listening", "addr", cfg.Listen, "data", cfg.DataDir, "version", version, "proxy", cfg.Proxy != "", "flaresolverr", cfg.FlareSolverrURL != "", "ai", cfg.AgentdToken != "")
 
 	select {
 	case <-ctx.Done():

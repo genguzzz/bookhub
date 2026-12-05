@@ -8,6 +8,7 @@ import { useLoad, useReloadOn, useServerEvent } from "@/lib/hooks";
 import { getThemePref, setThemePref, type ThemePref } from "@/theme/theme";
 import { Icon } from "@/ui/icons";
 import { MenuButton } from "@/ui/kit";
+import { AiButton, AiPanel } from "@/ai/Panel";
 import { toast, toastError } from "@/ui/toast";
 
 /** Live counts for the badges: active tasks and the 待入库 queue, kept current by SSE. */
@@ -118,6 +119,7 @@ export function Shell() {
             <Icon name="search" size="sm" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索书名、作者、系列、拼音" enterKeyHint="search" aria-label="搜索" />
           </form>
+          <AiButton />
           <button
             className="ibtn"
             title={`主题：${THEME_LABEL[theme]}`}
@@ -169,6 +171,7 @@ export function Shell() {
           设置
         </NavLink>
       </nav>
+      <AiPanel />
     </div>
   );
 }

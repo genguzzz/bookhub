@@ -75,6 +75,7 @@ real environment wins). Full list in `server/internal/config/config.go` (single 
 | `BOOKHUB_QB_SAVE_PATH`, `BOOKHUB_QB_LOCAL_PATH` | empty / the save path | the folder torrents save into, as qBittorrent sees it and as this server sees it |
 | `BOOKHUB_QB_CATEGORY`, `BOOKHUB_QB_KEEP` | `bookhub`, `false` | qBittorrent category; keep torrent and files after import |
 | `BOOKHUB_QB_STALL_MINUTES`, `BOOKHUB_QB_METADATA_MINUTES` | `30`, `10` | fail a download without progress / a magnet without file list after this long |
+| `AGENTD_URL`, `AGENTD_TOKEN`, `AI_MCP_BASE`, `AI_MODEL`, `AI_EFFORT`, `AI_WEB_SEARCH` | see AI.md | the AI assistant: agentd address and tenant token (secret; empty = assistant off), where agentd reaches our tools, defaults for model / thinking effort / web search |
 
 Data dir layout:
 
@@ -416,3 +417,11 @@ cloud-drive shares: random token, optional password, expiry, revocable, a view c
 - Management: web 图书/书单 → 分享 (make + copy, this target's links) and 设置 → 分享管理; the app's 更多 →
   分享链接 and 书单 → 分享 hand the link to the iOS share sheet, 我的 → 分享管理 lists, copies, re-shares and
   revokes. A user manages their own shares; an admin sees all.
+
+## 16. AI assistant
+
+A per-user chat assistant (web side panel, app orb + sheet) for recommendations, finding books, reading state, notes,
+online search, downloads and collections. The model runs in agentd, the host's shared Claude Agent SDK runtime; our
+tools are served to it by a per-turn MCP endpoint (`/internal/mcp/<token>`, loopback only, 404 at nginx) and call the
+`/api` routes in-process as the asking user. Chats, messages and memory live in SQLite (`ai_*`). Details in
+[AI.md](AI.md); routes in API.md §13.

@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
+	"bookhub/internal/ai"
 	"bookhub/internal/auth"
 	"bookhub/internal/config"
 	"bookhub/internal/kosync"
@@ -39,6 +40,7 @@ type Server struct {
 	OPDS      *opds.Handler
 	KOSync    *kosync.Handler
 	Updates   *updates.Store
+	AI        *ai.Service
 }
 
 // cors lets pages of other origins call the API with a bearer token: the app's reader page is a file:// page and
@@ -192,6 +194,19 @@ func (s *Server) Router() http.Handler {
 			r.Post("/ingest/{id}/reject", withID("id", s.ingestReject))
 			r.Get("/ingest/{id}/cover", s.ingestCover)
 
+			// AI assistant (docs/AI.md)
+			r.Post("/ai/chat", s.aiChat)
+			r.Get("/ai/chats", handle(s.aiChats))
+			r.Get("/ai/chats/{id}", withID("id", s.aiChatGet))
+			r.Get("/ai/chats/{id}/stream", s.aiChatStream)
+			r.Post("/ai/chats/{id}/stop", withID("id", s.aiChatStop))
+			r.Delete("/ai/chats/{id}", withID("id", s.aiChatDelete))
+			r.Get("/ai/notes", handle(s.aiNotes))
+			r.Post("/ai/notes", handle(s.aiNoteAdd))
+			r.Delete("/ai/notes/{id}", withID("id", s.aiNoteDelete))
+			r.Get("/ai/options", handle(s.aiOptions))
+			r.Get("/ai/status", handle(s.aiStatus))
+
 			// admin only
 			r.Group(func(r chi.Router) {
 				r.Use(requireAdmin)
@@ -219,11 +234,14 @@ func (s *Server) Router() http.Handler {
 		})
 	})
 
+	// the assistant's per-turn tools for agentd's CLI: loopback only, never through nginx (docs/AI.md)
+	r.Handle("/internal/mcp/*", s.AI.MCP)
 	r.Mount("/opds", s.basicAuth(s.OPDS.Routes()))
 	r.Mount("/kosync", s.KOSync.Routes())
 	r.Get("/updates/manifest", s.Updates.ServeManifest)
 	r.Handle("/updates/assets/*", http.StripPrefix("/updates/assets", s.Updates.ServeAssets()))
 	r.Handle("/reader/*", http.StripPrefix("/reader", webui.Reader()))
 	r.Handle("/*", webui.SPA(s.shareHead))
+	s.AI.API = r // the assistant's tools call these routes in-process as the asking user
 	return r
 }

@@ -557,6 +557,60 @@ Base `/kosync`, headers `x-auth-user`, `x-auth-key` (MD5 of the KOReader passwor
 `PUT /kosync/syncs/progress` `{ document, progress, percentage, device, device_id }` → `{ document, timestamp }` ·
 `GET /kosync/syncs/progress/{document}` → `{ document, progress, percentage, device, device_id, timestamp }` or `{}`.
 
+## 13. AI assistant (docs/AI.md)
+
+Chats and memory belong to the calling user. The model runs in agentd; without `AGENTD_TOKEN` on the server,
+`POST /api/ai/chat` answers 503 `unavailable` (action `settings`) and `GET /api/ai/status` says why.
+
+```ts
+AiAsk = { chatId?: number /* absent = new chat */, message: string, retry?: boolean /* re-ask the last question */,
+  model?: string, effort?: "off" | "low" | "medium" | "high", webSearch?: boolean,
+  screen?: string /* the page it was opened from: "书《三体》(book 12)" */ }
+AiCard = { shape: "cover" | "avatar" | "row", title, sub?, image? /* "/api/…" or https */,
+  target: { kind: "book" | "series" | "person" | "task", id } | { kind: "item", sourceId, itemId },
+  badge?: { text, tone: "success" | "primary" | "warn" } }
+AiStep = { t: "text", v } | { t: "think", v, ms? } | { t: "tool", id, name, label, input?, ok?, output? }
+AiMessage = { id, role: "user" | "assistant", content, steps: AiStep[], cards?: Record<ref, AiCard | null>, error?,
+  model?, latencyMs?, usage?: AiUsage, costUsd?, createdAt }
+AiUsage = { input, output, cacheWrite, cacheRead, searches }     // tokens; searches = web searches
+AiMemory = { id, kind: "profile" | "fact" | "reading" | "event" | "plan", text, tags: string[], by: "ai" | "owner",
+  hits, createdAt, updatedAt }
+```
+
+`POST /api/ai/chat` `AiAsk` → `text/event-stream`, one `data: <AiEvent JSON>` per event, `: ping` every 15 s. The turn
+runs detached from the request: closing the stream does not stop it. 409 `conflict` when this chat is still answering
+or two turns already run on the server; 400 for an empty or over-long (4000 characters) question.
+`GET /api/ai/chats/{id}/stream` → the running turn's events from its start, then live (re-attach); one `idle` event
+when nothing runs (then fetch the chat).
+
+| event | payload |
+|---|---|
+| `chat` | `{ chatId }` (first; a new chat's id) |
+| `text_start` / `text` | `{ delta }` answer text (Markdown with ```` ```cards ```` blocks: one `ref \| note` per line) |
+| `think_start` / `think` / `think_end` | `{ delta }` summarized thinking; `think_end { ms }` |
+| `tool` | `{ id, name, label }` a tool call started (label in Chinese: 「在书库找「三体」」) |
+| `tool_input` | `{ id, input, label }` its full input (JSON string), label updated |
+| `tool_done` | `{ id, ok, output }` (output cut at 3000 characters) |
+| `card` | `{ ref, card: AiCard \| null }` data for a ref of a cards block (null = do not draw) |
+| `memory` | `{ text, replaces? }` the assistant saved a memory |
+| `done` | `{ text, latencyMs, usage, cost }` (cost in USD) — last event |
+| `error` | `{ error }` (`已停止` after stop) — last event; the answer so far is stored with `error` |
+| `idle` | `{}` nothing runs (stream only) |
+
+`GET /api/ai/chats` → `{ id, title, updatedAt, costUsd, running }[]` (newest first, max 200)
+`GET /api/ai/chats/{id}` → `{ id, title, running, interrupted, messages: AiMessage[] }` (`interrupted`: the last question
+has no answer, e.g. the server restarted mid-turn; offer 重试 = `AiAsk { chatId, retry: true }`)
+`POST /api/ai/chats/{id}/stop` → `{ stopped: boolean }` · `DELETE /api/ai/chats/{id}` → 204
+`GET /api/ai/notes` → `AiMemory[]` (profile first) · `POST /api/ai/notes` `{ text, kind? /* default profile */ }` →
+`AiMemory` (a near-duplicate of the same kind is updated) · `DELETE /api/ai/notes/{id}` → 204
+`GET /api/ai/options` → `{ models: Choice[], efforts: Choice[] /* first 默认 = "" */, webSearch: { default, hint },
+defaults: { model, effort } }`, `Choice = { value, label, hint }` — the chat's model menu, drawn as given
+`GET /api/ai/status` → `{ configured, reachable, credential /* "订阅 …abcd", never the value */, queue: { running, waiting,
+max } | null, model, effort, webSearch, running, message? }`
+
+`/internal/mcp/<token>` is not part of the API: agentd's CLI calls the assistant's tools there on 127.0.0.1 (requests
+with proxy headers are refused; nginx returns 404 for `/internal/`).
+
 ## Logs and feedback
 
 - `POST /api/logs` `{ log: string, meta: object }` → `{ id }` (8 hex). No login needed (a crash can happen before sign-in); a valid token adds the user name. Max 4 MiB (keeps the tail). Stored as `$DATA_DIR/logs/<id>.log` + `<id>.json`. The app uploads automatically on the launch after an abnormal exit (session marker in `documents/logs/session.json`, see `app/src/lib/feedback.ts`) and from 我的 → 反馈问题.

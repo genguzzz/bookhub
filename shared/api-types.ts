@@ -726,3 +726,83 @@ export interface PublicShare {
   collection?: { name: string; description: string | null; books: PublicBookCard[] };
   series?: PublicSeries;
 }
+
+// ---- AI assistant (API.md §13, docs/AI.md) ----
+export type AiEffort = "off" | "low" | "medium" | "high";
+export interface AiChoice { value: string; label: string; hint: string }
+export interface AiOptions {
+  models: AiChoice[];
+  efforts: AiChoice[]; // first: 默认 (value "") = send nothing, the server's setting
+  webSearch: { default: boolean; hint: string };
+  defaults: { model: string; effort: string };
+}
+export interface AiStatus {
+  configured: boolean; // AGENTD_TOKEN set on the server
+  reachable: boolean;
+  credential: string; // "订阅 …abcd" / "API key …abcd" / ""; never the credential itself
+  queue: { running: number; waiting: number; max: number } | null;
+  model: string;
+  effort: AiEffort;
+  webSearch: boolean;
+  running: number; // this server's turns now
+  message?: string;
+}
+export interface AiUsage { input: number; output: number; cacheWrite: number; cacheRead: number; searches: number }
+/** Where a card opens; each client maps it to its own page. */
+export type AiCardTarget =
+  | { kind: "book" | "series" | "person" | "task"; id: Id }
+  | { kind: "item"; sourceId: string; itemId: string };
+export interface AiCard {
+  shape: "cover" | "avatar" | "row";
+  title: string;
+  sub?: string;
+  image?: string; // "/api/…" (add base URL; send auth) or an https URL
+  target: AiCardTarget;
+  badge?: { text: string; tone: "success" | "primary" | "warn" };
+}
+export type AiStep =
+  | { t: "text"; v: string }
+  | { t: "think"; v: string; ms?: number }
+  | { t: "tool"; id: string; name: string; label: string; input?: string; ok?: boolean; output?: string };
+export interface AiMessage {
+  id: Id;
+  role: "user" | "assistant";
+  content: string;
+  steps: AiStep[];
+  cards?: Record<string, AiCard | null>; // refs the answer's ```cards blocks listed (null = not drawable)
+  error?: string;
+  model?: string;
+  latencyMs?: number;
+  usage?: AiUsage;
+  costUsd?: number;
+  createdAt: Time;
+}
+export interface AiChatSummary { id: Id; title: string; updatedAt: Time; costUsd: number; running: boolean }
+export interface AiChat { id: Id; title: string; running: boolean; interrupted: boolean; messages: AiMessage[] }
+export interface AiAsk {
+  chatId?: Id; // absent = a new chat
+  message: string;
+  retry?: boolean; // re-ask the chat's last question (message ignored)
+  model?: string;
+  effort?: AiEffort;
+  webSearch?: boolean;
+  screen?: string; // the page the assistant was opened from, e.g. "书《三体》(book 12)"
+}
+export type AiMemoryKind = "profile" | "fact" | "reading" | "event" | "plan";
+export interface AiMemory { id: Id; kind: AiMemoryKind; text: string; tags: string[]; by: "ai" | "owner"; hits: number; createdAt: Time; updatedAt: Time }
+/** One SSE event of POST /api/ai/chat and GET /api/ai/chats/{id}/stream. */
+export type AiEvent =
+  | { type: "chat"; chatId: Id }
+  | { type: "text_start" }
+  | { type: "text"; delta: string }
+  | { type: "think_start" }
+  | { type: "think"; delta: string }
+  | { type: "think_end"; ms: number }
+  | { type: "tool"; id: string; name: string; label: string }
+  | { type: "tool_input"; id: string; input: string; label: string }
+  | { type: "tool_done"; id: string; ok: boolean; output: string }
+  | { type: "card"; ref: string; card: AiCard | null }
+  | { type: "memory"; text: string; replaces?: Id }
+  | { type: "done"; text: string; latencyMs: number; usage: AiUsage; cost: number }
+  | { type: "error"; error: string }
+  | { type: "idle" };

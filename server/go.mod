@@ -6,6 +6,7 @@ require (
 	github.com/bogdanfinn/fhttp v0.6.9
 	github.com/bogdanfinn/tls-client v1.16.0
 	github.com/fsnotify/fsnotify v1.10.1
+	github.com/genguzzz/agentd/clients/go v0.1.0
 	github.com/go-chi/chi/v5 v5.2.5
 	github.com/mozillazg/go-pinyin v0.21.0
 	github.com/nwaples/rardecode/v2 v2.4.6

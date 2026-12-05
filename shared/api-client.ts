@@ -238,7 +238,98 @@ export function createApi(opts: ClientOptions) {
     // 10. system
     system: () => get<T.SystemInfo>("/api/system"),
     clearCache: () => post<{ freed: number }>("/api/system/cache/clear"),
+
+    // 13. AI assistant. POST /api/ai/chat and /stream answer SSE: open them with a streaming fetch and readAiStream.
+    aiChatUrl: () => url("/api/ai/chat"),
+    aiStreamUrl: (chatId: T.Id) => url(`/api/ai/chats/${chatId}/stream`),
+    aiChats: () => get<T.AiChatSummary[]>("/api/ai/chats"),
+    aiChat: (id: T.Id) => get<T.AiChat>(`/api/ai/chats/${id}`),
+    aiStop: (id: T.Id) => post<{ stopped: boolean }>(`/api/ai/chats/${id}/stop`),
+    aiDeleteChat: (id: T.Id) => del(`/api/ai/chats/${id}`),
+    aiNotes: () => get<T.AiMemory[]>("/api/ai/notes"),
+    aiAddNote: (text: string, kind?: T.AiMemoryKind) => post<T.AiMemory>("/api/ai/notes", { text, kind }),
+    aiDeleteNote: (id: T.Id) => del(`/api/ai/notes/${id}`),
+    aiOptions: () => get<T.AiOptions>("/api/ai/options"),
+    aiStatus: () => get<T.AiStatus>("/api/ai/status"),
   };
+}
+
+/** Read an assistant SSE body (POST /api/ai/chat, GET /api/ai/chats/{id}/stream) until it ends: `data: <json>` blocks
+ * become AiEvent objects, `: ping` lines are skipped. `decode` turns bytes into text (TextDecoder where it exists).
+ * Bytes are decoded up to the last newline only, so a multi-byte character split across chunks is never cut. */
+export async function readAiStream(
+  body: ReadableStream<Uint8Array>,
+  onEvent: (ev: T.AiEvent) => void,
+  decode: (b: Uint8Array) => string = (b) => new TextDecoder().decode(b),
+  onData?: () => void,
+): Promise<void> {
+  const reader = body.getReader();
+  let buf = "";
+  let pending = new Uint8Array(0);
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    onData?.();
+    if (!value?.length) continue;
+    const all = new Uint8Array(pending.length + value.length);
+    all.set(pending);
+    all.set(value, pending.length);
+    const nl = all.lastIndexOf(10);
+    if (nl < 0) {
+      pending = all;
+      continue;
+    }
+    buf += decode(all.subarray(0, nl + 1));
+    pending = all.slice(nl + 1);
+    let i: number;
+    while ((i = buf.indexOf("\n\n")) >= 0) {
+      const block = buf.slice(0, i);
+      buf = buf.slice(i + 2);
+      for (const line of block.split("\n")) {
+        if (!line.startsWith("data: ")) continue;
+        try {
+          onEvent(JSON.parse(line.slice(6)) as T.AiEvent);
+        } catch {
+          // a malformed line: skip it
+        }
+      }
+    }
+  }
+}
+
+/** In-app path of a card target, as the web routes name it (/books/12, /series/3, /persons/7,
+ * /discover/<source>/<item>, /tasks). Markdown links in answers use the same paths; the app maps them to its screens. */
+export function aiTargetPath(t: T.AiCardTarget): string {
+  switch (t.kind) {
+    case "book": return `/books/${t.id}`;
+    case "series": return `/series/${t.id}`;
+    case "person": return `/persons/${t.id}`;
+    case "task": return "/tasks";
+    case "item": return `/discover/${enc(t.sourceId)}/${enc(t.itemId)}`;
+  }
+}
+
+/** The refs of a ```cards block's body, in order (one per line, "ref | note"). */
+export function aiCardRefs(block: string): { ref: string; note: string }[] {
+  const out: { ref: string; note: string }[] = [];
+  for (const l of block.split("\n")) {
+    const m = /^\s*[-*]?\s*([a-z]+:[^\s|｜]+)\s*(?:[|｜]\s*(.*))?$/.exec(l);
+    if (m && !out.some((x) => x.ref === m[1])) out.push({ ref: m[1], note: (m[2] ?? "").trim() });
+  }
+  return out;
+}
+
+/** 「7s · 18.2k tokens · $0.012」 under an answer. */
+export function aiCostLine(m: { latencyMs?: number; usage?: T.AiUsage; costUsd?: number }): string {
+  const parts: string[] = [];
+  if (m.latencyMs) parts.push(`${Math.round(m.latencyMs / 1000)}s`);
+  const u = m.usage;
+  if (u) {
+    const n = u.input + u.output + u.cacheRead + u.cacheWrite;
+    if (n) parts.push(n >= 1000 ? `${(n / 1000).toFixed(1)}k tokens` : `${n} tokens`);
+  }
+  if (m.costUsd) parts.push(`$${m.costUsd.toFixed(3)}`);
+  return parts.join(" · ");
 }
 
 export type Api = ReturnType<typeof createApi>;

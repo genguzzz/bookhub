@@ -8,6 +8,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { FullWindowOverlay } from "react-native-screens";
 import { PillButton, ToastHost, toast } from "@/components/ui";
 import { BookMenuHost } from "@/components/BookMenu";
+import { FloatingOrb } from "@/components/ai/FloatingOrb";
 import { loadSettings, useSettings, useSettingsLoaded } from "@/lib/settings";
 import { applyTheme, colors, useReaderOpen, type Scheme } from "@/lib/theme";
 import { startSessionTracking } from "@/lib/feedback";
@@ -98,12 +99,14 @@ export default function RootLayout() {
             <Stack.Screen name="libraries" />
             <Stack.Screen name="account" />
             <Stack.Screen name="storage" />
+            <Stack.Screen name="ai" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
           </Stack>
         ) : (
           <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center" }}>
             <ActivityIndicator color={colors.primary} />
           </View>
         )}
+        {loaded ? <FloatingOrb /> : null}
         {loaded ? <BookMenuHost /> : null}
         {loaded ? (Platform.OS === "ios" ? <FullWindowOverlay><ToastHost /></FullWindowOverlay> : <ToastHost />) : null}
       </SafeAreaProvider>

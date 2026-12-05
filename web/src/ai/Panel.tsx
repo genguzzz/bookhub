@@ -11,7 +11,7 @@ import { confirm, Toggle } from "@/ui/kit";
 import { Bars } from "@/ui/skeleton";
 import { toast, toastError } from "@/ui/toast";
 import { Markdown } from "./Markdown";
-import { setPanelOpen, usePanelOpen } from "./panel";
+import { setPanelOpen, usePanelOpen } from "./panelOpen";
 import { ask, getPrefs, newChat, onChatsChanged, openChat, retry, screenOf, setPrefs, stop, useAi, type Msg, type Part, type Prefs } from "./state";
 import "./ai.css";
 

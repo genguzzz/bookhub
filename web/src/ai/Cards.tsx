@@ -5,7 +5,7 @@ import { useNavigate } from "react-router";
 import { aiTargetPath } from "@shared/api-client";
 import type { AiCard } from "@shared/api-types";
 import { Icon } from "@/ui/icons";
-import { closeIfNarrow } from "./panel";
+import { closeIfNarrow } from "./panelOpen";
 
 type Item = { ref: string; note: string; card: AiCard | undefined };
 

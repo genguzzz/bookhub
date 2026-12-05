@@ -111,6 +111,7 @@ func (s *Server) Router() http.Handler {
 			r.Get("/home", handle(s.home))
 			r.Get("/search", handle(s.search))
 			r.Get("/books", handle(s.books))
+			r.Get("/works", handle(s.works))
 			r.Get("/books/{id}", withID("id", s.bookGet))
 			r.Patch("/books/{id}", withID("id", s.bookPatch))
 			r.Delete("/books/{id}", withID("id", s.bookDelete))

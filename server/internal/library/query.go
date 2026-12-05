@@ -849,8 +849,19 @@ func (m *Manager) Search(ctx context.Context, userID int64, q, library, kind str
 		return nil, fmt.Errorf("search %q: %w", q, err)
 	}
 	res := &model.SearchResult{}
-	if res.Books, err = m.Summaries(ctx, userID, ids); err != nil {
+	found, err := m.Summaries(ctx, userID, ids)
+	if err != nil {
 		return nil, err
+	}
+	// a chapter is found as its work: its series joins the series results, the chapter itself is not listed
+	res.Books = []model.BookSummary{}
+	var chapterSeries []int64
+	for _, b := range found {
+		if b.Unit == "chapter" && b.Series != nil {
+			chapterSeries = append(chapterSeries, b.Series.ID)
+			continue
+		}
+		res.Books = append(res.Books, b)
 	}
 	like := "%" + escapeLike(q) + "%"
 	sw := &where{}
@@ -865,6 +876,16 @@ func (m *Manager) Search(ctx context.Context, userID int64, q, library, kind str
 	sids, err := collectIDs(m.db.QueryContext(ctx, `SELECT s.id FROM series s WHERE `+sw.sql()+` ORDER BY s.sort_name LIMIT ?`, append(sw.args, limit)...))
 	if err != nil {
 		return nil, err
+	}
+	seen := map[int64]bool{}
+	for _, id := range sids {
+		seen[id] = true
+	}
+	for _, id := range chapterSeries {
+		if !seen[id] && len(sids) < limit {
+			seen[id] = true
+			sids = append(sids, id)
+		}
 	}
 	if res.Series, err = m.seriesSummaries(ctx, userID, sids); err != nil {
 		return nil, err

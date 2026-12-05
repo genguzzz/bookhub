@@ -201,6 +201,13 @@ Series = SeriesSummary & { sortName: string, originalName: string | null, descri
   relations: { kind: "sequel" | "prequel" | "spin_off" | "side_story" | "adaptation" | "other", series: SeriesSummary }[] }
 ```
 
+`GET /api/works` → `Paged<ShelfItem>`: a shelf **by work** — a book without series is one item, a series is one item
+however many volumes or chapters it has (a comic never shows as its chapters). Filters as `/api/books` (`library`, `kind`,
+`person`, `tag`, `genre`, `collection`, `format`, `status`) apply to the books; a series is listed when any of its
+books matches; `status` is the work's state over all its books (unread: none started · reading · finished: all).
+`sort=added|updated|title|recent` (recent = last read), `order`, `offset`, `limit`. Library search
+(`/api/search`) likewise lists a matching chapter as its series, not as a book.
+
 `GET /api/series` → `Paged<SeriesSummary>` (`library`, `kind`, `person`, `tag`, `sort=name|added|updated`, `order`, `offset`, `limit`)
 `GET /api/series/{id}` → `Series`
 `PATCH /api/series/{id}` `{ name, sortName, originalName, description, status, totalCount, tags, lockedFields }` → `Series`

@@ -154,6 +154,16 @@ func (s *Server) books(r *http.Request) (any, error) {
 	})
 }
 
+// works: a shelf by work (a series once, never its chapters) — docs/API.md "Works".
+func (s *Server) works(r *http.Request) (any, error) {
+	q := r.URL.Query()
+	return s.Library.Works(r.Context(), uid(r), library.WorkQuery{
+		Library: q.Get("library"), Kind: q.Get("kind"), Person: q.Get("person"), Tag: q.Get("tag"), Genre: q.Get("genre"),
+		Collection: q.Get("collection"), Status: q.Get("status"), Format: q.Get("format"), Sort: q.Get("sort"), Order: q.Get("order"),
+		Offset: qInt(r, "offset", 0), Limit: qInt(r, "limit", 50),
+	})
+}
+
 func (s *Server) bookGet(r *http.Request, id int64) (any, error) {
 	return s.Library.Book(r.Context(), uid(r), id)
 }

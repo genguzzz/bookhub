@@ -95,3 +95,38 @@ func TestUnitFromName(t *testing.T) {
 		}
 	}
 }
+
+// The works shelf lists a comic once as its series, a book without series as itself; filters and states per work.
+func TestWorksShelf(t *testing.T) {
+	e := setup(t)
+	for i := 1; i <= 5; i++ {
+		testutil.CBZ(filepath.Join(e.root, "海贼", fmt.Sprintf("ch%02d.cbz", i)), "海贼", i, 2)
+	}
+	testutil.CBZ(filepath.Join(e.root, "single.cbz"), "", 1, 2)
+	e.library(t, model.KindComic)
+	p, err := e.m.Works(e.ctx, e.uid, WorkQuery{Sort: "title"})
+	if err != nil || p.Total != 2 || len(p.Items) != 2 {
+		t.Fatalf("works %+v %v", p, err)
+	}
+	var ser *model.SeriesSummary
+	books := 0
+	for _, it := range p.Items {
+		if it.Series != nil {
+			ser = it.Series
+		} else if it.Book != nil {
+			books++
+		}
+	}
+	if ser == nil || ser.BookCount != 5 || books != 1 {
+		t.Fatalf("items %+v", p.Items)
+	}
+	if u, _ := e.m.Works(e.ctx, e.uid, WorkQuery{Status: "unread"}); u.Total != 2 {
+		t.Errorf("unread %d", u.Total)
+	}
+	if r, _ := e.m.Works(e.ctx, e.uid, WorkQuery{Status: "reading"}); r.Total != 0 {
+		t.Errorf("reading %d", r.Total)
+	}
+	if _, err := e.m.Works(e.ctx, e.uid, WorkQuery{Status: "x"}); err == nil {
+		t.Error("bad status accepted")
+	}
+}

@@ -132,6 +132,9 @@ export function createApi(opts: ClientOptions) {
     metadataProviders: () => get<T.MetadataProviderInfo[]>("/api/metadata/providers"),
     seriesList: (q: { library?: T.Id; kind?: T.Kind; person?: T.Id; tag?: string; genre?: string; sort?: "name" | "added" | "updated"; order?: "asc" | "desc"; offset?: number; limit?: number } = {}) =>
       get<T.Paged<T.SeriesSummary>>("/api/series", q),
+    /** A shelf by work: a book without series, or a series once (a comic never as its chapters). */
+    works: (q: { library?: T.Id; kind?: T.Kind; person?: T.Id; tag?: string; genre?: string; collection?: T.Id; status?: "unread" | "reading" | "finished"; format?: string; sort?: "added" | "updated" | "title" | "recent"; order?: "asc" | "desc"; offset?: number; limit?: number } = {}) =>
+      get<T.Paged<T.ShelfItem>>("/api/works", q),
     series: (id: T.Id) => get<T.Series>(`/api/series/${id}`),
     updateSeries: (id: T.Id, b: Partial<Pick<T.Series, "name" | "sortName" | "originalName" | "description" | "status" | "totalCount" | "tags" | "lockedFields">>) =>
       patch<T.Series>(`/api/series/${id}`, b),

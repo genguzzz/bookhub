@@ -46,23 +46,20 @@ type Config struct {
 	OpenListTokenFile string // OPENLIST_TOKEN_FILE: file holding the token (bare or OPENLIST_TOKEN=…), read at use time
 	FileCacheMB       int    // BOOKHUB_FILE_CACHE_MB: local copies of remote book files (data/cache/files), default 2048
 
-	// Magnet source (docs/SOURCES.md "prowlarr"): search through Prowlarr, download on a remote qBittorrent, fetch the
-	// finished files from the folder qBittorrent saves into through an OpenList that serves that folder.
-	ProwlarrURL         string // BOOKHUB_PROWLARR_URL: Prowlarr base URL (an internal address is fine)
-	ProwlarrAPIKey      string // BOOKHUB_PROWLARR_API_KEY (secret)
-	ProwlarrAPIKeyFile  string // BOOKHUB_PROWLARR_API_KEY_FILE: file with the key (bare, KEY=VALUE or Prowlarr's config.xml), read at use time
-	QBURL               string // BOOKHUB_QB_URL: qBittorrent WebUI base URL
-	QBUser              string // BOOKHUB_QB_USER
-	QBPassword          string // BOOKHUB_QB_PASSWORD (secret)
-	QBCategory          string // BOOKHUB_QB_CATEGORY: category of 书库's torrents, default bookhub
-	QBSavePath          string // BOOKHUB_QB_SAVE_PATH: folder on the downloader's host that 书库's torrents save into
-	QBOpenListPath      string // BOOKHUB_QB_OPENLIST_PATH: the OpenList path that shows BOOKHUB_QB_SAVE_PATH
-	QBOpenListURL       string // BOOKHUB_QB_OPENLIST_URL: OpenList serving that folder, default OPENLIST_URL
-	QBOpenListToken     string // BOOKHUB_QB_OPENLIST_TOKEN (secret), default OPENLIST_TOKEN
-	QBOpenListTokenFile string // BOOKHUB_QB_OPENLIST_TOKEN_FILE, default OPENLIST_TOKEN_FILE
-	QBKeep              bool   // BOOKHUB_QB_KEEP: keep torrent and files on the downloader after import (default: remove)
-	QBStallMinutes      int    // BOOKHUB_QB_STALL_MINUTES: fail a download without progress for this long, default 30
-	QBMetadataMinutes   int    // BOOKHUB_QB_METADATA_MINUTES: fail a magnet whose file list did not arrive in time, default 10
+	// Magnet source (docs/SOURCES.md "prowlarr"): search through Prowlarr, download on a qBittorrent on this host, take
+	// the finished files from the folder it saves into.
+	ProwlarrURL        string // BOOKHUB_PROWLARR_URL: Prowlarr base URL (an internal address is fine)
+	ProwlarrAPIKey     string // BOOKHUB_PROWLARR_API_KEY (secret)
+	ProwlarrAPIKeyFile string // BOOKHUB_PROWLARR_API_KEY_FILE: file with the key (bare, KEY=VALUE or Prowlarr's config.xml), read at use time
+	QBURL              string // BOOKHUB_QB_URL: qBittorrent WebUI base URL
+	QBUser             string // BOOKHUB_QB_USER
+	QBPassword         string // BOOKHUB_QB_PASSWORD (secret)
+	QBCategory         string // BOOKHUB_QB_CATEGORY: category of 书库's torrents, default bookhub
+	QBSavePath         string // BOOKHUB_QB_SAVE_PATH: folder 书库's torrents save into, as qBittorrent sees it (in its container)
+	QBLocalPath        string // BOOKHUB_QB_LOCAL_PATH: the same folder as this server sees it (default BOOKHUB_QB_SAVE_PATH)
+	QBKeep             bool   // BOOKHUB_QB_KEEP: keep torrent and files on the downloader after import (default: remove)
+	QBStallMinutes     int    // BOOKHUB_QB_STALL_MINUTES: fail a download without progress for this long, default 30
+	QBMetadataMinutes  int    // BOOKHUB_QB_METADATA_MINUTES: fail a magnet whose file list did not arrive in time, default 10
 
 	// Metadata providers.
 	GoogleBooksKey string // GOOGLE_BOOKS_KEY (optional, secret)
@@ -126,11 +123,8 @@ func Load() (*Config, error) {
 		QBPassword:         get("BOOKHUB_QB_PASSWORD", ""),
 		QBCategory:         get("BOOKHUB_QB_CATEGORY", "bookhub"),
 		QBSavePath:         strings.TrimRight(get("BOOKHUB_QB_SAVE_PATH", ""), "/"),
-		QBOpenListPath:     strings.TrimRight(get("BOOKHUB_QB_OPENLIST_PATH", ""), "/"),
 	}
-	c.QBOpenListURL = strings.TrimRight(get("BOOKHUB_QB_OPENLIST_URL", c.OpenListURL), "/")
-	c.QBOpenListToken = get("BOOKHUB_QB_OPENLIST_TOKEN", c.OpenListToken)
-	c.QBOpenListTokenFile = get("BOOKHUB_QB_OPENLIST_TOKEN_FILE", c.OpenListTokenFile)
+	c.QBLocalPath = strings.TrimRight(get("BOOKHUB_QB_LOCAL_PATH", c.QBSavePath), "/")
 	switch v := strings.ToLower(strings.TrimSpace(get("BOOKHUB_QB_KEEP", ""))); v {
 	case "", "0", "false", "no":
 	case "1", "true", "yes":
@@ -172,7 +166,7 @@ func Load() (*Config, error) {
 func (c *Config) TorrentMissing() string {
 	var miss []string
 	for _, k := range []struct{ name, v string }{{"BOOKHUB_QB_URL", c.QBURL}, {"BOOKHUB_QB_SAVE_PATH", c.QBSavePath},
-		{"BOOKHUB_QB_OPENLIST_PATH", c.QBOpenListPath}, {"BOOKHUB_QB_OPENLIST_URL", c.QBOpenListURL}} {
+		{"BOOKHUB_QB_LOCAL_PATH", c.QBLocalPath}} {
 		if k.v == "" {
 			miss = append(miss, k.name)
 		}

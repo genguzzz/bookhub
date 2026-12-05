@@ -109,7 +109,7 @@ func (m *Manager) Summaries(ctx context.Context, userID int64, ids []int64) ([]m
 
 type BookQuery struct {
 	Library, Kind, Series, Person, Tag, Genre, Collection, Status, Format, Sort, Order string
-	Offset, Limit                                                               int
+	Offset, Limit                                                                      int
 }
 
 func pageArgs(offset, limit int) (int, int) {
@@ -451,7 +451,7 @@ func (m *Manager) File(ctx context.Context, id int64) (*FileRow, error) {
 
 type SeriesQuery struct {
 	Library, Kind, Person, Tag, Genre, Sort, Order string
-	Offset, Limit                           int
+	Offset, Limit                                  int
 }
 
 func (m *Manager) seriesSummaries(ctx context.Context, userID int64, ids []int64) ([]model.SeriesSummary, error) {

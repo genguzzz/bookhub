@@ -1,17 +1,18 @@
 package tasks
 
 // Magnet downloads (docs/DESIGN.md §6 "Magnet downloads", docs/SOURCES.md "prowlarr"): the torrent runs on the
-// configured qBittorrent, saving into BOOKHUB_QB_SAVE_PATH; the server follows it by polling qBittorrent (clients
-// still get task.updated over SSE), pulls each finished book file through the OpenList that serves that folder into
-// staging, and imports every file through the normal ingest. Then qBittorrent removes the torrent with its files
-// (a multi-file torrent's root folder included) unless BOOKHUB_QB_KEEP is set. There is no per-task folder: the
-// downloader creates folders as its own user, and OpenList, which only needs to read, could not remove them.
+// configured qBittorrent on this host, saving into BOOKHUB_QB_SAVE_PATH (its own path; the same folder is
+// BOOKHUB_QB_LOCAL_PATH here); the server follows it by polling qBittorrent (clients still get task.updated over
+// SSE), copies each finished book file from the local folder into staging, and imports every file through the
+// normal ingest. Then qBittorrent removes the torrent with its files (a multi-file torrent's root folder included)
+// unless BOOKHUB_QB_KEEP is set. There is no per-task folder: the downloader owns the folders it creates.
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path"
 	"path/filepath"
@@ -22,7 +23,6 @@ import (
 
 	"bookhub/internal/formats"
 	"bookhub/internal/model"
-	"bookhub/internal/openlist"
 	"bookhub/internal/qbit"
 )
 
@@ -36,7 +36,7 @@ var TorrentMinute = time.Minute
 type torrentState struct {
 	Hash     string         `json:"hash"`
 	SavePath string         `json:"savePath"` // on the downloader
-	ListDir  string         `json:"listDir"`  // the same folder in OpenList
+	LocalDir string         `json:"localDir"` // the same folder on this host
 	Files    []torrentFile  `json:"files"`    // selected book files (nil until the file list is known)
 	Fetched  map[int]string `json:"fetched"`  // file index → staging path
 	Skipped  []string       `json:"skipped,omitempty"`
@@ -69,11 +69,6 @@ func (st *torrentState) save(dir string) error {
 func (m *Manager) qbClient() *qbit.Client {
 	c := m.cfg
 	return qbit.New(qbit.Options{URL: c.QBURL, User: c.QBUser, Password: c.QBPassword, Proxy: c.ProxyFunc("qbittorrent")})
-}
-
-func (m *Manager) torrentList() *openlist.Client {
-	c := m.cfg
-	return openlist.New(openlist.Options{URL: c.QBOpenListURL, Token: c.QBOpenListToken, TokenFile: c.QBOpenListTokenFile, Proxy: c.ProxyFunc("openlist")})
 }
 
 // isTorrent reports whether a download task's payload names a BitTorrent source.
@@ -110,7 +105,7 @@ func (m *Manager) downloadTorrent(ctx context.Context, h *Handle, p downloadPayl
 	if miss := m.cfg.TorrentMissing(); miss != "" {
 		return model.Errorf(model.CodeSourceError, "还没有配置下载器（%s）", miss).WithAction(model.ActionSettings, "打开设置")
 	}
-	qb, ol := m.qbClient(), m.torrentList()
+	qb := m.qbClient()
 	st := loadTorrentState(dir)
 	// the item as an import sees it: a torrent's title names the release, not the book, so the files' own metadata
 	// (or their names) give titles and authors
@@ -140,7 +135,7 @@ func (m *Manager) downloadTorrent(ctx context.Context, h *Handle, p downloadPayl
 	}
 
 	h.Step("fetch", "active")
-	if err := m.fetchTorrentFiles(ctx, h, ol, st, dir); err != nil {
+	if err := m.fetchTorrentFiles(ctx, h, st, dir); err != nil {
 		return err
 	}
 	h.Step("fetch", "done")
@@ -275,7 +270,7 @@ func (m *Manager) ensureTorrent(ctx context.Context, h *Handle, qb *qbit.Client,
 	st.Hash = strings.ToLower(t.InfoHash)
 	st.Files = nil // a fresh torrent: select its files again (files already fetched stay)
 	st.SavePath = m.cfg.QBSavePath
-	st.ListDir = m.cfg.QBOpenListPath
+	st.LocalDir = m.cfg.QBLocalPath
 	if err := st.save(dir); err != nil {
 		return err
 	}
@@ -445,13 +440,12 @@ func (m *Manager) selectTorrentFiles(ctx context.Context, h *Handle, qb *qbit.Cl
 	return st.save(dir)
 }
 
-// fetchTorrentFiles copies every selected file from the downloader's folder (through OpenList) into staging.
-func (m *Manager) fetchTorrentFiles(ctx context.Context, h *Handle, ol *openlist.Client, st *torrentState, dir string) error {
+// fetchTorrentFiles copies every selected file from the downloader's folder (local to this host) into staging.
+func (m *Manager) fetchTorrentFiles(ctx context.Context, h *Handle, st *torrentState, dir string) error {
 	var total, done int64
 	for _, f := range st.Files {
 		total += f.Size
 	}
-	refreshed := map[string]bool{}
 	fdir := filepath.Join(dir, "files")
 	if err := os.MkdirAll(fdir, 0o755); err != nil {
 		return err
@@ -463,13 +457,9 @@ func (m *Manager) fetchTorrentFiles(ctx context.Context, h *Handle, ol *openlist
 				continue
 			}
 		}
-		remote := st.ListDir + "/" + f.Name
-		if parent := path.Dir(remote); !refreshed[parent] {
-			// OpenList caches folder listings; the files appeared after the last listing
-			if _, err := ol.List(ctx, parent, true); err != nil {
-				log.Warn("openlist refresh", "dir", parent, "err", err)
-			}
-			refreshed[parent] = true
+		src := filepath.Join(st.LocalDir, filepath.FromSlash(f.Name))
+		if !within(st.LocalDir, src) {
+			return Fail(model.CodeSourceError, "种子里的文件路径不安全：%s", f.Name)
 		}
 		h.Message(fmt.Sprintf("正在取回 %d/%d：%s", i+1, len(st.Files), path.Base(f.Name)))
 		// one folder per file index: the name stays the file's own (an import without metadata takes its stem)
@@ -477,21 +467,24 @@ func (m *Manager) fetchTorrentFiles(ctx context.Context, h *Handle, ol *openlist
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 			return err
 		}
+		in, err := os.Open(src)
+		if err != nil {
+			if os.IsNotExist(err) {
+				return Fail(model.CodeSourceError, "找不到下载好的文件 %s，请检查 BOOKHUB_QB_LOCAL_PATH 是否对应 BOOKHUB_QB_SAVE_PATH", src).Wrap(err)
+			}
+			return Fail(model.CodeSourceError, "未能读取下载好的文件 %s", path.Base(f.Name)).Wrap(err)
+		}
 		out, err := os.Create(dst + ".part")
 		if err != nil {
+			in.Close()
 			return err
 		}
 		pw := &progressWriter{w: out, report: func(n int64) { h.Progress(done+n, &total, "bytes") }}
-		n, err := ol.Download(ctx, remote, pw)
+		n, err := io.Copy(pw, in)
+		in.Close()
 		cerr := out.Close()
 		if err != nil {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			if openlist.IsNotFound(err) {
-				return Fail(model.CodeSourceError, "OpenList 里找不到下载好的文件 %s，请检查 BOOKHUB_QB_OPENLIST_PATH 是否对应 BOOKHUB_QB_SAVE_PATH", remote).Wrap(err)
-			}
-			return Fail(model.CodeSourceError, "未能从 OpenList 取回 %s", path.Base(f.Name)).Wrap(err)
+			return Fail(model.CodeSourceError, "未能取回 %s", path.Base(f.Name)).Wrap(err)
 		}
 		if cerr != nil {
 			return cerr
@@ -510,6 +503,12 @@ func (m *Manager) fetchTorrentFiles(ctx context.Context, h *Handle, ol *openlist
 	}
 	h.Progress(done, &total, "bytes")
 	return nil
+}
+
+// within reports whether p is inside dir (a torrent's file names come from outside).
+func within(dir, p string) bool {
+	rel, err := filepath.Rel(dir, p)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
 }
 
 type progressWriter struct {

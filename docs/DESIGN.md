@@ -72,8 +72,7 @@ real environment wins). Full list in `server/internal/config/config.go` (single 
 | `BOOKHUB_FILE_CACHE_MB` | `2048` | local copies of remote book files (`data/cache/files`), least recently used removed first |
 | `BOOKHUB_PROWLARR_URL`, `BOOKHUB_PROWLARR_API_KEY` / `_FILE` | empty | magnet source: Prowlarr base URL and API key (the file may be Prowlarr's `config.xml`) |
 | `BOOKHUB_QB_URL`, `BOOKHUB_QB_USER`, `BOOKHUB_QB_PASSWORD` | empty | qBittorrent WebUI that runs magnet downloads |
-| `BOOKHUB_QB_SAVE_PATH`, `BOOKHUB_QB_OPENLIST_PATH` | empty | the folder torrents save into, as qBittorrent sees it and as an OpenList path |
-| `BOOKHUB_QB_OPENLIST_URL`, `BOOKHUB_QB_OPENLIST_TOKEN` / `_FILE` | `OPENLIST_*` | the OpenList that serves that folder |
+| `BOOKHUB_QB_SAVE_PATH`, `BOOKHUB_QB_LOCAL_PATH` | empty / the save path | the folder torrents save into, as qBittorrent sees it and as this server sees it |
 | `BOOKHUB_QB_CATEGORY`, `BOOKHUB_QB_KEEP` | `bookhub`, `false` | qBittorrent category; keep torrent and files after import |
 | `BOOKHUB_QB_STALL_MINUTES`, `BOOKHUB_QB_METADATA_MINUTES` | `30`, `10` | fail a download without progress / a magnet without file list after this long |
 
@@ -242,9 +241,9 @@ task (kind=download): steps  download → verify → import → metadata → ind
   index      scanner + FTS; result.bookIds set; SSE library.changed
 ```
 
-**Magnet downloads** (BitTorrent sources, `model.TorrentFetcher`; docs/SOURCES.md "prowlarr"). The server never
-downloads torrents itself: a qBittorrent elsewhere (the home NAS) does, into `BOOKHUB_QB_SAVE_PATH`, and an OpenList
-that serves that folder hands the finished files back. Steps 选种 (done in the client) → 添加到下载器 → 下载 → 取回文件 →
+**Magnet downloads** (BitTorrent sources, `model.TorrentFetcher`; docs/SOURCES.md "prowlarr"). A qBittorrent on the
+same host (its own container, WebUI on loopback) downloads into `BOOKHUB_QB_SAVE_PATH`; the server reads the finished
+files from the same folder (`BOOKHUB_QB_LOCAL_PATH`). Steps 选种 (done in the client) → 添加到下载器 → 下载 → 取回文件 →
 校验 → 入库 → 元数据 → 索引 → 清理:
 
 ```
@@ -253,7 +252,7 @@ download   the server polls torrents/info every 5 s (clients still get task.upda
            known, files outside the pick are set to priority 0 (pick "all" = every file formats.ForLibrary accepts for
            the source's kind); fails after BOOKHUB_QB_METADATA_MINUTES without a file list, after
            BOOKHUB_QB_STALL_MINUTES without progress, or on a downloader error — the torrent stays for 重试
-fetch      each picked file through OpenList (folder listing refreshed first) into staging/<task>/files/<index>/
+fetch      each picked file copied from BOOKHUB_QB_LOCAL_PATH into staging/<task>/files/<index>/ (paths outside it refused)
 verify     format registry per file; files that are not books are skipped and named in the final message
 import     every file is its own ingest item: an ebook takes its title and authors from the file (a release title
            names the torrent, not the book); a comic file becomes a volume of one series named after the release

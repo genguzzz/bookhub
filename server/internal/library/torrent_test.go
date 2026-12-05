@@ -12,7 +12,6 @@ import (
 
 	"bookhub/internal/config"
 	"bookhub/internal/model"
-	"bookhub/internal/openlist/openlisttest"
 	"bookhub/internal/qbit/qbittest"
 	"bookhub/internal/tasks"
 	"bookhub/internal/testutil"
@@ -48,14 +47,12 @@ func fakeProwlarr(t *testing.T) *httptest.Server {
 	return s
 }
 
-// torrentRig: fake Prowlarr, qBittorrent and OpenList (qBittorrent "saves" into the OpenList fake's folder).
+// torrentRig: fake Prowlarr and qBittorrent (qBittorrent "saves" into a local folder, as on the server).
 func torrentRig(t *testing.T, kind model.Kind) (*env, *qbittest.Server, string) {
 	tasks.TorrentPoll, tasks.TorrentMinute = 5*time.Millisecond, 100*time.Millisecond
 	t.Cleanup(func() { tasks.TorrentPoll, tasks.TorrentMinute = 5*time.Second, time.Minute })
 	pr := fakeProwlarr(t)
 	olRoot := t.TempDir()
-	ol := openlisttest.New(olRoot)
-	t.Cleanup(ol.Close)
 	qb := qbittest.New()
 	t.Cleanup(qb.Close)
 	qb.Dir = func(save string) string {
@@ -64,8 +61,7 @@ func torrentRig(t *testing.T, kind model.Kind) (*env, *qbittest.Server, string) 
 	e := setupWith(t, func(c *config.Config) {
 		c.ProwlarrURL, c.ProwlarrAPIKey = pr.URL, "k"
 		c.QBURL, c.QBUser, c.QBPassword, c.QBCategory = qb.URL, qbittest.User, qbittest.Password, "bookhub"
-		c.QBSavePath, c.QBOpenListPath = "/downloads/bookhub", "/nas/dl"
-		c.QBOpenListURL, c.QBOpenListToken = ol.URL, openlisttest.Token
+		c.QBSavePath, c.QBLocalPath = "/downloads/bookhub", filepath.Join(olRoot, "nas", "dl")
 		c.QBStallMinutes, c.QBMetadataMinutes = 1, 1
 		// metadata providers (元数据 step) go to a dead proxy: no network in tests; the fakes on 127.0.0.1 are direct
 		c.Proxy, c.NoProxy = "http://127.0.0.1:9", "127.0.0.1"

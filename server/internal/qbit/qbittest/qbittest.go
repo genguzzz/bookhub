@@ -35,6 +35,8 @@ type torrent struct {
 }
 
 type Server struct {
+	// V5 answers login like qBittorrent 5.x: 204 and cookie QBT_SID_<port> instead of 200 "Ok." and SID
+	V5 bool
 	*httptest.Server
 	// Dir maps a save path to the local folder finished files are written to.
 	Dir func(savePath string) string
@@ -101,11 +103,15 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		s.Logins++
 		s.expired = false
-		http.SetCookie(w, &http.Cookie{Name: "SID", Value: "sid" + strconv.Itoa(s.Logins)})
+		http.SetCookie(w, &http.Cookie{Name: s.cookie(), Value: "sid" + strconv.Itoa(s.Logins)})
+		if s.V5 {
+			w.WriteHeader(http.StatusNoContent) // 5.x: no body
+			return
+		}
 		io.WriteString(w, "Ok.")
 		return
 	}
-	if ck, err := r.Cookie("SID"); err != nil || ck.Value != "sid"+strconv.Itoa(s.Logins) || s.expired {
+	if ck, err := r.Cookie(s.cookie()); err != nil || ck.Value != "sid"+strconv.Itoa(s.Logins) || s.expired {
 		w.WriteHeader(http.StatusForbidden)
 		io.WriteString(w, "Forbidden")
 		return
@@ -234,4 +240,11 @@ func (s *Server) info(t *torrent) map[string]any {
 	return map[string]any{"hash": t.hash, "name": t.hash, "state": state, "progress": t.progress, "dlspeed": 1000,
 		"size": size, "total_size": total, "amount_left": int64(float64(size) * (1 - t.progress)), "num_seeds": 3, "num_leechs": 1,
 		"save_path": t.save + "/", "category": t.category}
+}
+
+func (s *Server) cookie() string {
+	if s.V5 {
+		return "QBT_SID_8085"
+	}
+	return "SID"
 }

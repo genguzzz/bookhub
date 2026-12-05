@@ -12,7 +12,14 @@ import (
 const hash = "0123456789abcdef0123456789abcdef01234567"
 
 func TestClient(t *testing.T) {
+	for _, v5 := range []bool{false, true} {
+		t.Run(map[bool]string{false: "4.x", true: "5.x"}[v5], func(t *testing.T) { testClient(t, v5) })
+	}
+}
+
+func testClient(t *testing.T, v5 bool) {
 	fake := qbittest.New()
+	fake.V5 = v5
 	defer fake.Close()
 	fake.Seed(hash, qbittest.File{Name: "Pack/a.epub", Data: []byte("aaaa")}, qbittest.File{Name: "Pack/readme.nfo", Data: []byte("n")})
 	c := qbit.New(qbit.Options{URL: fake.URL, User: qbittest.User, Password: qbittest.Password})

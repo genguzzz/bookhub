@@ -31,7 +31,6 @@ import (
 	"bookhub/internal/config"
 	"bookhub/internal/formats"
 	"bookhub/internal/model"
-	"bookhub/internal/openlist"
 	"bookhub/internal/qbit"
 	"bookhub/internal/sources/httpx"
 	"bookhub/internal/sources/srcutil"
@@ -193,7 +192,7 @@ func (s *Source) Status(ctx context.Context) model.SourceStatus {
 		details = append(details,
 			model.LabelValue{Label: "下载器", Value: "qBittorrent " + c.QBURL},
 			model.LabelValue{Label: "保存目录", Value: c.QBSavePath},
-			model.LabelValue{Label: "取回路径", Value: "OpenList " + c.QBOpenListPath},
+			model.LabelValue{Label: "本机目录", Value: c.QBLocalPath},
 			model.LabelValue{Label: "入库后", Value: keep})
 	}
 	b.mu.Lock()
@@ -239,15 +238,14 @@ func (s *Source) RunAction(ctx context.Context, action string) (model.SourceStat
 		} else {
 			rows = append(rows, model.LabelValue{Label: "qBittorrent", Value: "已连接 " + v})
 		}
-		ol := openlist.New(openlist.Options{URL: c.QBOpenListURL, Token: c.QBOpenListToken, TokenFile: c.QBOpenListTokenFile, Proxy: c.ProxyFunc("openlist")})
-		if _, err := ol.Get(ctx, c.QBOpenListPath); err != nil && !openlist.IsNotFound(err) {
+		if _, err := os.ReadDir(c.QBLocalPath); err != nil && !os.IsNotExist(err) {
 			ok = false
-			b.d.Log.Warn("check: openlist", "err", err)
-			rows = append(rows, model.LabelValue{Label: "OpenList", Value: "未能读取保存目录：" + shortErr(err)})
+			b.d.Log.Warn("check: save folder", "err", err)
+			rows = append(rows, model.LabelValue{Label: "保存目录", Value: "未能读取：" + shortErr(err)})
 		} else if err != nil {
-			rows = append(rows, model.LabelValue{Label: "OpenList", Value: "保存目录还不存在（第一次下载时创建）"})
+			rows = append(rows, model.LabelValue{Label: "保存目录", Value: "还不存在（第一次下载时创建）"})
 		} else {
-			rows = append(rows, model.LabelValue{Label: "OpenList", Value: "保存目录可读取"})
+			rows = append(rows, model.LabelValue{Label: "保存目录", Value: "可读取"})
 		}
 	}
 	now := time.Now().UTC()

@@ -14,7 +14,7 @@ Design and interfaces: [DESIGN.md §7](DESIGN.md), `server/internal/model/source
 | `mangadex` | comic | works — search, detail/chapters, at-home pages, explore verified |
 | `baozi` | comic | works via mirror `www.twmanga.com` (`www.baozimh.com` → 403 from this exit); search, chapters, pages verified |
 | `opds` | ebook + comic | production: Project Gutenberg (`url` https://www.gutenberg.org/ebooks.opds/ + `search` template); Standard Ebooks needs a patron login (401) |
-| `prowlarr`, `prowlarr-comic` | ebook, comic | works — Prowlarr on the server host, qBittorrent + OpenList on the home NAS; search, detail, magnet download → import → cleanup verified 2026-12-05 (below) |
+| `prowlarr`, `prowlarr-comic` | ebook, comic | works — Prowlarr and qBittorrent on the server host; search, detail, magnet download → import → cleanup verified 2026-12-05 (below) |
 | `sample` | ebook | dev only — registered when `data/sample` exists (scripts/sample-library.sh), offline pipeline tests |
 | `sample-comic` | comic | dev only — `data/sample/comics/<title>/<chapter>/` page images |
 | `venera:*` | comic | planned (goja sandbox; `InstallScript` returns 501) |
@@ -248,12 +248,11 @@ serves two registry entries: `prowlarr` 磁力（电子书） and `prowlarr-comi
 - **Config** (server env, `server/.env.example`): `BOOKHUB_PROWLARR_URL` + `BOOKHUB_PROWLARR_API_KEY` or
   `BOOKHUB_PROWLARR_API_KEY_FILE` (bare key, `KEY=VALUE`, or Prowlarr's own `config.xml`; read at use time). Downloads:
   `BOOKHUB_QB_URL` / `_USER` / `_PASSWORD`, `BOOKHUB_QB_SAVE_PATH` (the folder as qBittorrent sees it),
-  `BOOKHUB_QB_OPENLIST_PATH` (the same folder in OpenList), `BOOKHUB_QB_OPENLIST_URL` / `_TOKEN` / `_TOKEN_FILE`
-  (default `OPENLIST_*`), `BOOKHUB_QB_CATEGORY` (`bookhub`), `BOOKHUB_QB_KEEP`, `BOOKHUB_QB_STALL_MINUTES` (30),
-  `BOOKHUB_QB_METADATA_MINUTES` (10). Proxy ids `prowlarr`, `qbittorrent`, `openlist` (`BOOKHUB_SOURCE_PROXY=…=direct`
+  `BOOKHUB_QB_LOCAL_PATH` (the same folder on this host; qBittorrent runs in a container), `BOOKHUB_QB_CATEGORY` (`bookhub`), `BOOKHUB_QB_KEEP`, `BOOKHUB_QB_STALL_MINUTES` (30),
+  `BOOKHUB_QB_METADATA_MINUTES` (10). Proxy ids `prowlarr`, `qbittorrent` (`BOOKHUB_SOURCE_PROXY=…=direct`
   when a global proxy must not be used for these internal hosts). Status `needs_setup` without Prowlarr, or (search
   only) without the downloader keys; rows show the downloader, folders and 入库后 删除/保留. Action `check`: the book
-  indexers, qBittorrent login + version, the OpenList folder.
+  indexers, qBittorrent login + version, the local save folder.
 - **Search.** `GET /api/v1/indexer` (cached 1 h) → enabled torrent indexers with any category in 7000–7999 (sub-categories
   count). Each is asked on its own, in parallel (`GET /api/v1/search?query=&type=search&limit=100&indexerIds=N&categories=7000&categories=7020&categories=7030`;
   a plain all-indexer search stops at 100 results, which The Pirate Bay fills alone), 45 s overall; a failing indexer is
@@ -276,8 +275,7 @@ serves two registry entries: `prowlarr` 磁力（电子书） and `prowlarr-comi
   `Vol.3` / `v03` / `第3卷` / `03巻`, else the last number), sorted. Book files = `formats.ForLibrary(kind, name, size)`
   (registry formats of the kind; comics also PDF; `.txt` under 16 KB are notes).
 - **Download.** `Torrent()` hands the task the `.torrent` bytes or the magnet; the task runs it on qBittorrent
-  (docs/DESIGN.md §6). Save path is `BOOKHUB_QB_SAVE_PATH` itself, no per-task folder: qBittorrent creates folders as
-  its own user (root on the NAS) and OpenList, which only reads, cannot remove them; `torrents/delete` with
+  (docs/DESIGN.md §6). Save path is `BOOKHUB_QB_SAVE_PATH` itself, no per-task folder: qBittorrent owns the folders it creates; `torrents/delete` with
   `deleteFiles` removes a multi-file torrent's root folder too. Two different torrents with the same top-level name
   would share files there (not handled).
 - **Cleanup.** After import, and when a failed/canceled task is deleted: `torrents/delete` with files. `BOOKHUB_QB_KEEP=true`
@@ -285,18 +283,19 @@ serves two registry entries: `prowlarr` 磁力（电子书） and `prowlarr-comi
   shows 出错 and the log names the hash.
 - **Errors.** Prowlarr 401 → 「Prowlarr 拒绝了 API key」 (打开设置); qBittorrent login refused → 打开设置; no file list in
   time → 「N 分钟内没有拿到种子信息…」; no progress → 「下载停滞…」 (重试 resumes: the torrent is still there); a
-  torrent without book files is removed from qBittorrent at once; OpenList cannot find a finished file → names
-  `BOOKHUB_QB_OPENLIST_PATH`.
+  torrent without book files is removed from qBittorrent at once; a finished file missing locally → names
+  `BOOKHUB_QB_LOCAL_PATH`.
 - **Tests.** `go test ./internal/sources/prowlarr/ ./internal/qbit/` (fake Prowlarr / qBittorrent, `.torrent` parsing);
-  `go test -run Torrent ./internal/library/` runs whole tasks against fake Prowlarr, qBittorrent (`qbit/qbittest`) and
-  OpenList (`openlist/openlisttest`): an ebook pack (two books imported, a broken file named, notes skipped, torrent
+  `go test -run Torrent ./internal/library/` runs whole tasks against fake Prowlarr and qBittorrent (`qbit/qbittest`, 4.x and 5.x
+  login), files in a local folder: an ebook pack (two books imported, a broken file named, notes skipped, torrent
   removed), a stall (fails, torrent kept, removed when the task is deleted) and a comic pack (volumes of one series).
-- **Live 2026-12-05** (dev machine on the home LAN; Prowlarr on the server host through an SSH tunnel; qBittorrent
-  4.6.7 and OpenList on the NAS; save path `/mnt/usb1-3/迅雷下载/_bookhub` = OpenList `/nas/ssd_game/迅雷下载/_bookhub`):
+- **Live 2026-12-05** (first built against a qBittorrent 4.6.7 on a home NAS with files fetched through OpenList; the
+  owner then moved the downloader onto the server host — qBittorrent 5.3.1 in a container, files read locally — and
+  the same flow was run again there):
   `check` listed 9 book indexers, qBittorrent connected. Search 3.5–4 s (9 indexers; 3 of them were marked unavailable
   by Prowlarr and skipped). "Alice's Adventures in Wonderland by Lewis Carroll" (public domain, 256 KB, magnet) →
   imported in ~10 s; "ALICE IN WONDERLAND - Lewis Carroll (pdf, epub, mobi)" (3 files, 2 seeders) → 90 s, EPUB + MOBI
-  became one book, the PDF another; both torrents and their files were removed from qBittorrent and the NAS. The web
+  became one book, the PDF another; both torrents and their files were removed from qBittorrent. The web
   找书 page showed the cards (size · 做种 · indexer), the item page the swarm line and the task the nine steps; a run
   that sat at 75 % for a minute (last piece, seeders gone) finished on its own. Chinese
   queries find little: the Chinese anime trackers (dmhy, comicat, Bangumi Moe) file few books, and TPB ignores CJK

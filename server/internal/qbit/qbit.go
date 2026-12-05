@@ -2,7 +2,7 @@
 // .torrent, read a torrent and its files, set file priorities and delete. The magnet source's download tasks use it
 // (docs/SOURCES.md "prowlarr", docs/DESIGN.md §6).
 //
-// API: POST /api/v2/auth/login (form username, password) → cookie SID; every other call carries the cookie. A 403
+// API: POST /api/v2/auth/login (form username, password) → cookie SID (5.x: QBT_SID_<port>); every other call carries the cookie. A 403
 // means the session expired: the client logs in again once and repeats that call (part of the protocol, not a
 // retry layer). POST /api/v2/torrents/add (multipart urls | torrents, savepath, category), GET torrents/info?hashes=,
 // GET torrents/files?hash=, POST torrents/filePrio (hash, id=a|b, priority), POST torrents/delete (hashes,
@@ -36,8 +36,8 @@ type Client struct {
 	base, user, pass string
 	http             *http.Client
 
-	mu  sync.Mutex
-	sid string
+	mu           sync.Mutex
+	sid, sidName string // the session cookie (its name differs between 4.x and 5.x)
 }
 
 // New returns nil when no URL is configured.
@@ -84,13 +84,14 @@ func (c *Client) login(ctx context.Context) error {
 	if resp.StatusCode == http.StatusForbidden {
 		return fmt.Errorf("%w: HTTP 403 (too many failed logins: IP banned for a while)", ErrLogin)
 	}
-	if resp.StatusCode != http.StatusOK {
+	// 4.x: 200 "Ok." + cookie SID; 5.x: 204 + cookie QBT_SID_<port>
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
 		return &Error{Op: "login", Status: resp.StatusCode, Message: strings.TrimSpace(string(b))}
 	}
 	for _, ck := range resp.Cookies() {
-		if ck.Name == "SID" {
+		if ck.Name == "SID" || strings.HasPrefix(ck.Name, "QBT_SID_") {
 			c.mu.Lock()
-			c.sid = ck.Value
+			c.sid, c.sidName = ck.Value, ck.Name
 			c.mu.Unlock()
 			return nil
 		}
@@ -106,14 +107,14 @@ func (c *Client) login(ctx context.Context) error {
 func (c *Client) call(ctx context.Context, op string, query url.Values, body func() (io.Reader, string, error)) ([]byte, error) {
 	for attempt := 0; ; attempt++ {
 		c.mu.Lock()
-		sid := c.sid
+		sid, sidName := c.sid, c.sidName
 		c.mu.Unlock()
 		if sid == "" && attempt == 0 {
 			if err := c.login(ctx); err != nil {
 				return nil, err
 			}
 			c.mu.Lock()
-			sid = c.sid
+			sid, sidName = c.sid, c.sidName
 			c.mu.Unlock()
 		}
 		u := c.base + "/api/v2/" + op
@@ -139,7 +140,7 @@ func (c *Client) call(ctx context.Context, op string, query url.Values, body fun
 		}
 		req.Header.Set("Referer", c.base)
 		if sid != "" {
-			req.AddCookie(&http.Cookie{Name: "SID", Value: sid})
+			req.AddCookie(&http.Cookie{Name: sidName, Value: sid})
 		}
 		resp, err := c.http.Do(req)
 		if err != nil {

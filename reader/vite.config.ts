@@ -48,7 +48,7 @@ function devFiles(): Plugin {
       server.middlewares.use("/pdf/cmaps", serve(join(pdfjs, "cmaps")));
       server.middlewares.use("/pdf/standard_fonts", serve(join(pdfjs, "standard_fonts")));
       server.middlewares.use("/pdf/wasm", serve(join(pdfjs, "wasm"), { wasm: "application/wasm" }));
-      server.middlewares.use("/pdf", serve(join(pdfjs, "build"), { mjs: "text/javascript" }));
+      server.middlewares.use("/pdf", serve(join(pdfjs, "legacy/build"), { mjs: "text/javascript" })); // polyfilled pdf.js, see scripts/postbuild.mjs
     },
   };
 }

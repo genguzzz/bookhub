@@ -32,6 +32,7 @@ class Reader implements ReaderApi {
   private s: ReaderSettings = DEFAULT_READER_SETTINGS;
   private systemDark = bootDark(); // until the host's `open` says what it uses
   private platformName: "web" | "ios" = "web";
+  private sentBg = ""; // the last `theme` told to the host
   private notes: Annotation[] = [];
   private rel: Relocation | null = null;
   private sentFinished = false;
@@ -217,6 +218,10 @@ class Reader implements ReaderApi {
   private applyAppearance() {
     const id = effectiveTheme(this.s, this.systemDark);
     this.chrome.applyTheme(THEMES[id], this.s, this.platformName);
+    if (this.sentBg !== THEMES[id].bg) {
+      this.sentBg = THEMES[id].bg;
+      send({ type: "theme", bg: THEMES[id].bg, dark: THEMES[id].dark });
+    }
     if (this.open) {
       try {
         localStorage.setItem(LAST_THEME, id);

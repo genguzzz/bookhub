@@ -8,7 +8,7 @@ import { READER_URL, takeReading } from "@/lib/readerUrl";
 import { api } from "@/api";
 import { useServerEvent, useBack } from "@/lib/hooks";
 import { markChapter } from "@/lib/readMarks";
-import { isDark, onThemeChange } from "@/theme/theme";
+import { applyTheme, isDark, onThemeChange } from "@/theme/theme";
 import { ErrorState } from "@/ui/kit";
 import { toastError } from "@/ui/toast";
 
@@ -26,8 +26,56 @@ const rank = (f: string) => {
   return i < 0 ? 99 : i;
 };
 
-export function safeArea() {
-  return { top: 0, bottom: 0, left: 0, right: 0 };
+/** What covers the full-screen reader: the notch / home indicator (env(safe-area-inset-*), given by
+ * viewport-fit=cover) and, in iOS Safari, the toolbar the frame reaches under (.reader-frame is 100lvh tall, the
+ * visible part is innerHeight). The reader keeps text and controls out of these; its background fills them. */
+export function safeArea(frame?: HTMLElement | null) {
+  const probe = document.createElement("div");
+  probe.style.cssText =
+    "position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
+  document.body.appendChild(probe);
+  const cs = getComputedStyle(probe);
+  const px = (v: string) => Math.round(parseFloat(v) || 0);
+  const inset = { top: px(cs.paddingTop), right: px(cs.paddingRight), bottom: px(cs.paddingBottom), left: px(cs.paddingLeft) };
+  probe.remove();
+  const under = frame ? Math.round(frame.getBoundingClientRect().bottom - window.innerHeight) : 0;
+  return { ...inset, bottom: Math.max(inset.bottom, under) };
+}
+
+const LAST_BG = "bookhub.reader.lastBg"; // the reader stores the last page colour (reader/src/main.ts)
+const lastReaderBg = () => {
+  try {
+    return localStorage.getItem(LAST_BG);
+  } catch {
+    return null;
+  }
+};
+
+/** While reading, everything around the reader takes the book's page colour: the page behind the frame and
+ * theme-color, which tints Safari's status bar area and toolbar. Leaving restores the app theme. */
+let painted: { bg: string; dark?: boolean } | null = null;
+function paintAround(bg: string | null, dark?: boolean) {
+  painted = bg ? { bg, dark } : null;
+  const r = document.documentElement;
+  let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"][data-reader]');
+  if (!bg) {
+    meta?.remove();
+    document.body.style.removeProperty("background-color");
+    r.style.removeProperty("--reader-bg");
+    applyTheme();
+    return;
+  }
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.name = "theme-color";
+    meta.dataset.reader = "";
+    document.head.appendChild(meta);
+  }
+  meta.content = bg;
+  r.style.setProperty("--reader-bg", bg);
+  r.style.backgroundColor = bg;
+  document.body.style.backgroundColor = bg;
+  if (dark !== undefined) r.style.colorScheme = dark ? "dark" : "light";
 }
 
 /** Shared plumbing: the iframe, the message channel, the veil until the reader has loaded. */
@@ -41,13 +89,30 @@ export function useReaderFrame(onMessage: (m: ReaderToHost, post: (m: Record<str
     const f = (e: MessageEvent) => {
       if (e.origin !== location.origin || e.source !== frame.current?.contentWindow || !isReaderMessage(e.data)) return;
       if (e.data.type === "loaded" || e.data.type === "error") setLoaded(true);
+      if (e.data.type === "theme") paintAround(e.data.bg, e.data.dark);
       handler.current(e.data, post);
     };
     window.addEventListener("message", f);
-    const off = onThemeChange(() => post({ type: "appearance", systemDark: isDark(), safeArea: safeArea() }));
+    paintAround(lastReaderBg());
+    let last = "";
+    const appearance = () => {
+      const a = safeArea(frame.current);
+      const key = JSON.stringify([a, isDark()]);
+      if (key === last) return;
+      last = key;
+      post({ type: "appearance", systemDark: isDark(), safeArea: a });
+    };
+    const off = onThemeChange(() => {
+      appearance();
+      if (painted) paintAround(painted.bg, painted.dark); // applyTheme() just repainted the page in the app's colours
+    });
+    // rotation, Safari's toolbar collapsing or showing: the covered edges change
+    window.addEventListener("resize", appearance);
     return () => {
       window.removeEventListener("message", f);
+      window.removeEventListener("resize", appearance);
       off();
+      paintAround(null);
     };
   }, []);
   return { frame, loaded, post };
@@ -215,7 +280,7 @@ export function ReaderPage() {
             override: override.override,
             annotations,
             locator: sameFile(progress) ? progress!.locator : progress ? { type: "page", page: 0, pages: 1, fraction: progress.percentage } : undefined,
-            device: { platform: "web", safeArea: safeArea(), systemDark: isDark() },
+            device: { platform: "web", safeArea: safeArea(frame.current), systemDark: isDark() },
           },
         };
         document.title = `${book.title} · 书库`;
@@ -300,7 +365,7 @@ export function OnlineReaderPage() {
           pages: { pages: pages.pages.map((p) => ({ index: p.index, url: api.url(p.url) })) },
           direction: "ltr",
         };
-        open.current = { type: "open", book, settings: { ...DEFAULT_READER_SETTINGS, ...settings.global }, annotations: [], device: { platform: "web", safeArea: safeArea(), systemDark: isDark() } };
+        open.current = { type: "open", book, settings: { ...DEFAULT_READER_SETTINGS, ...settings.global }, annotations: [], device: { platform: "web", safeArea: safeArea(frame.current), systemDark: isDark() } };
         post(open.current);
       } catch (e) {
         setError(e);

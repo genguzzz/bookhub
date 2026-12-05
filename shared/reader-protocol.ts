@@ -165,6 +165,9 @@ export type ReaderToHost = Base &
     | { type: "brightness"; value: number | null }
     | { type: "keepAwake"; on: boolean }
     | { type: "menu"; visible: boolean }
+    // the page colour of the current theme, on open and on every change: the host paints what lies outside the
+    // reader (browser status bar / toolbar tint, the area behind them) in the same colour
+    | { type: "theme"; bg: string; dark: boolean }
     | { type: "link"; url: string }
     | { type: "error"; code: string; message: string }
     | { type: "turnFallback"; from: TurnMode; to: TurnMode; reason: string } // no longer sent (turns need no View Transitions); hosts may drop their handler

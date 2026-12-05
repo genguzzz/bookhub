@@ -31,7 +31,7 @@ Research: [research/readers.md](research/readers.md).
   over the reader; they provide persistence, haptics and brightness.
 
 Output: `reader/dist/reader.html` — one self-contained file (JS and CSS inlined, about 420 kB) for text and
-comic engines, plus `reader/dist/pdf/` (PDF.js + worker, loaded the first time a PDF opens). `npm run build` in `reader/` also copies `dist/` to
+comic engines, plus `reader/dist/pdf/` (PDF.js + worker from `pdfjs-dist/legacy/build`, the polyfilled build older iOS Safari needs; loaded the first time a PDF opens). `npm run build` in `reader/` also copies `dist/` to
 `server/internal/webui/reader/`, which the server serves at `/reader/` (`/reader/reader.html`).
 
 ## 2. Hosting
@@ -81,7 +81,7 @@ Host → reader:
 | `annotations` | `annotations: Annotation[]` | replace the annotation set (after a sync) |
 | `annotationSaved` | `replyTo, annotation: Annotation` | answer to `annotationCreate` / `annotationUpdate` |
 | `progressRemote` | `progress: Progress` | another device moved on (from SSE); the reader shows the 跳转 prompt |
-| `appearance` | `systemDark: boolean, safeArea` | system theme / insets changed |
+| `appearance` | `systemDark: boolean, safeArea` | system theme / insets changed (web: the frame is `100lvh` from the top, edge to edge; `safeArea` is `env(safe-area-inset-*)` plus, at the bottom, the part under Safari's toolbar, re-sent on resize) |
 | `toast` | `title, body?, error?` | show a toast inside the reader (host results such as 保存失败) |
 | `close` | — | flush and emit `closed` |
 
@@ -105,6 +105,7 @@ Reader → host:
 | `brightness` | `value: number \| null` (0..1, null = system) | app: set / restore screen brightness |
 | `keepAwake` | `on: boolean` | app: keep-awake |
 | `menu` | `visible: boolean` | app: show/hide status bar and home indicator |
+| `theme` | `bg: string, dark: boolean` | the current page colour, on open and on every theme change; web: paints the page behind the frame and `theme-color` (Safari's status bar and toolbar tint) in it while reading |
 | `link` | `url: string` | open external link (system browser) |
 | `openBook` | `bookId: number` | open that book (「继续阅读下一本」 on the comic end page, from `open.book.next`) |
 | `error` | `code, message` | log; the reader already shows the error with an action |

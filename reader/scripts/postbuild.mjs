@@ -15,13 +15,15 @@ const hashes = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
   .map((s) => `sha256-${createHash("sha256").update(s, "utf8").digest("base64")}`);
 writeFileSync(join(dist, "csp-hashes.txt"), hashes.join("\n") + "\n");
 
-const pdfjs = join(root, "node_modules/pdfjs-dist/build");
+// legacy/build: the same pdf.js with polyfills. The plain build calls Map.prototype.getOrInsertComputed (2025+)
+// and similar new built-ins, which iOS Safari before 26.2 lacks: "this._requestsByChunk.getOrInsertComputed is not a function".
+const pdfjs = join(root, "node_modules/pdfjs-dist/legacy/build");
 if (existsSync(pdfjs)) {
   mkdirSync(join(dist, "pdf"), { recursive: true });
   for (const f of ["pdf.min.mjs", "pdf.worker.min.mjs"]) cpSync(join(pdfjs, f), join(dist, "pdf", f));
   // character maps and standard fonts: PDFs (CJK ones especially) that do not embed their fonts need them;
   // wasm/: JBIG2, JPEG 2000 and ICC decoders, which scanned PDFs need (PdfPages passes wasmUrl)
-  for (const d of ["cmaps", "standard_fonts", "wasm"]) cpSync(join(pdfjs, "..", d), join(dist, "pdf", d), { recursive: true });
+  for (const d of ["cmaps", "standard_fonts", "wasm"]) cpSync(join(pdfjs, "..", "..", d), join(dist, "pdf", d), { recursive: true });
 } else {
   console.error("pdfjs-dist not installed: dist/pdf/ not written");
   process.exitCode = 1;

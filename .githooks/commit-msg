@@ -1,0 +1,4 @@
+#!/bin/sh
+# Enabled by `./scripts/instance.sh init`: the commit message is public too.
+TOP="$(git rev-parse --show-toplevel)"
+"$TOP/scripts/instance.sh" scan --text "$1" || { echo "the commit message names private values; rephrase it" >&2; exit 1; }

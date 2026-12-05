@@ -1,0 +1,17 @@
+# systemd unit for the 书库 server. deploy.sh installs it as /etc/systemd/system/bookhub.service, with /opt/bookhub
+# replaced by DEPLOY_DIR. Your own version goes in $BOOKHUB_CONFIG_DIR/deploy/bookhub.service (used instead).
+[Unit]
+Description=书库 (bookhub) server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/bookhub
+Environment=BOOKHUB_ENV_FILE=/opt/bookhub/.env
+ExecStart=/opt/bookhub/bin/bookhub
+Restart=always
+RestartSec=3
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

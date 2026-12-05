@@ -1,12 +1,19 @@
 # Sourced by the scripts: loads this deployment's instance config (never part of the repo).
 #   ${BOOKHUB_CONFIG_DIR:-~/.config/bookhub}/instance.env         ids, hosts, CI and publish settings
+#   ${BOOKHUB_CONFIG_DIR:-~/.config/bookhub}/secrets.env          IPA passphrase, admin API token (chmod 600)
 #   ${BOOKHUB_CONFIG_DIR:-~/.config/bookhub}/private-patterns.txt  regexes `instance.sh scan` refuses
 # Variables already set in the environment win over the file.
 BOOKHUB_CONFIG_DIR="${BOOKHUB_CONFIG_DIR:-$HOME/.config/bookhub}"
 export BOOKHUB_CONFIG_DIR
 
 instance_load() {
-  f="$BOOKHUB_CONFIG_DIR/instance.env"
+  for f in "$BOOKHUB_CONFIG_DIR/instance.env" "$BOOKHUB_CONFIG_DIR/secrets.env"; do
+    instance_load_file "$f" || return 1
+  done
+}
+
+instance_load_file() {
+  f="$1"
   [ -f "$f" ] || return 0
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in ''|'#'*) continue ;; esac

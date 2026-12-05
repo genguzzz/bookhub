@@ -5,6 +5,7 @@ package api
 import (
 	"database/sql"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -41,6 +42,9 @@ type Server struct {
 	KOSync    *kosync.Handler
 	Updates   *updates.Store
 	AI        *ai.Service
+
+	coverOnce sync.Once
+	covers    *covers // disk cache of proxied source covers
 }
 
 // cors lets pages of other origins call the API with a bearer token: the app's reader page is a file:// page and
@@ -120,6 +124,7 @@ func (s *Server) Router() http.Handler {
 			r.Post("/books/{id}/metadata/search", withID("id", s.metadataSearch))
 			r.Post("/books/{id}/metadata/apply", withID("id", s.metadataApply))
 			r.Post("/books/{id}/refresh", withID("id", s.bookRefresh))
+			r.Get("/books/{id}/reading", withID("id", s.reading))
 			r.Get("/books/{id}/progress", s.progressGet)
 			r.Put("/books/{id}/progress", withID("id", s.progressPut))
 			r.Delete("/books/{id}/progress", withID("id", s.progressDelete))

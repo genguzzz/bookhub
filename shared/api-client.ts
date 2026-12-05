@@ -176,6 +176,8 @@ export function createApi(opts: ClientOptions) {
     fileLink: (fileId: T.Id) => get<T.FileLink>(`/api/files/${fileId}/link`),
     filePages: (fileId: T.Id) => get<T.FilePages>(`/api/files/${fileId}/pages`),
     pageUrlTemplate: (fileId: T.Id) => url(`/api/files/${fileId}/pages/{index}`),
+    /** Everything the reader needs in one round trip (used when opening a book). */
+    reading: (bookId: T.Id, fileId?: T.Id | null) => get<T.Reading>(`/api/books/${bookId}/reading`, fileId ? { file: fileId } : undefined),
     progress: (bookId: T.Id) => get<T.Progress | null>(`/api/books/${bookId}/progress`),
     saveProgress: (bookId: T.Id, b: T.ProgressPut) => put<T.ProgressPutResult>(`/api/books/${bookId}/progress`, b),
     clearProgress: (bookId: T.Id) => del(`/api/books/${bookId}/progress`),

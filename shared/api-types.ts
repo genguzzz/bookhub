@@ -806,3 +806,15 @@ export type AiEvent =
   | { type: "done"; text: string; latencyMs: number; usage: AiUsage; cost: number }
   | { type: "error"; error: string }
   | { type: "idle" };
+
+/** GET /api/books/{id}/reading: everything the reader needs to open a book, in one request. */
+export interface Reading {
+  book: Book;
+  fileId: Id;
+  progress: Progress | null;
+  annotations: Annotation[];
+  settings: ReaderSettings | null;
+  override: Partial<ReaderSettings> | null;
+  next: { bookId: Id; title: string } | null;
+  pages: FilePages | null;
+}

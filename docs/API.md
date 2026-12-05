@@ -335,6 +335,11 @@ Progress = { bookId: number, fileId: number, locator: Locator, percentage: numbe
   device: string, updatedAt: string }
 ```
 
+`GET /api/books/{id}/reading?file={fileId}` → `Reading` — everything the reader needs to open a book in one
+request: `{ book, fileId, progress, annotations, settings, override, next, pages }`. Without `file` the server
+picks the best format it has (the same order as the clients). Use this when opening a book; the single-purpose
+endpoints below stay for everything else.
+
 `GET /api/books/{id}/progress` → `Progress | null`
 `PUT /api/books/{id}/progress` `{ fileId, locator, percentage, finished?, device, updatedAt }` →
 `{ accepted: boolean, progress: Progress }` — accepted=false when the stored `updatedAt` is newer; the client then

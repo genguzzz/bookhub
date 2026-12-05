@@ -3,10 +3,12 @@
 package webui
 
 import (
+	"compress/gzip"
 	"embed"
 	"io/fs"
 	"net/http"
 	"strings"
+	"sync"
 )
 
 //go:embed all:dist
@@ -18,18 +20,19 @@ var readerFS embed.FS
 const notBuilt = `<!doctype html><meta charset="utf-8"><title>书库</title><p>网页界面还没有构建：在 web/ 运行 npm run build。</p>`
 
 // SPA serves files from dist and falls back to index.html for client routes. head may add tags to the page's
-// <head> for a path (link previews of share links); its output must be escaped HTML.
+// <head> for a path (link previews of share links); its output must be escaped HTML. Hashed assets are cached for
+// good; every page names the current reader page (a versioned, cacheable URL) and lets the browser prefetch it.
 func SPA(head func(r *http.Request) string) http.Handler {
 	sub, _ := fs.Sub(distFS, "dist")
-	files := http.FileServer(http.FS(sub))
+	st := newStatic(sub)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := strings.TrimPrefix(r.URL.Path, "/")
-		if p != "" {
-			if st, err := fs.Stat(sub, p); err == nil && !st.IsDir() {
-				if strings.HasPrefix(p, "assets/") {
-					w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-				}
-				files.ServeHTTP(w, r)
+		if p != "" && p != "index.html" {
+			cc := "public, max-age=86400"
+			if strings.HasPrefix(p, "assets/") {
+				cc = "public, max-age=31536000, immutable"
+			}
+			if st.serve(w, r, p, cc) {
 				return
 			}
 		}
@@ -39,13 +42,42 @@ func SPA(head func(r *http.Request) string) http.Handler {
 			w.Write([]byte(notBuilt))
 			return
 		}
-		if extra := head(r); extra != "" {
-			index = []byte(strings.Replace(string(index), "</head>", extra+"</head>", 1))
+		extra := ""
+		if u := ReaderURL(); u != "" {
+			extra += `<meta name="bookhub-reader" content="` + u + `"><link rel="prefetch" href="` + u + `">`
 		}
+		extra += head(r)
+		index = []byte(strings.Replace(string(index), "</head>", extra+"</head>", 1))
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
-		w.Write(index)
+		writeMaybeGzip(w, r, index)
 	})
+}
+
+func writeMaybeGzip(w http.ResponseWriter, r *http.Request, b []byte) {
+	w.Header().Set("Vary", "Accept-Encoding")
+	if !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		w.Write(b)
+		return
+	}
+	w.Header().Set("Content-Encoding", "gzip")
+	gw := gzip.NewWriter(w)
+	gw.Write(b)
+	gw.Close()
+}
+
+var reader = sync.OnceValue(func() *static {
+	sub, _ := fs.Sub(readerFS, "reader")
+	return newStatic(sub)
+})
+
+// ReaderURL is the reader page with its content version ("" when the reader is not built): cached for good, a new
+// build gets a new URL.
+func ReaderURL() string {
+	if v := reader().version("reader.html"); v != "" {
+		return "/reader/reader.html?v=" + v
+	}
+	return ""
 }
 
 // readerCSP: book content never runs scripts; resources come from blob:/data: (docs/READER.md §2).
@@ -67,14 +99,21 @@ func readerCSP(sub fs.FS) string {
 		"; connect-src 'self' blob: data:; frame-src 'self' blob:; worker-src 'self' blob:"
 }
 
-// Reader serves the reader bundle under /reader/ (mount with http.StripPrefix("/reader", …)).
+// Reader serves the reader bundle under /reader/ (mount with http.StripPrefix("/reader", …)). The page under its
+// versioned URL (ReaderURL) is immutable; everything else revalidates by ETag.
 func Reader() http.Handler {
+	st := reader()
 	sub, _ := fs.Sub(readerFS, "reader")
 	csp := readerCSP(sub)
-	files := http.FileServer(http.FS(sub))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := strings.TrimPrefix(r.URL.Path, "/")
 		w.Header().Set("Content-Security-Policy", csp)
-		w.Header().Set("Cache-Control", "no-cache")
-		files.ServeHTTP(w, r)
+		cc := "no-cache"
+		if p == "reader.html" && r.URL.Query().Get("v") != "" && r.URL.Query().Get("v") == st.version(p) {
+			cc = "public, max-age=31536000, immutable"
+		}
+		if !st.serve(w, r, p, cc) {
+			http.NotFound(w, r)
+		}
 	})
 }

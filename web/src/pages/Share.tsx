@@ -2,12 +2,14 @@
 // series (chapters grouped by volume) or list, /s/:token/b/:bookId a book of a shared series or list, /s/:token/read/:bookId/:fileId reads a file online. The header
 // offers 登录 and 去首页 (the library itself needs an account). A password share asks once; the password stays in
 // this tab (sessionStorage) and the server's key goes on cover and file URLs.
+
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import type { PublicBook, PublicBookCard, PublicFile, PublicSeries, PublicShare } from "@shared/api-types";
 import { groupByVolume, UNIT_WORD } from "@shared/api-client";
 import { DEFAULT_READER_SETTINGS, type OpenBook } from "@shared/reader-protocol";
 import { api, ApiError } from "@/api";
+import { READER_URL } from "@/lib/readerUrl";
 import { bytes, date } from "@/lib/format";
 import { Icon } from "@/ui/icons";
 import { Empty, ErrorState } from "@/ui/kit";
@@ -298,7 +300,7 @@ export function ShareReaderPage() {
   if (s.needPw) return <Frame><Password wrong={s.wrong} submit={s.submit} /></Frame>;
   return (
     <>
-      <iframe ref={frame} className="reader-frame" src="/reader/reader.html" title="阅读器" allow="fullscreen" onLoad={() => frame.current?.focus()} />
+      <iframe ref={frame} className="reader-frame" src={READER_URL} title="阅读器" allow="fullscreen" onLoad={() => frame.current?.focus()} />
       {!loaded ? <div className="reader-veil" /> : null}
     </>
   );

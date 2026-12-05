@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import type { Book, BookFile, Progress } from "@shared/api-types";
 import { DEFAULT_READER_SETTINGS, isReaderMessage, PROTOCOL_VERSION, type HostToReader, type OpenBook, type ReaderSettings, type ReaderToHost } from "@shared/reader-protocol";
+import { READER_URL, takeReading } from "@/lib/readerUrl";
 import { api } from "@/api";
 import { useServerEvent, useBack } from "@/lib/hooks";
 import { markChapter } from "@/lib/readMarks";
@@ -173,24 +174,18 @@ export function ReaderPage() {
     let dead = false;
     (async () => {
       try {
-        const book = await api.book(bookId);
-        const file = pickFile(book, params.get("file") ? Number(params.get("file")) : null);
+        const fileId = params.get("file") ? Number(params.get("file")) : null;
+        const data = await (takeReading(bookId, fileId) ?? api.reading(bookId, fileId));
+        const book = data.book;
+        const file = book.files.find((f) => f.id === data.fileId);
         if (!file) throw new Error("这本书没有能打开的文件");
-        const [progress, annotations, settings, override, series, pages] = await Promise.all([
-          api.progress(bookId),
-          api.annotations(bookId),
-          api.readerSettings(),
-          api.bookReaderSettings(bookId),
-          book.series ? api.series(book.series.id).catch(() => null) : Promise.resolve(null),
-          file.engine === "comic" ? api.filePages(file.id) : Promise.resolve(null),
-        ]);
+        const [progress, annotations, settings, override, pages] = [data.progress, data.annotations, { global: data.settings }, { override: data.override }, data.pages];
+        const nextBook = data.next ? { id: data.next.bookId, title: data.next.title } : undefined;
         if (dead) return;
         const global = { ...DEFAULT_READER_SETTINGS, ...settings.global };
         const merged: ReaderSettings = { ...global, ...(override.override ?? {}) };
         // comics open in the book's reading direction unless the reader remembered another one
         if (file.engine === "comic" && !override.override?.comic) merged.comic = { ...merged.comic, direction: book.readingDirection };
-        const idx = series?.books.findIndex((b) => b.id === book.id) ?? -1;
-        const nextBook = idx >= 0 ? series!.books[idx + 1] : undefined;
         const openBook: OpenBook = {
           bookId: book.id,
           fileId: file.id,
@@ -267,7 +262,7 @@ export function ReaderPage() {
     );
   return (
     <>
-      <iframe ref={frame} className="reader-frame" src="/reader/reader.html" title="阅读器" allow="fullscreen; clipboard-write; screen-wake-lock" onLoad={() => frame.current?.focus()} />
+      <iframe ref={frame} className="reader-frame" src={READER_URL} title="阅读器" allow="fullscreen; clipboard-write; screen-wake-lock" onLoad={() => frame.current?.focus()} />
       {!loaded ? (
         <div className="reader-veil" style={{ animation: "fade-in 200ms" }}>
           <span className="spin" style={{ width: 28, height: 28, color: "var(--primary)" }} />
@@ -324,7 +319,7 @@ export function OnlineReaderPage() {
     );
   return (
     <>
-      <iframe ref={frame} className="reader-frame" src="/reader/reader.html" title="阅读器" allow="fullscreen" onLoad={() => frame.current?.focus()} />
+      <iframe ref={frame} className="reader-frame" src={READER_URL} title="阅读器" allow="fullscreen" onLoad={() => frame.current?.focus()} />
       {!loaded ? (
         <div className="reader-veil">
           <span className="spin" style={{ width: 28, height: 28, color: "var(--primary)" }} />

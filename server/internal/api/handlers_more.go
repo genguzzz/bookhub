@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -376,8 +377,10 @@ func (s *Server) sourceChapterPages(r *http.Request) (any, error) {
 	return map[string]any{"pages": pages}, nil
 }
 
-func streamImage(w http.ResponseWriter, body io.ReadCloser, ctype string) {
-	defer body.Close()
+func streamImage(w http.ResponseWriter, body io.Reader, ctype string) {
+	if c, ok := body.(io.Closer); ok {
+		defer c.Close()
+	}
 	if ctype == "" {
 		ctype = "application/octet-stream"
 	}
@@ -400,19 +403,38 @@ func (s *Server) sourcePage(w http.ResponseWriter, r *http.Request) {
 	streamImage(w, body, ct)
 }
 
+// Covers of online sources are proxied (the sites need headers) and cached on disk: a ranking scrolled twice,
+// or opened by another device, costs the site nothing. The ref is signed and names one image, so the cached copy
+// is that image for good.
 func (s *Server) sourceCover(w http.ResponseWriter, r *http.Request) {
 	_, info, err := s.source(r)
 	if err != nil {
 		writeError(w, r, err)
 		return
 	}
+	ref := r.URL.Query().Get("ref")
+	if p, ct, ok := s.coverCache().get(info.ID, ref); ok {
+		f, err := os.Open(p)
+		if err == nil {
+			defer f.Close()
+			streamImage(w, f, ct)
+			return
+		}
+	}
 	// the registry checks the signed ref and passes the source the cover URL it signed
-	body, ct, err := s.Sources.FetchCover(r.Context(), info.ID, r.URL.Query().Get("ref"))
+	body, ct, err := s.Sources.FetchCover(r.Context(), info.ID, ref)
 	if err != nil {
 		writeError(w, r, sourceErr(err))
 		return
 	}
-	streamImage(w, body, ct)
+	defer body.Close()
+	buf, err := io.ReadAll(io.LimitReader(body, 8<<20))
+	if err != nil {
+		writeError(w, r, sourceErr(err))
+		return
+	}
+	s.coverCache().put(info.ID, ref, ct, buf)
+	streamImage(w, io.NopCloser(bytes.NewReader(buf)), ct)
 }
 
 func (s *Server) sourceSettingsPut(r *http.Request) (any, error) {

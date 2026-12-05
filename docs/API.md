@@ -393,8 +393,10 @@ SourceItem = {
   size: number | null,            // largest/only variant
   latestChapter: string | null,   // comic
   tags: string[], url: string | null,
-  inLibrary: { bookId: number | null, seriesId: number | null } | null   // matched by source link / md5 / isbn
+  inLibrary: { bookId: number | null, seriesId: number | null } | null,  // matched by source link / md5 / isbn
+  torrent?: TorrentInfo           // BitTorrent sources (prowlarr, prowlarr-comic) only
 }
+TorrentInfo = { seeders: number, leechers: number, indexer: string, files: number | null, publishedAt: string | null }
 SourcePage = { items: SourceItem[], page: number, hasMore: boolean, total: number | null }
 SourceDetail = SourceItem & {
   variants: Variant[],            // ebook sources
@@ -403,6 +405,8 @@ SourceDetail = SourceItem & {
 }
 Variant = { id: string, format: string, size: number | null, language: string | null, label: string,  // "EPUB · 2.1 MB · 中文"
   note: string | null }
+// BitTorrent items: variant ids (ebook) and chapter ids (comic) name the torrent's files — "all" (every book file of
+// the source's kind; the only choice while a magnet's file list is unknown) or "f<index>" (one file).
 Chapter = { id: string, title: string, number: number | null, volume: number | null, group: string | null,
   date: string | null, pages: number | null, downloaded: { bookId: number } | null }
 ```
@@ -440,6 +444,8 @@ Task = {
   speed: number | null,                   // bytes/s while downloading
   steps: { key: string, label: string, state: "pending" | "active" | "done" | "error" | "skipped" }[],
     // download: download 下载 → verify 校验 → import 入库 → metadata 元数据 → index 索引
+    // magnet download (BitTorrent source): pick 选种 → queue 添加到下载器 → download 下载 → fetch 取回文件 → verify 校验
+    //   → import 入库 → metadata 元数据 → index 索引 → cleanup 清理
   message: string | null,                 // current step in words: "正在下载 12.3/48.0 MB"
   error: { code: string, message: string, action?: ErrorAction } | null,
   source: { sourceId: string, itemId: string, title: string } | null,
@@ -456,6 +462,7 @@ the copy with the newest `updatedAt` (an event can arrive after a read that alre
 { sourceId: string, itemId: string,
   variantId?: string,            // ebook: required
   chapterIds?: string[],         // comic: one task per request, chapters packed one CBZ each
+                                 // (BitTorrent sources: variantId / chapterIds "all" or "f<index>", see Variant)
   libraryId?: number,            // default: first library of the item's kind
   autoImport?: boolean,          // default true; false = wait in 待入库
   title?: string }               // display title (the client already knows it)
@@ -465,7 +472,8 @@ Task
 `GET /api/tasks?state=active|recent&kind=&limit=50` → `Task[]` (active = queued+running; recent = last 7 days)
 `GET /api/tasks/{id}` → `Task`
 `POST /api/tasks/{id}/cancel` → `Task`; `POST /api/tasks/{id}/retry` → `Task` (failed/canceled only, resumes)
-`DELETE /api/tasks/{id}` → 204 (finished tasks only; staging files of failed downloads are deleted)
+`DELETE /api/tasks/{id}` → 204 (finished tasks only; staging files of failed downloads are deleted, and the torrent of a
+failed or canceled magnet download is removed from the downloader with its files)
 `DELETE /api/tasks?state=finished` → 204 (clear history)
 
 Ingest queue (待入库):

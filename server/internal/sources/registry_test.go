@@ -54,7 +54,7 @@ func TestRegistryListAndEnabled(t *testing.T) {
 	r := testRegistry(t, store)
 	ctx := context.Background()
 	list := r.List(ctx)
-	want := []string{"zlib", "annas", "libgen", "mangadex", "baozi", "opds"}
+	want := []string{"zlib", "annas", "libgen", "mangadex", "baozi", "opds", "prowlarr", "prowlarr-comic"}
 	if len(list) != len(want) {
 		t.Fatalf("got %d sources", len(list))
 	}

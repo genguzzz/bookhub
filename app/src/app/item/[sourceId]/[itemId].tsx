@@ -14,6 +14,7 @@ import { TaskCard } from "@/components/TaskCard";
 import { runErrorAction } from "@/components/SourceParts";
 import { Chip, ChipRow, ErrorState, FadeIn, PillButton, Press, Screen, Sheet, Skeleton, TopBar, longPressHaptic, styles, toast, toastError } from "@/components/ui";
 import { api, imgSource, type Chapter, type ErrorAction, type SourceDetail, type Variant } from "@/lib/api";
+import { size } from "@/lib/format";
 import { useQuery } from "@/lib/query";
 import { useLastChapter } from "@/lib/readMarks";
 import { isActive, upsertTask, useSourceTasks } from "@/lib/tasks";
@@ -23,6 +24,7 @@ type Target = { libraryId: number | null; autoImport: boolean };
 
 function Hero({ d, sourceName }: { d: SourceDetail; sourceName: string }) {
   const meta = [d.extra.find((x) => x.label === "状态")?.value, d.year, d.language?.toUpperCase(), sourceName].filter(Boolean).join(" · ");
+  const swarm = d.torrent ? [`做种 ${d.torrent.seeders} · 下载 ${d.torrent.leechers}`, d.torrent.indexer, d.size ? size(d.size) : null].filter(Boolean).join(" · ") : null;
   const bg = imgSource(d.coverUrl);
   return (
     <View style={{ paddingHorizontal: 18, paddingTop: 8 }}>
@@ -36,6 +38,7 @@ function Hero({ d, sourceName }: { d: SourceDetail; sourceName: string }) {
           <Text style={{ fontFamily: fonts.display, fontSize: 22, fontWeight: "700", color: colors.text, lineHeight: 28 }} numberOfLines={3} selectable>{d.title}</Text>
           {d.authors.length ? <Text style={{ fontSize: 14, color: colors.textSoft }} numberOfLines={2}>{d.authors.join("、")}</Text> : null}
           {meta ? <Text style={{ fontSize: 12, color: colors.textFaint }} numberOfLines={1}>{meta}</Text> : null}
+          {swarm ? <Text style={{ fontSize: 12, color: colors.textFaint }} numberOfLines={1}>{swarm}</Text> : null}
         </View>
       </View>
     </View>

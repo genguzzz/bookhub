@@ -43,6 +43,19 @@ var DownloadSteps = []TaskStep{
 	{Key: "index", Label: "索引", State: "pending"},
 }
 
+// Steps of a download from a BitTorrent source (docs/DESIGN.md §6 "Magnet downloads"). 选种 happened in the client.
+var TorrentSteps = []TaskStep{
+	{Key: "pick", Label: "选种", State: "done"},
+	{Key: "queue", Label: "添加到下载器", State: "pending"},
+	{Key: "download", Label: "下载", State: "pending"},
+	{Key: "fetch", Label: "取回文件", State: "pending"},
+	{Key: "verify", Label: "校验", State: "pending"},
+	{Key: "import", Label: "入库", State: "pending"},
+	{Key: "metadata", Label: "元数据", State: "pending"},
+	{Key: "index", Label: "索引", State: "pending"},
+	{Key: "cleanup", Label: "清理", State: "pending"},
+}
+
 type TaskResult struct {
 	BookIDs       []int64 `json:"bookIds"`
 	SeriesID      *int64  `json:"seriesId"`

@@ -83,7 +83,7 @@ export function SourceCard({ s, onOpen }: { s: SourceInfo; onOpen?: () => void }
 
 /** A source item as a cover card, for the two-column feeds on 发现 and the source page. */
 export function SourceItemCard({ item, width }: { item: SourceItem; width: number }) {
-  const meta = [item.year, item.formats[0]?.toUpperCase(), item.size ? size(item.size) : null].filter(Boolean).join(" · ");
+  const meta = [item.year, item.formats[0]?.toUpperCase(), item.size ? size(item.size) : null, torrentMeta(item)].filter(Boolean).join(" · ");
   return (
     <Press onPress={() => router.push(itemHref(item.sourceId, item.id))} label={item.title} scale={0.97} style={{ width }}>
       <View>
@@ -136,8 +136,14 @@ export function SourceItemRow({ item }: { item: SourceItem }) {
           {item.formats.slice(0, 3).map((f) => <Tag key={f} text={f.toUpperCase()} color={colors.textSoft} />)}
           {item.size ? <Text style={{ fontSize: 12, color: colors.textFaint }}>{size(item.size)}</Text> : null}
           {item.latestChapter ? <Text style={{ fontSize: 12, color: colors.textFaint }} numberOfLines={1}>更新到 {item.latestChapter}</Text> : null}
+          {item.torrent ? <Text style={{ fontSize: 12, color: item.torrent.seeders > 0 ? colors.success : colors.textFaint }} numberOfLines={1}>{torrentMeta(item)}</Text> : null}
         </View>
       </View>
     </Press>
   );
+}
+
+/** 做种 N · indexer, for BitTorrent results (they have no cover, so lists show them as rows). */
+export function torrentMeta(item: SourceItem): string | null {
+  return item.torrent ? `做种 ${item.torrent.seeders} · ${item.torrent.indexer}` : null;
 }

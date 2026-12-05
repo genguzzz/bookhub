@@ -40,16 +40,22 @@ func (m *Manager) SubmitDownload(ctx context.Context, userID int64, req model.Do
 	if req.ItemID == "" {
 		return nil, model.Errorf(model.CodeBadRequest, "缺少 itemId")
 	}
+	_, torrent := src.(model.TorrentFetcher)
+	if torrent {
+		if miss := m.cfg.TorrentMissing(); miss != "" {
+			return nil, model.Errorf(model.CodeBadRequest, "还没有配置下载器（%s），不能下载磁力资源", miss).WithAction(model.ActionSettings, "打开设置")
+		}
+	}
 	switch info.Kind {
 	case model.KindEbook:
-		if _, ok := src.(model.EbookFetcher); !ok {
+		if _, ok := src.(model.EbookFetcher); !ok && !torrent {
 			return nil, model.Errorf(model.CodeBadRequest, "来源「%s」不支持下载", info.Name)
 		}
 		if req.VariantID == "" {
 			return nil, model.Errorf(model.CodeBadRequest, "请选择要下载的文件（variantId）")
 		}
 	case model.KindComic:
-		if _, ok := src.(model.ComicFetcher); !ok {
+		if _, ok := src.(model.ComicFetcher); !ok && !torrent {
 			return nil, model.Errorf(model.CodeBadRequest, "来源「%s」不支持下载", info.Name)
 		}
 		if len(req.ChapterIDs) == 0 {
@@ -65,10 +71,14 @@ func (m *Manager) SubmitDownload(ctx context.Context, userID int64, req model.Do
 		title = req.ItemID
 	}
 	label := "下载《" + title + "》"
-	if info.Kind == model.KindComic {
+	steps := append([]model.TaskStep(nil), model.DownloadSteps...)
+	switch {
+	case torrent:
+		steps = append([]model.TaskStep(nil), model.TorrentSteps...)
+		label += "（磁力）"
+	case info.Kind == model.KindComic:
 		label += fmt.Sprintf(" %d 话", len(req.ChapterIDs))
 	}
-	steps := append([]model.TaskStep(nil), model.DownloadSteps...)
 	src_ := &model.SourceRef{SourceID: req.SourceID, ItemID: req.ItemID, Title: title}
 	return m.Submit(ctx, model.TaskDownload, label, userID, downloadPayload{Req: req, LibraryID: libID, Kind: info.Kind, UserID: userID}, src_, steps)
 }
@@ -119,6 +129,9 @@ func (m *Manager) runDownload(ctx context.Context, h *Handle, raw json.RawMessag
 		// the client sent no display title: use the source's
 		h.setSourceTitle(detail.Title)
 		h.SetTitle(strings.Replace(h.Task.Title, "《"+p.Req.ItemID+"》", "《"+detail.Title+"》", 1))
+	}
+	if tf, ok := src.(model.TorrentFetcher); ok {
+		return m.downloadTorrent(ctx, h, p, tf, detail, dir)
 	}
 	if h.StepDone("import") && h.Task.Result != nil {
 		// retry after the import succeeded: only 元数据 and 索引 remain

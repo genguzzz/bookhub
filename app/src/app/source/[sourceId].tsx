@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, ScrollView, Switch, Text, TextInput, useW
 import { useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Chip, ChipRow, EmptyState, ErrorBox, ErrorState, FadeIn, MoreFooter, PillButton, Press, Pull, Screen, Segmented, Sheet, Skeleton, TopBar, styles, toast, toastError } from "@/components/ui";
-import { SourceItemGrid, StatusDot, runErrorAction, stateColor } from "@/components/SourceParts";
+import { SourceItemGrid, SourceItemRow, StatusDot, runErrorAction, stateColor } from "@/components/SourceParts";
 import { api, type SourceInfoWithSettings, type SourceSetting } from "@/lib/api";
 import { invalidate, mutate, useAutoMore, useQuery } from "@/lib/query";
 import { usePages } from "@/lib/sourcePages";
@@ -207,7 +207,7 @@ export default function SourceScreen() {
                 {!list.loading && !list.error && list.key && list.items.length === 0 ? <EmptyState icon="file-tray-outline" text="没有找到" /> : null}
                 {list.total ? <Text style={[styles.faint, { marginVertical: 6 }]}>共 {list.total} 条</Text> : null}
                 {!list.total && list.items.length ? <View style={{ height: 6 }} /> : null}
-                <SourceItemGrid items={list.items} tile={tile} />
+                {list.items[0]?.torrent ? list.items.map((it) => <SourceItemRow key={it.id} item={it} />) : <SourceItemGrid items={list.items} tile={tile} />}
                 <MoreFooter show={list.items.length > 0 && (list.hasMore || (!!list.error && list.items.length > 0))} error={list.items.length ? list.error ?? undefined : undefined} onRetry={list.retryMore} />
               </View>
             ) : null}

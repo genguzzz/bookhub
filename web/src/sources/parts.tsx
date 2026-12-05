@@ -55,6 +55,8 @@ export function SourceItemCard({ item, i }: { item: SourceItem; i: number }) {
           {item.size ? <span className="chip">{bytes(item.size)}</span> : null}
           {item.language ? <span className="chip">{item.language}</span> : null}
           {item.latestChapter ? <span className="chip">{item.latestChapter}</span> : null}
+          {item.torrent ? <span className={`chip${item.torrent.seeders > 0 ? " ok" : ""}`}>做种 {item.torrent.seeders}</span> : null}
+          {item.torrent ? <span className="chip">{item.torrent.indexer}</span> : null}
         </div>
       </div>
     </Link>

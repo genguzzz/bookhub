@@ -29,10 +29,16 @@ type env struct {
 	uid  int64
 }
 
-func setup(t *testing.T) *env {
+func setup(t *testing.T) *env { return setupWith(t, nil) }
+
+// setupWith lets a test set configuration before the sources and tasks are built.
+func setupWith(t *testing.T, conf func(*config.Config)) *env {
 	t.Helper()
 	dir := t.TempDir()
 	cfg := &config.Config{DataDir: dir}
+	if conf != nil {
+		conf(cfg)
+	}
 	for _, d := range []string{"covers", "cache", "staging", "inbox", "sources"} {
 		os.MkdirAll(cfg.Path(d), 0o755)
 	}

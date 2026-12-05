@@ -25,6 +25,7 @@ import (
 	"bookhub/internal/sources/libgen"
 	"bookhub/internal/sources/mangadex"
 	"bookhub/internal/sources/opds"
+	"bookhub/internal/sources/prowlarr"
 	"bookhub/internal/sources/sample"
 	"bookhub/internal/sources/solver"
 	"bookhub/internal/sources/srcutil"
@@ -91,6 +92,13 @@ var factories = []Factory{
 	},
 	func(d Deps) (model.Source, error) {
 		return opds.New(opds.Deps{Config: d.Config, Store: d.Store, OnStatus: d.onStatus(opds.ID), Log: d.logger(opds.ID)}), nil
+	},
+	// magnet source: one Prowlarr backend, an ebook and a comic entry
+	func(d Deps) (model.Source, error) {
+		return prowlarr.ForConfig(prowlarr.Deps{Config: d.Config, Store: d.Store, Log: d.logger(prowlarr.ID)}).Source(model.KindEbook), nil
+	},
+	func(d Deps) (model.Source, error) {
+		return prowlarr.ForConfig(prowlarr.Deps{Config: d.Config, Store: d.Store, Log: d.logger(prowlarr.ID)}).Source(model.KindComic), nil
 	},
 	// offline test sources: registered only where scripts/sample-library.sh built data/sample (dev machines)
 	func(d Deps) (model.Source, error) {

@@ -465,6 +465,15 @@ export interface SourceItem {
   tags: string[];
   url: string | null;
   inLibrary: { bookId: Id | null; seriesId: Id | null } | null;
+  /** BitTorrent sources (prowlarr): swarm and indexer of the result. */
+  torrent?: TorrentInfo;
+}
+export interface TorrentInfo {
+  seeders: number;
+  leechers: number;
+  indexer: string;
+  files: number | null;
+  publishedAt: Time | null;
 }
 export interface SourcePage {
   items: SourceItem[];

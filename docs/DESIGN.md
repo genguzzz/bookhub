@@ -15,7 +15,7 @@ The HTTP contract is [API.md](API.md); the reader bundle and its host protocol a
  web SPA (React, /)  ─┐                       ┌─ libraries on disk  (fsnotify) or in OpenList (115; scanned)
  iPhone app (Expo)  ──┼─ HTTPS /api, SSE ──▶ server (Go, one binary) ─┼─ SQLite (+FTS5)  data/bookhub.db
  KOReader / OPDS app ─┘  /opds, /kosync        │                      ├─ data/covers, data/cache, data/staging
-                                               │                      └─ online sources (zlib, annas, libgen, mangadex, opds, venera:*)
+                                               │                      └─ online sources (zlib, annas, libgen, mangadex, opds, prowlarr, venera:*)
  reader bundle ◀─ iframe of /reader/reader.html (web) / WebView of a local file copy (app), postMessage protocol
  iPhone app ── GET /api/files/{id}/link ──▶ signed OpenList /d/ link ──302──▶ storage CDN (book bytes, no server hop)
 ```
@@ -70,6 +70,12 @@ real environment wins). Full list in `server/internal/config/config.go` (single 
 | `OPENLIST_PUBLIC_URL` | `OPENLIST_URL` | base of the signed `/d/` links handed to clients (`/api/files/{id}/link`) |
 | `OPENLIST_TOKEN` / `OPENLIST_TOKEN_FILE` | empty | OpenList token, or a file holding it (bare or `OPENLIST_TOKEN=…`, read at use time) |
 | `BOOKHUB_FILE_CACHE_MB` | `2048` | local copies of remote book files (`data/cache/files`), least recently used removed first |
+| `BOOKHUB_PROWLARR_URL`, `BOOKHUB_PROWLARR_API_KEY` / `_FILE` | empty | magnet source: Prowlarr base URL and API key (the file may be Prowlarr's `config.xml`) |
+| `BOOKHUB_QB_URL`, `BOOKHUB_QB_USER`, `BOOKHUB_QB_PASSWORD` | empty | qBittorrent WebUI that runs magnet downloads |
+| `BOOKHUB_QB_SAVE_PATH`, `BOOKHUB_QB_OPENLIST_PATH` | empty | the folder torrents save into, as qBittorrent sees it and as an OpenList path |
+| `BOOKHUB_QB_OPENLIST_URL`, `BOOKHUB_QB_OPENLIST_TOKEN` / `_FILE` | `OPENLIST_*` | the OpenList that serves that folder |
+| `BOOKHUB_QB_CATEGORY`, `BOOKHUB_QB_KEEP` | `bookhub`, `false` | qBittorrent category; keep torrent and files after import |
+| `BOOKHUB_QB_STALL_MINUTES`, `BOOKHUB_QB_METADATA_MINUTES` | `30`, `10` | fail a download without progress / a magnet without file list after this long |
 
 Data dir layout:
 
@@ -236,6 +242,29 @@ task (kind=download): steps  download → verify → import → metadata → ind
   index      scanner + FTS; result.bookIds set; SSE library.changed
 ```
 
+**Magnet downloads** (BitTorrent sources, `model.TorrentFetcher`; docs/SOURCES.md "prowlarr"). The server never
+downloads torrents itself: a qBittorrent elsewhere (the home NAS) does, into `BOOKHUB_QB_SAVE_PATH`, and an OpenList
+that serves that folder hands the finished files back. Steps 选种 (done in the client) → 添加到下载器 → 下载 → 取回文件 →
+校验 → 入库 → 元数据 → 索引 → 清理:
+
+```
+queue      source.Torrent() → .torrent file or magnet; qBittorrent torrents/add (category bookhub, save path)
+download   the server polls torrents/info every 5 s (clients still get task.updated over SSE); once the file list is
+           known, files outside the pick are set to priority 0 (pick "all" = every file formats.ForLibrary accepts for
+           the source's kind); fails after BOOKHUB_QB_METADATA_MINUTES without a file list, after
+           BOOKHUB_QB_STALL_MINUTES without progress, or on a downloader error — the torrent stays for 重试
+fetch      each picked file through OpenList (folder listing refreshed first) into staging/<task>/files/<index>/
+verify     format registry per file; files that are not books are skipped and named in the final message
+import     every file is its own ingest item: an ebook takes its title and authors from the file (a release title
+           names the torrent, not the book); a comic file becomes a volume of one series named after the release
+           (group tags and volume ranges dropped), numbered from its name
+cleanup    qBittorrent deletes the torrent with its files (BOOKHUB_QB_KEEP=true leaves both); deleting a failed or
+           canceled task removes its torrent too
+```
+
+State for retries (`hash`, picked files, fetched files) is `staging/<task>/torrent.json`. Magnet tasks do not take one
+of the two download slots (they wait on the downloader).
+
 Every failure stops the task with `error {code, message, action}` and a log line. The user gets a toast with the
 action (重试 / 重新验证 / 去登录 / 打开设置). There are no automatic retries; `POST /api/tasks/{id}/retry` is
 the explicit retry (resumes the partial download).
@@ -248,12 +277,14 @@ through one adapter). Interfaces are in `server/internal/model/source.go` (share
 - `Source`: `Info()`, `Search(ctx, Query)`, `Detail(ctx, itemID)`.
 - `EbookFetcher`: `Fetch(ctx, itemID, variantID) (*Download, error)` — a Variant is one file (format, size, language).
 - `ComicFetcher`: `Pages(ctx, itemID, chapterID)`, `FetchPage(ctx, PageRef)`.
+- `TorrentFetcher`: `Torrent(ctx, itemID)` → `.torrent` bytes or a magnet + info-hash (magnet downloads, §6).
 - Optional: `Explorer` (sections / rankings), `StatusReporter` (state + detail rows shown in the UI),
   `Configurable` (settings form, secrets masked), `Actioner` (named actions such as `verify`, `login`, `logout`).
 
 Sources: `zlib` (EAPI — `/eapi/user/login`, `/eapi/book/search`, `/eapi/book/{id}/{hash}/file` — through a tls-client
 Chrome fingerprint; no challenge solver), `annas`,
-`libgen` (mirror lists, MD5 as the join key), `mangadex`, `opds` (any OPDS feed incl. Komga/Kavita), `venera:<id>`
+`libgen` (mirror lists, MD5 as the join key), `mangadex`, `opds` (any OPDS feed incl. Komga/Kavita), `prowlarr` /
+`prowlarr-comic` (BitTorrent through Prowlarr, downloads on qBittorrent, §6), `venera:<id>`
 (Venera JS sources run in goja, one VM per source, deadlines, no file/process access). Shared infrastructure in
 `server/internal/sources/`: `httpx` (proxy-aware clients from config), `solver` (optional FlareSolverr or
 solver command, for sources behind a JS challenge), `cookiestore` (per-source file, 0600). Parser tests run on saved

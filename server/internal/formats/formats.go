@@ -102,6 +102,23 @@ func ByExtension(name string) *Format {
 	return nil
 }
 
+// MinTextSize: smaller .txt files in a download pack are notes ("Downloaded from …"), not books.
+const MinTextSize = 16 << 10
+
+// ForLibrary returns the format of a file worth importing into a library of this kind, judged by its name and size
+// (no content check; nil = skip). Used to pick the book files of a torrent: an ebook library takes ebook formats, a
+// comic library comic formats and PDF.
+func ForLibrary(kind model.Kind, name string, size int64) *Format {
+	f := ByExtension(name)
+	if f == nil || f.ID == "folder" || (f.ID == "txt" && size < MinTextSize) {
+		return nil
+	}
+	if f.Kind == kind || (kind == model.KindComic && f.ID == "pdf") {
+		return f
+	}
+	return nil
+}
+
 // Detect identifies a file by its content. It returns a *model.UserError (unsupported_format)
 // naming what was found when nothing matches.
 func Detect(path string) (*Format, error) {

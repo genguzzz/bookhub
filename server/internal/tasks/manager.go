@@ -193,7 +193,7 @@ func (m *Manager) execute(ctx context.Context, id int64) {
 	run := m.runners[t.Kind]
 	m.mu.Unlock()
 	h := &Handle{Task: t, m: m}
-	if t.Kind == model.TaskDownload {
+	if t.Kind == model.TaskDownload && !m.isTorrent(payload) { // a torrent waits on the downloader, not on a slot
 		select {
 		case m.dlSlots <- struct{}{}:
 			defer func() { <-m.dlSlots }()
@@ -430,6 +430,7 @@ func (m *Manager) remove(ctx context.Context, t *model.Task) error {
 		return err
 	}
 	if t.Kind == model.TaskDownload && t.Status != model.TaskDone {
+		m.dropTorrent(ctx, t.ID) // a failed or canceled magnet download leaves its torrent until the task goes
 		m.removeStaging(t.ID)
 	}
 	m.hub.Publish(0, model.Event{Type: "task.removed", Data: map[string]any{"taskId": t.ID}})

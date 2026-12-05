@@ -162,6 +162,11 @@ export function SourceItemPage() {
               <div className="small muted" style={{ marginTop: 6 }}>
                 {[status, d.year, d.language?.toUpperCase(), source.data?.name ?? sourceId].filter(Boolean).join(" · ")}
               </div>
+              {d.torrent ? (
+                <div className="small muted" style={{ marginTop: 4 }}>
+                  {[`做种 ${d.torrent.seeders} · 下载 ${d.torrent.leechers}`, d.torrent.indexer, d.size ? bytes(d.size) : null].filter(Boolean).join(" · ")}
+                </div>
+              ) : null}
               <div className="actions">
                 {d.kind === "comic" && next && (canRead || next.downloaded) ? (
                   <Link className="btn primary lg" to={readHref(d, next)}>
@@ -278,7 +283,7 @@ function Variants({ d, target, setTarget }: { d: SourceDetail; target: Target; s
   const setAuto = (auto: boolean) => setTarget({ ...target, auto });
   const [started, setStarted] = useState<Record<string, Task>>({});
   const download = async (variantId: string, label: string) => {
-    const t = await api.download({ sourceId: d.sourceId, itemId: d.id, variantId, libraryId, autoImport: auto, title: `${d.title}（${label}）` });
+    const t = await api.download({ sourceId: d.sourceId, itemId: d.id, variantId, libraryId, autoImport: auto, title: label ? `${d.title}（${label}）` : d.title });
     setStarted((s) => ({ ...s, [variantId]: t }));
     toast("已开始下载", d.title, { label: "查看任务", onClick: () => nav("/tasks") });
   };

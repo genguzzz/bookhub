@@ -117,6 +117,8 @@ type SourceItem struct {
 	Tags          []string   `json:"tags"`
 	URL           *string    `json:"url"`
 	InLibrary     *InLibrary `json:"inLibrary"` // filled by core (api), not by sources
+	// Torrent is set by BitTorrent sources (prowlarr): swarm and indexer of the result.
+	Torrent *TorrentInfo `json:"torrent,omitempty"`
 
 	// Identifiers for matching against the library (not sent to clients).
 	MD5  string `json:"-"`
@@ -194,6 +196,31 @@ type EbookFetcher interface {
 type ComicFetcher interface {
 	Pages(ctx context.Context, itemID, chapterID string) ([]PageRef, error)
 	FetchPage(ctx context.Context, p PageRef) (body io.ReadCloser, contentType string, err error)
+}
+
+// TorrentInfo describes a BitTorrent result (SourceItem.Torrent).
+type TorrentInfo struct {
+	Seeders     int        `json:"seeders"`
+	Leechers    int        `json:"leechers"`
+	Indexer     string     `json:"indexer"`
+	Files       *int       `json:"files"` // number of files, when the indexer says
+	PublishedAt *time.Time `json:"publishedAt"`
+}
+
+// Torrent is what a BitTorrent source hands to the task manager: a .torrent file (preferred: its file list is
+// known at once) or a magnet link. InfoHash is the lowercase hex v1 info-hash.
+type Torrent struct {
+	InfoHash string
+	Magnet   string
+	File     []byte
+	Name     string
+}
+
+// TorrentFetcher: BitTorrent sources (prowlarr). Downloads run on the configured qBittorrent; the variant
+// (ebook) or chapter (comic) ids of such an item name the torrent's files: "all" or "f<index>"
+// (index = position in the torrent's file list), docs/SOURCES.md "prowlarr".
+type TorrentFetcher interface {
+	Torrent(ctx context.Context, itemID string) (*Torrent, error)
 }
 
 // Optional capabilities, detected by type assertion.

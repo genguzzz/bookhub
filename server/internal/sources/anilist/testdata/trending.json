@@ -1,0 +1,193 @@
+{
+ "data": {
+  "Page": {
+   "pageInfo": {
+    "total": 5000,
+    "hasNextPage": true
+   },
+   "media": [
+    {
+     "id": 191203,
+     "siteUrl": "https://anilist.co/manga/191203",
+     "format": "MANGA",
+     "status": "RELEASING",
+     "title": {
+      "romaji": "Osoraku Kanojo wa Ore no Aniki wo Neratteru",
+      "english": null,
+      "native": "おそらくカノジョは俺の兄貴を狙ってる"
+     },
+     "synonyms": [],
+     "description": "A high school guy who doesn't trust girls anymore has been tricked too many times by girls who just wanted to get close to his good-looking older brother. After all that, he decides he’ll never trust a girl again.\n<br><br>\nBut then, a pretty girl in his class suddenly starts talking to him a lot. Is she just trying to get to his brother too…? Or does she actually mean something else?\n<br><br> (Source: Manga Park, translated)",
+     "startDate": {
+      "year": 2025,
+      "month": 4,
+      "day": 20
+     },
+     "chapters": null,
+     "volumes": null,
+     "averageScore": 78,
+     "popularity": 16222,
+     "genres": [
+      "Comedy",
+      "Romance"
+     ],
+     "countryOfOrigin": "JP",
+     "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx191203-WKfUJ9rlqz7A.jpg",
+      "large": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/bx191203-WKfUJ9rlqz7A.jpg"
+     },
+     "staff": {
+      "edges": [
+       {
+        "role": "Story & Art",
+        "node": {
+         "name": {
+          "full": "Maruno Ise",
+          "native": "伊瀬まるの"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": 30013,
+     "siteUrl": "https://anilist.co/manga/30013",
+     "format": "MANGA",
+     "status": "RELEASING",
+     "title": {
+      "romaji": "ONE PIECE",
+      "english": "One Piece",
+      "native": "ONE PIECE"
+     },
+     "synonyms": [
+      "원피스",
+      "וואן פיס ",
+      "One Piece - Большой куш",
+      "ワンピース",
+      "ONE PIECE～航海王～",
+      "วันพีซ"
+     ],
+     "description": "As a child, Monkey D. Luffy was inspired to become a pirate by listening to the tales of the buccaneer \"Red-Haired\" Shanks. But his life changed when Luffy accidentally ate the Gum-Gum Devil Fruit and gained the power to stretch like rubber...at the cost of never being able to swim again! Years later, still vowing to become the king of the pirates, Luffy sets out on his adventure...one guy alone in a rowboat, in search of the legendary \"One Piece,\" said to be the greatest treasure in the world...\n<br><br>\n(Source: VIZ Media)",
+     "startDate": {
+      "year": 1997,
+      "month": 7,
+      "day": 22
+     },
+     "chapters": null,
+     "volumes": null,
+     "averageScore": 91,
+     "popularity": 238523,
+     "genres": [
+      "Action",
+      "Adventure",
+      "Comedy",
+      "Fantasy"
+     ],
+     "countryOfOrigin": "JP",
+     "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30013-BeslEMqiPhlk.jpg",
+      "large": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/bx30013-BeslEMqiPhlk.jpg"
+     },
+     "staff": {
+      "edges": [
+       {
+        "role": "Story & Art",
+        "node": {
+         "name": {
+          "full": "Eiichirou Oda",
+          "native": "尾田栄一郎"
+         }
+        }
+       },
+       {
+        "role": "Assistant (Former)",
+        "node": {
+         "name": {
+          "full": "Ryou Ishiyama",
+          "native": "石山諒"
+         }
+        }
+       },
+       {
+        "role": "Assistant (Former)",
+        "node": {
+         "name": {
+          "full": "Haruto Ikezawa",
+          "native": "池沢春人"
+         }
+        }
+       },
+       {
+        "role": "Assistant (former)",
+        "node": {
+         "name": {
+          "full": "Yuusaku Shibata",
+          "native": "芝田優作  "
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": 164222,
+     "siteUrl": "https://anilist.co/manga/164222",
+     "format": "MANGA",
+     "status": "RELEASING",
+     "title": {
+      "romaji": "Madojeonsaenggi",
+      "english": "Chronicles of the Demon Faction",
+      "native": "마도전생기"
+     },
+     "synonyms": [
+      "魔道轉生記",
+      "魔道转生记",
+      "ตำนานการเกิดใหม่ในลัทธิมาร"
+     ],
+     "description": "Tired of the yoke of the Divine Justice Alliance, master assassin Cheon Ha-Jin attempts to flee, only to be confronted by martial artists of all allegiances, both orthodox and deviant. Succumbing to the wounds of his ferocious struggle for freedom, he awakens in the body of Seo Ryang, a prince of the notorious Heavenly Demon Cult who suffers from a disorder that prohibits him from the use of qi. In order to survive in his new life, Ha-Jin must contend with the many dangers and enemies that lurk within the cult.<br><br>(Source: WEBTOON, edited)",
+     "startDate": {
+      "year": 2023,
+      "month": 3,
+      "day": 24
+     },
+     "chapters": null,
+     "volumes": null,
+     "averageScore": 77,
+     "popularity": 15475,
+     "genres": [
+      "Action",
+      "Fantasy"
+     ],
+     "countryOfOrigin": "KR",
+     "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx164222-9wzDZENmjYtc.jpg",
+      "large": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/bx164222-9wzDZENmjYtc.jpg"
+     },
+     "staff": {
+      "edges": [
+       {
+        "role": "Story & Art",
+        "node": {
+         "name": {
+          "full": "FORCE STUDIO",
+          "native": "포스스튜디오"
+         }
+        }
+       },
+       {
+        "role": "Original Story",
+        "node": {
+         "name": {
+          "full": "codezero",
+          "native": null
+         }
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

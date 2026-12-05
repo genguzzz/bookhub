@@ -1,0 +1,122 @@
+{
+ "books": [
+  {
+   "bookInfo": {
+    "bookId": "695233",
+    "deepLink": "https://weread.qq.com/book-detail?type=1&v=ce032b305a9bc1ce0b0dd2a",
+    "readerLink": "https://weread.qq.com/web/reader/ce032b305a9bc1ce0b0dd2a",
+    "title": "三体全集（全三册）",
+    "author": "刘慈欣",
+    "cover": "https://cdn.weread.qq.com/weread/cover/80/yuewen_695233/s_yuewen_6952331784884457.jpg",
+    "intro": "【荣获世界科幻大奖“雨果奖”长篇小说奖，约翰·坎贝尔纪念奖，银河奖特别奖。】\n每个人的书架上都该有套《三体》！关于宇宙最狂野的想象！就是它！\n征服世界的中国科幻神作！包揽九项世界顶级科幻大奖！出版16个语种，横扫30国读者！奥巴马、雷军、马化腾、周鸿祎、潘石屹、扎克伯格……强推！\n刘慈欣获得2018年度克拉克想象力贡献社会奖！\n刘慈欣是中国科幻小说的最主要代表作家，亚洲首位世界科幻大奖“雨果奖”得主，被誉为中国科幻的领军人物。",
+    "publisher": "重庆出版社",
+    "price": 89.99,
+    "type": 0,
+    "payType": 4097,
+    "bookStatus": 1,
+    "ispub": 1,
+    "cpid": 2413,
+    "soldout": 0,
+    "format": "epub",
+    "finished": 1,
+    "showPaidInSearch": 0,
+    "lPushName": "刘慈欣经典科幻代表作",
+    "paperBook": {
+     "skuId": ""
+    },
+    "isAutoDownload": 1,
+    "newRating": 930,
+    "newRatingCount": 296283,
+    "newRatingDetail": {
+     "title": "神作"
+    }
+   },
+   "searchIdx": 1,
+   "hints": "",
+   "reason": "",
+   "searchReport": "eyJxdWVyeSI6IuS4ieS9kyIsInF1ZXJ5X3VpZCI6IjAwfmhaV2pwVVEyR1lUVVgiLCJpdGVtX2lkeCI6MSwiaXRlbV9pZCI6IjY5NTIzMyIsIml0ZW1fdHlwZSI6MH0=",
+   "type": 0,
+   "readingCount": 10461,
+   "reading": 10461
+  },
+  {
+   "bookInfo": {
+    "bookId": "54569417",
+    "deepLink": "https://weread.qq.com/book-detail?type=1&v=ced328c07340a9c9cedf513",
+    "readerLink": "https://weread.qq.com/web/reader/ced328c07340a9c9cedf513",
+    "title": "三体：我拿了战锤帝皇模板",
+    "author": "实力派大星",
+    "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/417/54569417/s_54569417.jpg",
+    "intro": "本文又名《帝皇爷爷用石子击落水滴》\n《二向箔，你忏悔吧！》\n《帝皇发表重要感言：宇宙航行一定要在宇宙上》\n《元首，三体星好像不是银河最繁荣的星球》\n……\n穿越异世界，觉醒天赐灵能。\n这本该是一件好事。\n但？我的老师叫叶文洁？科学边界？ETO？\n这TM是三体？\n苏修看着自家的马桶，不觉陷入了沉思。\n“点燃星炬！燃起灯塔！”\n“大远征！启动！“",
+    "publisher": "",
+    "price": -1,
+    "type": 0,
+    "payType": 2105346,
+    "bookStatus": 2,
+    "ispub": 2,
+    "cpid": 5,
+    "soldout": 0,
+    "format": "txt",
+    "finished": 0,
+    "showPaidInSearch": 0,
+    "paperBook": {
+     "skuId": ""
+    },
+    "isAutoDownload": 1
+   },
+   "searchIdx": 2,
+   "hints": "",
+   "reason": "",
+   "searchReport": "eyJxdWVyeSI6IuS4ieS9kyIsInF1ZXJ5X3VpZCI6IjAwfmhaV2pwVVEyR1lUVVgiLCJpdGVtX2lkeCI6MiwiaXRlbV9pZCI6IjU0NTY5NDE3IiwiaXRlbV90eXBlIjowfQ==",
+   "type": 0,
+   "readingCount": 2,
+   "reading": 2
+  },
+  {
+   "bookInfo": {
+    "bookId": "40542611",
+    "deepLink": "https://weread.qq.com/book-detail?type=1&v=f6b32840726aa193f6b7e91",
+    "readerLink": "https://weread.qq.com/web/reader/f6b32840726aa193f6b7e91",
+    "title": "三体：史上最称职的面壁者",
+    "author": "火炀",
+    "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/611/40542611/s_40542611.jpg",
+    "intro": "姜宇：面壁计划还没有开始，我就已经是面壁人。",
+    "publisher": "",
+    "price": -1,
+    "type": 0,
+    "payType": 1048578,
+    "bookStatus": 2,
+    "ispub": 2,
+    "cpid": 5,
+    "soldout": 0,
+    "format": "txt",
+    "finished": 1,
+    "showPaidInSearch": 0,
+    "paperBook": {
+     "skuId": ""
+    },
+    "isAutoDownload": 1,
+    "newRating": 778,
+    "newRatingCount": 64,
+    "newRatingDetail": {
+     "title": ""
+    }
+   },
+   "searchIdx": 3,
+   "hints": "",
+   "reason": "",
+   "searchReport": "eyJxdWVyeSI6IuS4ieS9kyIsInF1ZXJ5X3VpZCI6IjAwfmhaV2pwVVEyR1lUVVgiLCJpdGVtX2lkeCI6MywiaXRlbV9pZCI6IjQwNTQyNjExIiwiaXRlbV90eXBlIjowfQ==",
+   "type": 0,
+   "readingCount": 1,
+   "reading": 1
+  }
+ ],
+ "parts": [
+  "三体"
+ ],
+ "totalCount": 56,
+ "correction": "",
+ "hasMore": 1,
+ "queryUid": "eyJxdWVyeSI6IuS4ieS9kyIsInJhblN0ciI6IjAwfmhaV2pwVVEyR1lUVVgiLCJzY29wZSI6MH0=",
+ "sid": "AncGiEGQnF"
+}

@@ -1,0 +1,143 @@
+{
+ "date": "2010-03-17",
+ "platform": "漫画",
+ "images": {
+  "small": "https://lain.bgm.tv/r/200/pic/cover/l/ae/45/8491_cwCVC.jpg",
+  "grid": "https://lain.bgm.tv/r/100/pic/cover/l/ae/45/8491_cwCVC.jpg",
+  "large": "https://lain.bgm.tv/pic/cover/l/ae/45/8491_cwCVC.jpg",
+  "medium": "https://lain.bgm.tv/r/800/pic/cover/l/ae/45/8491_cwCVC.jpg",
+  "common": "https://lain.bgm.tv/r/400/pic/cover/l/ae/45/8491_cwCVC.jpg"
+ },
+ "summary": "　　悠长的历史之中，人类曾一度因被巨人捕食而崩溃。幸存下来的人们建造了一面巨大的墙壁，防止了巨人的入侵。不过，作为「和平」的代价，人类失去了到墙壁的外面去这一「自由」……主人公艾伦·耶格尔对还没见过的外面的世界抱有兴趣。在他正做着到墙壁的外面去这个梦的时候，毁坏墙壁的大巨人出现了！",
+ "name": "進撃の巨人",
+ "name_cn": "进击的巨人",
+ "tags": [
+  {
+   "name": "漫画",
+   "count": 725,
+   "total_count": 414443
+  },
+  {
+   "name": "諫山創",
+   "count": 720,
+   "total_count": 1027
+  },
+  {
+   "name": "進撃の巨人",
+   "count": 639,
+   "total_count": 875
+  },
+  {
+   "name": "热血",
+   "count": 384,
+   "total_count": 13207
+  },
+  {
+   "name": "讲谈社",
+   "count": 265,
+   "total_count": 3627
+  }
+ ],
+ "infobox": [
+  {
+   "key": "中文名",
+   "value": "进击的巨人"
+  },
+  {
+   "key": "作者",
+   "value": "諫山創"
+  },
+  {
+   "key": "出版社",
+   "value": "講談社"
+  },
+  {
+   "key": "连载杂志",
+   "value": "別冊少年マガジン"
+  },
+  {
+   "key": "发售日",
+   "value": "2010-03-17"
+  },
+  {
+   "key": "册数",
+   "value": "34"
+  },
+  {
+   "key": "话数",
+   "value": "139"
+  },
+  {
+   "key": "开始",
+   "value": "2009-09-09 (2009年10月号)"
+  },
+  {
+   "key": "结束",
+   "value": "2021-04-09 (2021年5月号)"
+  },
+  {
+   "key": "版本:东立版",
+   "value": [
+    {
+     "k": "版本名",
+     "v": "進撃的巨人"
+    },
+    {
+     "k": "出版社",
+     "v": "東立出版社"
+    },
+    {
+     "k": "发售日",
+     "v": "2011-02-10"
+    },
+    {
+     "k": "册数",
+     "v": "34"
+    },
+    {
+     "k": "译者",
+     "v": "張益豐(1-10)、林志昌(11-34)"
+    }
+   ]
+  }
+ ],
+ "rating": {
+  "rank": 2708,
+  "total": 3306,
+  "count": {
+   "1": 162,
+   "2": 27,
+   "3": 43,
+   "4": 89,
+   "5": 134,
+   "6": 280,
+   "7": 618,
+   "8": 890,
+   "9": 588,
+   "10": 475
+  },
+  "score": 7.4
+ },
+ "total_episodes": 0,
+ "collection": {
+  "on_hold": 270,
+  "dropped": 248,
+  "wish": 490,
+  "collect": 3634,
+  "doing": 1164
+ },
+ "id": 8491,
+ "eps": 139,
+ "meta_tags": [
+  "日本",
+  "漫画",
+  "原创",
+  "系列",
+  "已完结"
+ ],
+ "volumes": 34,
+ "series": true,
+ "locked": false,
+ "nsfw": false,
+ "type": 1
+}

@@ -23,6 +23,9 @@ type SourceCaps struct {
 	Login    bool `json:"login"`
 	Download bool `json:"download"`
 	Pages    bool `json:"pages"`
+	// Index: a recommendation index (豆瓣读书, 微信读书, Open Library, Bangumi, AniList) — lists, rankings and
+	// details only, no download. Its items are found on the download sources with GET …/items/{itemId}/find.
+	Index bool `json:"index"`
 }
 
 type Option struct {
@@ -119,10 +122,22 @@ type SourceItem struct {
 	InLibrary     *InLibrary `json:"inLibrary"` // filled by core (api), not by sources
 	// Torrent is set by BitTorrent sources (prowlarr): swarm and indexer of the result.
 	Torrent *TorrentInfo `json:"torrent,omitempty"`
+	// Index sources: the site's rating and the item's place in a ranking section (nil elsewhere).
+	Rating *Rating `json:"rating"`
+	Rank   *int    `json:"rank"`
 
 	// Identifiers for matching against the library (not sent to clients).
 	MD5  string `json:"-"`
 	ISBN string `json:"-"`
+}
+
+// Rating is a site's score as the site gives it: Value on a 0..Max scale (豆瓣 8.9/10, 微信读书 推荐值 93/100,
+// Open Library 4.1/5), Count votes when known, and Text the label clients show as is (「豆瓣 ★ 8.9」).
+type Rating struct {
+	Value float64 `json:"value"`
+	Max   float64 `json:"max"`
+	Count *int    `json:"count"`
+	Text  string  `json:"text"`
 }
 
 type SourcePage struct {
@@ -161,6 +176,8 @@ type SourceDetail struct {
 	Variants []Variant    `json:"variants"`
 	Chapters []Chapter    `json:"chapters"` // oldest first
 	Extra    []LabelValue `json:"extra"`
+	// AltTitles: other names of the work (original, romanized, English) — 找资源 offers them as other queries.
+	AltTitles []string `json:"altTitles"`
 }
 
 // Download is what an ebook source hands to the task manager. Open is called with the byte offset

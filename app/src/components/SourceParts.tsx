@@ -88,8 +88,9 @@ export function SourceItemCard({ item, width }: { item: SourceItem; width: numbe
     <Press onPress={() => router.push(itemHref(item.sourceId, item.id))} label={item.title} scale={0.97} style={{ width }}>
       <View>
         <Cover url={item.coverUrl} title={item.title} width={width} radius={8} />
+        {item.rank ? <RankBadge rank={item.rank} /> : null}
         {item.inLibrary ? (
-          <View style={{ position: "absolute", left: 6, top: 6 }}><Tag solid color={colors.success} text="已在书库" /></View>
+          <View style={{ position: "absolute", left: item.rank ? 34 : 6, top: 6 }}><Tag solid color={colors.success} text="已在书库" /></View>
         ) : null}
         {item.latestChapter ? (
           <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.55)", borderBottomLeftRadius: 8, borderBottomRightRadius: 8, paddingHorizontal: 7, paddingVertical: 3 }}>
@@ -99,8 +100,29 @@ export function SourceItemCard({ item, width }: { item: SourceItem; width: numbe
       </View>
       <Text style={{ fontSize: 14, fontWeight: "600", color: colors.text, marginTop: 7, lineHeight: 19 }} numberOfLines={2}>{item.title}</Text>
       {item.authors.length ? <Text style={{ fontSize: 12, color: colors.textSoft, marginTop: 2 }} numberOfLines={1}>{item.authors.join("、")}</Text> : null}
+      {item.rating ? <RatingText rating={item.rating} /> : null}
       {meta ? <Text style={{ fontSize: 11, color: colors.textFaint, marginTop: 2 }} numberOfLines={1}>{meta}</Text> : null}
     </Press>
+  );
+}
+
+/** The place in a ranking, on a cover's top-left corner (1–3 highlighted). */
+export function RankBadge({ rank }: { rank: number }) {
+  const top = rank <= 3;
+  return (
+    <View style={{ position: "absolute", left: 6, top: 6, minWidth: 24, height: 22, paddingHorizontal: 6, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: top ? colors.warning : "rgba(0,0,0,0.55)" }}>
+      <Text style={{ color: "#fff", fontSize: 12, fontWeight: "800" }}>{rank}</Text>
+    </View>
+  );
+}
+
+/** A site's rating as the server words it (「豆瓣 ★ 8.9」「推荐值 93%」). */
+export function RatingText({ rating, count, size = 12 }: { rating: NonNullable<SourceItem["rating"]>; count?: boolean; size?: number }) {
+  return (
+    <Text style={{ fontSize: size, color: colors.warning, fontWeight: "700", marginTop: 2 }} numberOfLines={1}>
+      {rating.text}
+      {count && rating.count ? <Text style={{ color: colors.textFaint, fontWeight: "400" }}> · {rating.count} 人评价</Text> : null}
+    </Text>
   );
 }
 
@@ -112,7 +134,7 @@ export function SourceItemGrid({ items, tile, gap = 16 }: { items: SourceItem[];
     const c = h[0] <= h[1] ? 0 : 1;
     cols[c].push(it);
     // cover + title (1–2 lines) + author + meta, enough to balance the columns
-    h[c] += tile * 1.5 + 7 + (it.title.length > 11 ? 38 : 19) + (it.authors.length ? 16 : 0) + 15 + gap;
+    h[c] += tile * 1.5 + 7 + (it.title.length > 11 ? 38 : 19) + (it.authors.length ? 16 : 0) + (it.rating ? 16 : 0) + 15 + gap;
   }
   return (
     <View style={{ flexDirection: "row", gap, alignItems: "flex-start" }}>
@@ -131,6 +153,7 @@ export function SourceItemRow({ item }: { item: SourceItem }) {
       <View style={{ flex: 1, gap: 3 }}>
         <Text style={{ fontSize: 15, fontWeight: "600", color: colors.text }} numberOfLines={2}>{item.title}</Text>
         {meta ? <Text style={{ fontSize: 12, color: colors.textSoft }} numberOfLines={1}>{meta}</Text> : null}
+        {item.rating ? <RatingText rating={item.rating} /> : null}
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5, alignItems: "center" }}>
           {item.inLibrary ? <Tag solid color={colors.success} text="已在书库" /> : null}
           {item.formats.slice(0, 3).map((f) => <Tag key={f} text={f.toUpperCase()} color={colors.textSoft} />)}

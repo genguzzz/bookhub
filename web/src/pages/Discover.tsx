@@ -1,8 +1,9 @@
 // 找书: pick a source, search or browse it; the item page downloads a variant (ebook) or chapters (comic) into the
 // library through the one pipeline (download → 校验 → 入库 → 元数据 → 索引), with live progress from SSE.
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import type { Chapter, Kind, SourceDetail, SourceInfo, Task } from "@shared/api-types";
+import type { Chapter, Kind, SourceDetail, SourceInfo, SourceItem, Task } from "@shared/api-types";
+import { discoverOrder } from "@shared/api-client";
 import { api } from "@/api";
 import { isAdmin, useMe } from "@/lib/auth";
 import { bytes, date } from "@/lib/format";
@@ -12,6 +13,7 @@ import { Icon } from "@/ui/icons";
 import { Button, Empty, ErrorState, ListSkeleton, Modal, Segmented, Toggle } from "@/ui/kit";
 import { toast } from "@/ui/toast";
 import { SourceChip, SourceCover, SourceError, SourceItemCard, SourceResults, TaskProgress, useSourceSearch, useTask } from "@/sources/parts";
+import { FindSection } from "@/sources/find";
 
 export function Discover() {
   const me = useMe();
@@ -19,8 +21,16 @@ export function Discover() {
   const kind = (params.get("kind") as Kind) || "ebook";
   const sources = useLoad(() => api.sources(), []);
   useReloadOn(sources.reload, (ev) => ev.type === "source.status");
-  const list = (sources.data ?? []).filter((s) => s.kind === kind);
+  const list = discoverOrder((sources.data ?? []).filter((s) => s.kind === kind));
   const current = list.find((s) => s.id === params.get("source")) ?? list.find((s) => s.enabled) ?? list[0];
+  const chip = (s: SourceInfo) => (
+    <button key={s.id} className={`chip${current?.id === s.id ? " on" : ""}`} style={{ height: 34, padding: "0 14px", fontSize: 14 }} onClick={() => set({ source: s.id })} disabled={!s.enabled}>
+      {s.name}
+      {s.status.state !== "ok" && current?.id !== s.id ? <span className={`status-dot ${s.status.state === "error" ? "err" : "warn"}`} style={{ width: 7, height: 7 }} /> : null}
+    </button>
+  );
+  const indexes = list.filter((s) => s.caps.index);
+  const downloads = list.filter((s) => !s.caps.index);
   const [q, setQ] = useState(params.get("q") ?? "");
   const query = params.get("q") ?? "";
   const set = (patch: Record<string, string | null>) => {
@@ -62,13 +72,19 @@ export function Discover() {
       {!sources.data ? <ListSkeleton n={2} /> : null}
       {sources.data && !list.length ? <Empty icon="discover" title={`还没有${kind === "comic" ? "漫画" : "电子书"}来源`} body="在 设置 → 来源 里启用或安装来源。" /> : null}
       {list.length ? (
-        <div className="chips" style={{ marginBottom: 18 }}>
-          {list.map((s) => (
-            <button key={s.id} className={`chip${current?.id === s.id ? " on" : ""}`} style={{ height: 34, padding: "0 14px", fontSize: 14 }} onClick={() => set({ source: s.id })} disabled={!s.enabled}>
-              {s.name}
-              {s.status.state !== "ok" && current?.id !== s.id ? <span className={`status-dot ${s.status.state === "error" ? "err" : "warn"}`} style={{ width: 7, height: 7 }} /> : null}
-            </button>
-          ))}
+        <div className="chips" style={{ marginBottom: 18, gap: "10px 18px" }}>
+          {indexes.length ? (
+            <div className="src-group">
+              <span className="lbl">榜单</span>
+              {indexes.map(chip)}
+            </div>
+          ) : null}
+          {downloads.length ? (
+            <div className="src-group">
+              {indexes.length ? <span className="lbl">下载</span> : null}
+              {downloads.map(chip)}
+            </div>
+          ) : null}
         </div>
       ) : null}
       {current ? <SourceView s={current} q={query} /> : null}
@@ -99,6 +115,22 @@ function Explore({ s }: { s: SourceInfo }) {
   const [sec, setSec] = useState<string | null>(null);
   const cur = sec ?? sections.data?.sections[0]?.id ?? null;
   const page = useLoad(() => (cur ? api.sourceExplore(s.id, cur) : Promise.resolve(null)), [s.id, cur]);
+  const [more, setMore] = useState<{ key: string; items: SourceItem[]; page: number; hasMore: boolean; busy: boolean }>({ key: "", items: [], page: 1, hasMore: false, busy: false });
+  const key = `${s.id}|${cur}`;
+  const extra = more.key === key ? more : null;
+  const hasMore = extra ? extra.hasMore : !!page.data?.hasMore;
+  const loadMore = async () => {
+    if (!cur) return;
+    const next = (extra?.page ?? 1) + 1;
+    setMore({ key, items: extra?.items ?? [], page: next - 1, hasMore: true, busy: true });
+    try {
+      const p = await api.sourceExplore(s.id, cur, next);
+      setMore({ key, items: [...(extra?.items ?? []), ...p.items], page: next, hasMore: p.hasMore, busy: false });
+    } catch (e) {
+      setMore({ key, items: extra?.items ?? [], page: next - 1, hasMore: true, busy: false });
+      toast("未能加载更多", e instanceof Error ? e.message : String(e));
+    }
+  };
   if (sections.error) return <SourceError error={sections.error} sourceId={s.id} retry={sections.reload} />;
   return (
     <>
@@ -112,10 +144,15 @@ function Explore({ s }: { s: SourceInfo }) {
       {page.error ? <SourceError error={page.error} sourceId={s.id} retry={page.reload} /> : null}
       {!page.data && !page.error ? <ListSkeleton n={4} h={110} /> : null}
       <div className="sgrid">
-        {page.data?.items.map((it, i) => (
-          <SourceItemCard key={it.id} item={it} i={i} />
+        {[...(page.data?.items ?? []), ...(extra?.items ?? [])].map((it, i) => (
+          <SourceItemCard key={`${it.id}-${i}`} item={it} i={i} />
         ))}
       </div>
+      {page.data && hasMore ? (
+        <div style={{ textAlign: "center", marginTop: 18 }}>
+          <Button onClick={loadMore} disabled={extra?.busy}>{extra?.busy ? "正在加载…" : "加载更多"}</Button>
+        </div>
+      ) : null}
     </>
   );
 }
@@ -144,6 +181,11 @@ export function SourceItemPage() {
   const last = d?.chapters.find((c) => c.id === lastId);
   const next = last ?? d?.chapters[0];
   const status = d?.extra.find((x) => x.label === "状态")?.value;
+  const index = !!source.data?.caps.index;
+  // 找资源 for index items: the download sources' results, library match and author links (one request)
+  const [findQ, setFindQ] = useState<string | undefined>(undefined);
+  const find = useLoad(() => (index ? api.sourceItemFind(sourceId, itemId, findQ) : Promise.resolve(null)), [sourceId, itemId, index, findQ]);
+  const inLibrary = d?.inLibrary ?? find.data?.inLibrary ?? null;
   return (
     <>
       <button className="back" onClick={() => back()}>
@@ -158,9 +200,18 @@ export function SourceItemPage() {
             <SourceCover item={d} w={320} />
             <div style={{ minWidth: 0 }}>
               <h1>{d.title}</h1>
-              <div className="people">{d.authors.join("、")}</div>
+              <div className="people">
+                {index && find.data ? find.data.authors.map((a) => (a.personId ? <Link key={a.name} to={`/persons/${a.personId}`}>{a.name}</Link> : <span key={a.name}>{a.name}</span>)) : d.authors.join("、")}
+              </div>
+              {d.rating ? (
+                <div className="rating-line">
+                  <b>{d.rating.text}</b>
+                  {d.rating.count ? <span className="muted"> · {d.rating.count} 人评价</span> : null}
+                  {d.rank ? <span className="muted"> · 第 {d.rank} 名</span> : null}
+                </div>
+              ) : null}
               <div className="small muted" style={{ marginTop: 6 }}>
-                {[status, d.year, d.language?.toUpperCase(), source.data?.name ?? sourceId].filter(Boolean).join(" · ")}
+                {[status, d.year, d.publisher, d.language?.toUpperCase(), source.data?.name ?? sourceId].filter(Boolean).join(" · ")}
               </div>
               {d.torrent ? (
                 <div className="small muted" style={{ marginTop: 4 }}>
@@ -168,25 +219,25 @@ export function SourceItemPage() {
                 </div>
               ) : null}
               <div className="actions">
-                {d.kind === "comic" && next && (canRead || next.downloaded) ? (
+                {!index && d.kind === "comic" && next && (canRead || next.downloaded) ? (
                   <Link className="btn primary lg" to={readHref(d, next)}>
                     <Icon name="read" size="sm" />
                     {last ? "继续阅读" : "开始阅读"} · {next.title}
                   </Link>
                 ) : null}
-                {d.kind === "comic" ? (
+                {!index && d.kind === "comic" ? (
                   <button className="btn lg" onClick={() => setDlg(true)}>
                     <Icon name="download" size="sm" />
                     下载
                   </button>
                 ) : null}
-                {d.inLibrary?.bookId ? (
-                  <Link className="btn lg" to={`/books/${d.inLibrary.bookId}`}>
+                {inLibrary?.bookId ? (
+                  <Link className="btn lg" to={`/books/${inLibrary.bookId}`}>
                     <Icon name="books" size="sm" />
                     书库中
                   </Link>
-                ) : d.inLibrary?.seriesId ? (
-                  <Link className="btn lg" to={`/series/${d.inLibrary.seriesId}`}>
+                ) : inLibrary?.seriesId ? (
+                  <Link className="btn lg" to={`/series/${inLibrary.seriesId}`}>
                     <Icon name="comic" size="sm" />
                     书库中
                   </Link>
@@ -206,7 +257,23 @@ export function SourceItemPage() {
               ) : null}
             </div>
           </div>
-          {d.kind === "ebook" ? (
+          {index ? (
+            <>
+              {d.extra.length ? (
+                <section className="section">
+                  <dl className="kv">
+                    {d.extra.map((x) => (
+                      <Fragment key={x.label}>
+                        <dt>{x.label}</dt>
+                        <dd>{x.value}</dd>
+                      </Fragment>
+                    ))}
+                  </dl>
+                </section>
+              ) : null}
+              <FindSection sourceId={sourceId} find={find} onQuery={setFindQ} />
+            </>
+          ) : d.kind === "ebook" ? (
             <Variants d={d} target={target} setTarget={setTarget} />
           ) : (
             <Chapters d={d} canRead={canRead} lastId={lastId} selecting={selecting} setSelecting={setSelecting} target={target} openSettings={() => setDlg(true)} />

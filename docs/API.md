@@ -365,7 +365,8 @@ SourceInfo = {
   id: string,                    // "zlib", "annas", "libgen", "mangadex", "opds:1", "venera:copymanga", "sample"
   name: string, kind: "ebook" | "comic", version: string,
   hosts: string[],
-  caps: { search: boolean, explore: boolean, login: boolean, download: boolean, pages: boolean },  // explore = the source has 浏览 sections (set by the registry)
+  caps: { search: boolean, explore: boolean, login: boolean, download: boolean, pages: boolean,  // explore = the source has 浏览 sections (set by the registry)
+          index: boolean },        // index = recommendation index (豆瓣读书, 微信读书, Open Library, Bangumi, AniList): lists, rankings, details, no download
   filters: SourceFilter[],       // extra search filters this source understands
   enabled: boolean,
   status: SourceStatus

@@ -11,9 +11,10 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { Cover } from "@/components/Cover";
 import { TaskCard } from "@/components/TaskCard";
-import { runErrorAction } from "@/components/SourceParts";
+import { RatingText, runErrorAction } from "@/components/SourceParts";
+import { FindSection, InLibraryBar } from "@/components/FindParts";
 import { Chip, ChipRow, ErrorState, FadeIn, PillButton, Press, Screen, Sheet, Skeleton, TopBar, longPressHaptic, styles, toast, toastError } from "@/components/ui";
-import { api, imgSource, type Chapter, type ErrorAction, type SourceDetail, type Variant } from "@/lib/api";
+import { api, imgSource, type Chapter, type ErrorAction, type FindResult, type SourceDetail, type Variant } from "@/lib/api";
 import { size } from "@/lib/format";
 import { useQuery } from "@/lib/query";
 import { useLastChapter } from "@/lib/readMarks";
@@ -22,7 +23,8 @@ import { colors, fonts, radius } from "@/lib/theme";
 
 type Target = { libraryId: number | null; autoImport: boolean };
 
-function Hero({ d, sourceName }: { d: SourceDetail; sourceName: string }) {
+function Hero({ d, sourceName, authors }: { d: SourceDetail; sourceName: string; authors?: FindResult["authors"] }) {
+  const router = useRouter();
   const meta = [d.extra.find((x) => x.label === "状态")?.value, d.year, d.language?.toUpperCase(), sourceName].filter(Boolean).join(" · ");
   const swarm = d.torrent ? [`做种 ${d.torrent.seeders} · 下载 ${d.torrent.leechers}`, d.torrent.indexer, d.size ? size(d.size) : null].filter(Boolean).join(" · ") : null;
   const bg = imgSource(d.coverUrl);
@@ -36,7 +38,17 @@ function Hero({ d, sourceName }: { d: SourceDetail; sourceName: string }) {
         <Cover url={d.coverUrl} title={d.title} width={112} radius={6} />
         <View style={{ flex: 1, gap: 5, paddingBottom: 2 }}>
           <Text style={{ fontFamily: fonts.display, fontSize: 22, fontWeight: "700", color: colors.text, lineHeight: 28 }} numberOfLines={3} selectable>{d.title}</Text>
-          {d.authors.length ? <Text style={{ fontSize: 14, color: colors.textSoft }} numberOfLines={2}>{d.authors.join("、")}</Text> : null}
+          {authors?.some((a) => a.personId) ? (
+            <Text style={{ fontSize: 14, color: colors.textSoft }} numberOfLines={2}>
+              {authors.map((a, i) => (
+                <Text key={a.name}>
+                  {i ? "、" : ""}
+                  {a.personId ? <Text style={{ color: colors.primary }} onPress={() => router.push(`/person/${a.personId}`)}>{a.name}</Text> : a.name}
+                </Text>
+              ))}
+            </Text>
+          ) : d.authors.length ? <Text style={{ fontSize: 14, color: colors.textSoft }} numberOfLines={2}>{d.authors.join("、")}</Text> : null}
+          {d.rating ? <RatingText rating={d.rating} count size={14} /> : null}
           {meta ? <Text style={{ fontSize: 12, color: colors.textFaint }} numberOfLines={1}>{meta}</Text> : null}
           {swarm ? <Text style={{ fontSize: 12, color: colors.textFaint }} numberOfLines={1}>{swarm}</Text> : null}
         </View>
@@ -149,7 +161,12 @@ export default function ItemPage() {
   const [opened] = useState(() => Date.now());
   const shown = tasks.filter((t) => isActive(t) || Date.parse(t.updatedAt) > opened - 30 * 60_000).slice(0, 2);
   const notDownloaded = d?.chapters.filter((c) => !c.downloaded) ?? [];
-  const comic = d?.kind === "comic";
+  // a recommendation index (豆瓣读书, Bangumi …): no download here; 找资源 searches the download sources
+  const index = !!source?.caps.index;
+  const [findQ, setFindQ] = useState<string | undefined>(undefined);
+  const find = useQuery(index ? `srcfind:${sourceId}:${itemId}:${findQ ?? ""}` : null, () => api.sourceItemFind(sourceId, itemId, findQ), { staleMs: 10 * 60_000 });
+  const inLibrary = d?.inLibrary ?? find.data?.inLibrary ?? null;
+  const comic = d?.kind === "comic" && !index;
 
   const download = async (key: string, body: { variantId?: string; chapterIds?: string[] }, label: string) => {
     if (!d) return;
@@ -196,11 +213,11 @@ export default function ItemPage() {
 
   const header = d ? (
     <FadeIn>
-      <Hero d={d} sourceName={source?.name ?? sourceId} />
+      <Hero d={d} sourceName={source?.name ?? sourceId} authors={find.data?.authors} />
       <View style={{ flexDirection: "row", gap: 10, paddingHorizontal: 18, marginTop: 18 }}>
         {comic && next ? (
           <PillButton style={{ flex: 1 }} icon="book" label={`${last ? "继续阅读" : "开始阅读"} · ${next.title}`} onPress={() => open(next)} />
-        ) : d.inLibrary ? (
+        ) : index ? null : d.inLibrary ? (
           <PillButton style={{ flex: 1 }} icon="library" label="在书库中打开" onPress={() => (d.inLibrary?.bookId ? router.push(`/book/${d.inLibrary.bookId}`) : router.push(`/series/${d.inLibrary!.seriesId}`))} />
         ) : null}
         {comic ? (
@@ -215,9 +232,24 @@ export default function ItemPage() {
         ) : null}
       </View>
       {shown.length ? <View style={{ gap: 10, marginTop: 14, paddingHorizontal: 18 }}>{shown.map((t) => <TaskCard key={t.id} task={t} onSourcePage />)}</View> : null}
+      {index && inLibrary ? <InLibraryBar inLibrary={inLibrary} /> : null}
       <About d={d} />
 
-      {!comic ? (
+      {index ? (
+        <>
+          {d.extra.length ? (
+            <View style={{ marginHorizontal: 18, marginTop: 18, padding: 14, gap: 8, borderRadius: radius.md, backgroundColor: colors.card }}>
+              {d.extra.map((x) => (
+                <View key={x.label} style={{ flexDirection: "row", gap: 12 }}>
+                  <Text style={[styles.faint, { width: 84, fontSize: 14 }]}>{x.label}</Text>
+                  <Text style={{ flex: 1, fontSize: 14, color: colors.text }} selectable>{x.value}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          <FindSection sourceId={sourceId} find={find} onQuery={setFindQ} />
+        </>
+      ) : !comic ? (
         <View style={{ paddingHorizontal: 18, marginTop: 24, gap: 10 }}>
           <Text style={{ fontFamily: fonts.display, fontSize: 20, fontWeight: "700", color: colors.text }}>版本</Text>
           {d.variants.map((v) => <VariantRow key={v.id} v={v} busy={busy === v.id} onDownload={() => void download(v.id, { variantId: v.id }, d.title)} />)}

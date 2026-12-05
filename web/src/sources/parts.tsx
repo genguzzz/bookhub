@@ -41,10 +41,14 @@ export function SourceCover({ item, w = 160 }: { item: SourceItem; w?: 160 | 320
 export function SourceItemCard({ item, i }: { item: SourceItem; i: number }) {
   return (
     <Link to={`/discover/${encodeURIComponent(item.sourceId)}/${encodeURIComponent(item.id)}`} className="card sitem" style={{ "--i": Math.min(i, 20) } as React.CSSProperties}>
-      <SourceCover item={item} />
+      <div className="sitem-cover">
+        <SourceCover item={item} />
+        {item.rank ? <span className={`rank${item.rank <= 3 ? " top" : ""}`}>{item.rank}</span> : null}
+      </div>
       <div className="grow">
         <div className="t">{item.title}</div>
         <div className="s">{[item.authors.join("、"), item.year, item.publisher].filter(Boolean).join(" · ")}</div>
+        {item.rating ? <div className="rating">{item.rating.text}{item.rating.count ? <span> · {item.rating.count} 人评价</span> : null}</div> : null}
         <div className="chips">
           {item.inLibrary ? <span className="chip ok">已在书库</span> : null}
           {item.formats.slice(0, 3).map((f) => (

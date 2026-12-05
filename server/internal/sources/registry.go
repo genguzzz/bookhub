@@ -20,15 +20,20 @@ import (
 	"bookhub/internal/config"
 	"bookhub/internal/logx"
 	"bookhub/internal/model"
+	"bookhub/internal/sources/anilist"
 	"bookhub/internal/sources/annas"
+	"bookhub/internal/sources/bangumi"
 	"bookhub/internal/sources/baozi"
+	"bookhub/internal/sources/douban"
 	"bookhub/internal/sources/libgen"
 	"bookhub/internal/sources/mangadex"
 	"bookhub/internal/sources/opds"
+	"bookhub/internal/sources/openlibrary"
 	"bookhub/internal/sources/prowlarr"
 	"bookhub/internal/sources/sample"
 	"bookhub/internal/sources/solver"
 	"bookhub/internal/sources/srcutil"
+	"bookhub/internal/sources/weread"
 	"bookhub/internal/sources/zlib"
 )
 
@@ -99,6 +104,23 @@ var factories = []Factory{
 	},
 	func(d Deps) (model.Source, error) {
 		return prowlarr.ForConfig(prowlarr.Deps{Config: d.Config, Store: d.Store, Log: d.logger(prowlarr.ID)}).Source(model.KindComic), nil
+	},
+	// recommendation indexes (Caps.Index): lists, rankings and details only; clients show them as 榜单 before the
+	// download sources and find their items on the download sources (GET …/items/{itemId}/find)
+	func(d Deps) (model.Source, error) {
+		return douban.New(douban.Deps{Config: d.Config, Log: d.logger(douban.ID)}), nil
+	},
+	func(d Deps) (model.Source, error) {
+		return weread.New(weread.Deps{Config: d.Config, Log: d.logger(weread.ID)}), nil
+	},
+	func(d Deps) (model.Source, error) {
+		return openlibrary.New(openlibrary.Deps{Config: d.Config, Log: d.logger(openlibrary.ID)}), nil
+	},
+	func(d Deps) (model.Source, error) {
+		return bangumi.New(bangumi.Deps{Config: d.Config, Log: d.logger(bangumi.ID)}), nil
+	},
+	func(d Deps) (model.Source, error) {
+		return anilist.New(anilist.Deps{Config: d.Config, Log: d.logger(anilist.ID)}), nil
 	},
 	// offline test sources: registered only where scripts/sample-library.sh built data/sample (dev machines)
 	func(d Deps) (model.Source, error) {
@@ -310,6 +332,9 @@ func (r *Registry) Detail(ctx context.Context, id, itemID string) (*model.Source
 	}
 	if d.Extra == nil {
 		d.Extra = []model.LabelValue{}
+	}
+	if d.AltTitles == nil {
+		d.AltTitles = []string{}
 	}
 	return d, nil
 }

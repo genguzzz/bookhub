@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Web UI e2e against the Go-served build: login → 找书 sample source → download → book → reader → progress.
 # Needs Python Playwright with its Chromium (pip install playwright && playwright install chromium); see docs/DEV.md.
-# Usage: scripts/e2e/web.py [base]   base = http://127.0.0.1:8090 (Go-served build) or http://127.0.0.1:5173 (vite dev)
+# Usage: scripts/e2e/web.py [base]   base = http://127.0.0.1:8090 (Go-served build) or http://127.0.0.1:5173 (vite dev); API calls go to base too
 import json, os, sys, time, urllib.request, urllib.parse
 from playwright.sync_api import sync_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8090"
@@ -9,7 +9,7 @@ SHOT = os.environ.get("BOOKHUB_SHOTS", "/tmp/bookhub-shots")
 os.makedirs(SHOT, exist_ok=True)
 o = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 def api(m, p, b=None, tok=None):
-    r = urllib.request.Request("http://127.0.0.1:8090"+p, data=json.dumps(b).encode() if b is not None else None, method=m, headers={"content-type":"application/json", **({"authorization":"Bearer "+tok} if tok else {})})
+    r = urllib.request.Request(BASE+p, data=json.dumps(b).encode() if b is not None else None, method=m, headers={"content-type":"application/json", **({"authorization":"Bearer "+tok} if tok else {})})
     x = o.open(r, timeout=60).read(); return json.loads(x) if x else {}
 T = api("POST", "/api/auth/login", {"username":"admin","password":"bookhub-dev","device":"web-e2e"})["token"]
 # make the sample 桃花源记 downloadable again

@@ -1,0 +1,99 @@
+{
+ "data": {
+  "Media": {
+   "id": 53390,
+   "siteUrl": "https://anilist.co/manga/53390",
+   "format": "MANGA",
+   "status": "FINISHED",
+   "title": {
+    "romaji": "Shingeki no Kyojin",
+    "english": "Attack on Titan",
+    "native": "進撃の巨人"
+   },
+   "synonyms": [
+    "Atak Tytanów",
+    "SnK",
+    "AoT",
+    "Ataque dos Titãs",
+    "Ataque a los Titanes",
+    "L'Attacco dei Giganti",
+    "Titana Saldırı",
+    "Útok titánů",
+    "Titaanien sota - Attack on Titan",
+    "Атака на титанов",
+    "Napad titana",
+    "ผ่าพิภพไททัน",
+    "L'Attaque des Titans",
+    "Atacul Titanilor",
+    "進擊的巨人",
+    "진격의 거인",
+    "Đại chiến Titan",
+    "Ataque de los Titanes",
+    "Atac als Titans",
+    "Атака титанів",
+    "Атаката на титаните"
+   ],
+   "description": "In this post-apocalyptic sci-fi story, humanity has been devastated by the bizarre, giant humanoids known as the Titans. Little is known about where they came from or why they are bent on consuming mankind. Seemingly unintelligent, they have roamed the world for years, killing everyone they see. For the past century, what's left of man has hidden in a giant, three-walled city. People believe their 50-meter-high walls will protect them from the Titans, but the sudden appearance of an immense Titan is about to change everything.\n<br><br>\n(Source: Kodansha USA)\n<br><br>\n<i>Note: Includes two extra chapters.</i>",
+   "startDate": {
+    "year": 2009,
+    "month": 9,
+    "day": 9
+   },
+   "chapters": 141,
+   "volumes": 34,
+   "averageScore": 84,
+   "popularity": 229662,
+   "genres": [
+    "Action",
+    "Drama",
+    "Fantasy",
+    "Mystery"
+   ],
+   "countryOfOrigin": "JP",
+   "coverImage": {
+    "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx53390-1RsuABC34P9D.jpg",
+    "large": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/bx53390-1RsuABC34P9D.jpg"
+   },
+   "staff": {
+    "edges": [
+     {
+      "role": "Story & Art",
+      "node": {
+       "name": {
+        "full": "Hajime Isayama",
+        "native": "諫山創"
+       }
+      }
+     },
+     {
+      "role": "Assistant",
+      "node": {
+       "name": {
+        "full": "Tatsuya Endou",
+        "native": "遠藤達哉"
+       }
+      }
+     },
+     {
+      "role": "Assistant",
+      "node": {
+       "name": {
+        "full": "Yuusuke Nomura",
+        "native": "ノ村優介"
+       }
+      }
+     },
+     {
+      "role": "Assistant",
+      "node": {
+       "name": {
+        "full": "Kouhei Nagashii",
+        "native": "永椎晃平"
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

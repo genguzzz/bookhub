@@ -1,0 +1,77 @@
+{
+ "banned": "",
+ "count": 3,
+ "items": [
+  {
+   "layout": "subject",
+   "target": {
+    "abstract": "黑暗森林",
+    "card_subtitle": "刘慈欣 / 2008 / 重庆出版社",
+    "controversy_reason": "",
+    "cover_url": "https://img3.doubanio.com/view/subject/m/public/s3078482.jpg",
+    "has_ebook": false,
+    "id": "3066477",
+    "null_rating_reason": "",
+    "rating": {
+     "count": 320064,
+     "max": 10,
+     "star_count": 4.5,
+     "value": 9.3
+    },
+    "title": "三体Ⅱ",
+    "uri": "douban://douban.com/book/3066477"
+   },
+   "target_id": "3066477",
+   "target_type": "book",
+   "type_name": "图书"
+  },
+  {
+   "layout": "subject",
+   "target": {
+    "abstract": "“地球往事”三部曲之一",
+    "card_subtitle": "刘慈欣 / 2008 / 重庆出版社",
+    "controversy_reason": "",
+    "cover_url": "https://img3.doubanio.com/view/subject/m/public/s2768378.jpg",
+    "has_ebook": false,
+    "id": "2567698",
+    "null_rating_reason": "",
+    "rating": {
+     "count": 519801,
+     "max": 10,
+     "star_count": 4.5,
+     "value": 8.9
+    },
+    "title": "三体",
+    "uri": "douban://douban.com/book/2567698"
+   },
+   "target_id": "2567698",
+   "target_type": "book",
+   "type_name": "图书"
+  },
+  {
+   "layout": "subject",
+   "target": {
+    "abstract": "死神永生",
+    "card_subtitle": "刘慈欣 / 2010 / 重庆出版社",
+    "controversy_reason": "",
+    "cover_url": "https://img9.doubanio.com/view/subject/m/public/s26012674.jpg",
+    "has_ebook": false,
+    "id": "5363767",
+    "null_rating_reason": "",
+    "rating": {
+     "count": 298052,
+     "max": 10,
+     "star_count": 4.5,
+     "value": 9.2
+    },
+    "title": "三体Ⅲ",
+    "uri": "douban://douban.com/book/5363767"
+   },
+   "target_id": "5363767",
+   "target_type": "book",
+   "type_name": "图书"
+  }
+ ],
+ "start": 0,
+ "total": 272
+}

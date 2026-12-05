@@ -172,6 +172,7 @@ func (s *Server) Router() http.Handler {
 			r.Get("/sources/{id}/explore", handle(s.sourceSections))
 			r.Get("/sources/{id}/explore/{sectionId}", handle(s.sourceExplore))
 			r.Get("/sources/{id}/items/{itemId}", handle(s.sourceItem))
+			r.Get("/sources/{id}/items/{itemId}/find", handle(s.sourceItemFind))
 			r.Get("/sources/{id}/items/{itemId}/chapters/{chapterId}/pages", handle(s.sourceChapterPages))
 			r.Get("/sources/{id}/page", s.sourcePage)
 			r.Get("/sources/{id}/cover", s.sourceCover)

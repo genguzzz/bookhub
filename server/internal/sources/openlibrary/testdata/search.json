@@ -1,0 +1,134 @@
+{
+ "numFound": 48379,
+ "start": 0,
+ "numFoundExact": true,
+ "num_found": 48379,
+ "documentation_url": "https://openlibrary.org/dev/docs/api/search",
+ "q": "dune",
+ "offset": null,
+ "docs": [
+  {
+   "author_name": [
+    "Frank Herbert"
+   ],
+   "cover_i": 11481354,
+   "edition_count": 155,
+   "first_publish_year": 1965,
+   "isbn": [
+    "9789606232237",
+    "849759682X",
+    "9788576571018",
+    "9788381881654",
+    "6171276898"
+   ],
+   "key": "/works/OL893414W",
+   "language": [
+    "eng",
+    "rum",
+    "ger",
+    "ita",
+    "spa"
+   ],
+   "number_of_pages_median": 605,
+   "publisher": [
+    "Recorded Books",
+    "Nemira Publishing House",
+    "Penguin Proprietary",
+    "NEL / New English Library",
+    "Chilton"
+   ],
+   "title": "Dune",
+   "subject": [
+    "Dune (Imaginary place)",
+    "Fiction",
+    "Fiction, science fiction, general",
+    "Dune (imaginary place), fiction",
+    "New York Times reviewed"
+   ],
+   "ratings_average": 4.3170214,
+   "ratings_count": 470
+  },
+  {
+   "author_name": [
+    "Frank Herbert"
+   ],
+   "cover_i": 980253,
+   "edition_count": 101,
+   "first_publish_year": 1969,
+   "isbn": [
+    "9782266026642",
+    "9782266320498",
+    "0425053148",
+    "9789755760308",
+    "2266154516"
+   ],
+   "key": "/works/OL893461W",
+   "language": [
+    "eng",
+    "ger",
+    "vie",
+    "spa",
+    "por"
+   ],
+   "number_of_pages_median": 279,
+   "publisher": [
+    "Gollancz",
+    "Berkley Publishing",
+    "Heyne",
+    "Penguin Group USA, Inc.",
+    "Putnam"
+   ],
+   "title": "Dune Messiah",
+   "subject": [
+    "American Science fiction",
+    "Dune (Imaginary place)",
+    "Fiction",
+    "Imaginary places",
+    "Science Fiction"
+   ],
+   "ratings_average": 3.8940396,
+   "ratings_count": 151
+  },
+  {
+   "author_name": [
+    "Frank Herbert"
+   ],
+   "cover_i": 6976407,
+   "edition_count": 77,
+   "first_publish_year": 1976,
+   "isbn": [
+    "9788381880473",
+    "2266013033",
+    "0441104118",
+    "9994737503",
+    "9780606008273"
+   ],
+   "key": "/works/OL893516W",
+   "language": [
+    "fre",
+    "spa",
+    "pol",
+    "por",
+    "ger"
+   ],
+   "number_of_pages_median": 504,
+   "publisher": [
+    "France loisirs",
+    "Brand: Macmillan Audio",
+    "Robert Laffont",
+    "Acervo",
+    "Rebis"
+   ],
+   "title": "Children of Dune",
+   "subject": [
+    "Dune (Imaginary place)",
+    "Fiction",
+    "Fiction in English",
+    "Science Fiction",
+    "Dune (imaginary place), fiction"
+   ],
+   "ratings_average": 4.0,
+   "ratings_count": 55
+  }
+ ]
+}

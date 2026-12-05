@@ -351,15 +351,20 @@ func (p *douban) page(ctx context.Context, u, id string) (*model.Candidate, erro
 	if err != nil {
 		return nil, err
 	}
-	page := string(b)
+	return ParseDoubanSubject(string(b), id)
+}
+
+// ParseDoubanSubject reads a book.douban.com/subject/{id}/ page (id "" = take it from the page's og:url). The
+// 豆瓣读书 index source (sources/douban) uses it for its item details too.
+func ParseDoubanSubject(page, id string) (*model.Candidate, error) {
 	if id == "" {
 		m := dbOgURLRE.FindStringSubmatch(page)
 		if m == nil {
 			return nil, fmt.Errorf("douban page without subject id (blocked or changed)")
 		}
 		id = m[1]
-		u = "https://book.douban.com/subject/" + id + "/"
 	}
+	u := "https://book.douban.com/subject/" + id + "/"
 	c := &model.Candidate{Provider: "douban", ID: id, URL: &u, Tags: []string{}, Authors: []string{}, Language: strPtr("zh")}
 	if m := dbTitleRE.FindStringSubmatch(page); m != nil {
 		c.Title = strings.TrimSpace(html.UnescapeString(m[1]))
@@ -382,7 +387,7 @@ func (p *douban) page(ctx context.Context, u, id string) (*model.Candidate, erro
 				c.Publisher = strPtr(v)
 			case "副标题":
 				c.Subtitle = strPtr(v)
-			case "出版年":
+			case "出版年", "出版时间": // the page says 出版时间 since 2026
 				c.PublishedDate = strPtr(normDate(v))
 			case "ISBN":
 				c.ISBN = strPtr(v)

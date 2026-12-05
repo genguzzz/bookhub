@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-# Expo web app e2e against the real Go server (via Metro's dev proxy on :8081): scripts/dev.sh up --app first.
+# Expo web app e2e against the real Go server (via Metro's dev proxy): scripts/dev.sh up --app first. Usage: scripts/e2e/app.py [http://127.0.0.1:8081]
 # Needs Python Playwright with its Chromium; screenshots go to $BOOKHUB_SHOTS (default /tmp/bookhub-shots).
 import json, sys, urllib.request, urllib.parse, os
 from playwright.sync_api import sync_playwright
-APP = "http://127.0.0.1:8081"
+APP = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8081"  # Metro also proxies /api to the server
 SHOT = os.environ.get("BOOKHUB_SHOTS", "/tmp/bookhub-shots"); os.makedirs(SHOT, exist_ok=True)
 o = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 def api(m, p, b=None, tok=None):
-    r = urllib.request.Request("http://127.0.0.1:8090"+p, data=json.dumps(b).encode() if b is not None else None, method=m, headers={"content-type":"application/json", **({"authorization":"Bearer "+tok} if tok else {})})
+    r = urllib.request.Request(APP+p, data=json.dumps(b).encode() if b is not None else None, method=m, headers={"content-type":"application/json", **({"authorization":"Bearer "+tok} if tok else {})})
     x = o.open(r, timeout=60).read(); return json.loads(x) if x else {}
 T = api("POST", "/api/auth/login", {"username":"admin","password":"bookhub-dev","device":"app-e2e"})["token"]
 for it in api("GET", "/api/sources/sample/search?q="+urllib.parse.quote("桃花"), tok=T)["items"]:

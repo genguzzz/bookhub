@@ -200,6 +200,9 @@ export function createApi(opts: ClientOptions) {
     sourceSections: (id: string) => get<T.ExploreSections>(`/api/sources/${enc(id)}/explore`),
     sourceExplore: (id: string, sectionId: string, page = 1) => get<T.SourcePage>(`/api/sources/${enc(id)}/explore/${enc(sectionId)}`, { page }),
     sourceItem: (id: string, itemId: string) => get<T.SourceDetail>(`/api/sources/${enc(id)}/items/${enc(itemId)}`),
+    /** 找资源: search the download sources for an (index) item; q overrides the default query. */
+    sourceItemFind: (id: string, itemId: string, q?: string) =>
+      get<T.FindResult>(`/api/sources/${enc(id)}/items/${enc(itemId)}/find`, q ? { q } : {}),
     chapterPages: (id: string, itemId: string, chapterId: string) =>
       get<T.ChapterPages>(`/api/sources/${enc(id)}/items/${enc(itemId)}/chapters/${enc(chapterId)}/pages`),
     installScript: (scriptUrl: string) => post<T.SourceInfo>("/api/sources/scripts", { url: scriptUrl }),
@@ -246,6 +249,11 @@ export type Api = ReturnType<typeof createApi>;
  * account) is not queried; clients show it with its action instead. */
 export function searchableSources<S extends { enabled: boolean; caps: { search: boolean }; status: { state: string } }>(list: S[]): S[] {
   return list.filter((s) => s.enabled && s.caps.search && s.status.state !== "needs_setup" && s.status.state !== "disabled");
+}
+
+/** 发现 / 找书 order: recommendation indexes (榜单) first, then the download sources, each in registry order. */
+export function discoverOrder<S extends { caps: { index: boolean } }>(list: S[]): S[] {
+  return [...list.filter((s) => s.caps.index), ...list.filter((s) => !s.caps.index)];
 }
 
 /** Words for book units and series relations, shared by web and app so both say the same thing. */

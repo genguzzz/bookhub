@@ -246,6 +246,16 @@ call("GET", "/api/sources/sample")
 call("GET", "/api/sources/mangadex/explore")
 sc = call("GET", "/api/sources/sample-comic/search?q=") or {"items": []}
 check(sc["items"] and all(i.get("sourceId") == "sample-comic" for i in sc["items"]), "sample-comic: items carry sourceId")
+# 找资源 from a recommendation index (network: 豆瓣读书 subject 2567698 三体): groups = enabled download sources of the kind
+idx = {s["id"] for s in srcs if s["caps"].get("index")}
+check(idx and all(not s["caps"]["download"] for s in srcs if s["id"] in idx), "index sources: caps.index, no download")
+top = call("GET", "/api/sources/douban/explore/top250", timeout=120)
+check(top and top["items"] and top["items"][0].get("rank") == 1 and top["items"][0].get("rating"), "douban top250: rank + rating")
+fr = call("GET", "/api/sources/douban/items/2567698/find", timeout=120)
+if fr:
+    gids = [g["sourceId"] for g in fr["groups"]]
+    check("sample" in gids and not idx & set(gids), "find: groups are the download sources (sample included)")
+    check(fr["query"] == fr["queries"][0] and fr["kind"] == "ebook" and fr["authors"], "find: default query, kind, authors")
 
 
 def download_flow(source_id, query, want_format=None, timeout=600):

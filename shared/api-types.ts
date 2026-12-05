@@ -431,7 +431,9 @@ export interface SourceInfo {
   kind: Kind;
   version: string;
   hosts: string[];
-  caps: { search: boolean; explore: boolean; login: boolean; download: boolean; pages: boolean };
+  /** index: a recommendation index (豆瓣读书, 微信读书, Open Library, Bangumi, AniList) — lists, rankings and details,
+   * no download; its items are found on the download sources with `sourceItemFind` (找资源). */
+  caps: { search: boolean; explore: boolean; login: boolean; download: boolean; pages: boolean; index: boolean };
   filters: SourceFilter[];
   enabled: boolean;
   status: SourceStatus;
@@ -467,6 +469,9 @@ export interface SourceItem {
   inLibrary: { bookId: Id | null; seriesId: Id | null } | null;
   /** BitTorrent sources (prowlarr): swarm and indexer of the result. */
   torrent?: TorrentInfo;
+  /** Index sources: the site's rating (shown as `text`: 「豆瓣 ★ 8.9」「推荐值 93%」) and the place in a ranking. */
+  rating: SourceRating | null;
+  rank: number | null;
 }
 export interface TorrentInfo {
   seeders: number;
@@ -474,6 +479,12 @@ export interface TorrentInfo {
   indexer: string;
   files: number | null;
   publishedAt: Time | null;
+}
+export interface SourceRating {
+  value: number;
+  max: number;
+  count: number | null;
+  text: string;
 }
 export interface SourcePage {
   items: SourceItem[];
@@ -503,6 +514,27 @@ export interface SourceDetail extends SourceItem {
   variants: Variant[];
   chapters: Chapter[];
   extra: { label: string; value: string }[];
+  /** Other names of the work (original, romanized, English); 找资源 offers them as queries. */
+  altTitles: string[];
+}
+/** 找资源: GET /api/sources/{id}/items/{itemId}/find — every enabled download source of the item's kind, searched in
+ * parallel; each group has its first page or its error. */
+export interface FindResult {
+  query: string;
+  /** Suggested queries, the default first (ebooks: 书名 + 作者). */
+  queries: string[];
+  kind: Kind;
+  inLibrary: { bookId: Id | null; seriesId: Id | null } | null;
+  authors: { name: string; personId: Id | null }[];
+  groups: FindGroup[];
+}
+export interface FindGroup {
+  sourceId: string;
+  sourceName: string;
+  items: SourceItem[];
+  total: number | null;
+  hasMore: boolean;
+  error: ApiErrorBody["error"] | null;
 }
 export interface ExploreSections {
   sections: { id: string; title: string }[];

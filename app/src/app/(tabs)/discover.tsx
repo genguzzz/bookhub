@@ -9,9 +9,9 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Cover } from "@/components/Cover";
 import { Chip, ChipRow, EmptyState, ErrorBox, ErrorState, FadeIn, IconButton, MoreFooter, Press, Pull, Segmented, SectionTitle, Sheet, Skeleton, TAB_BAR_SPACE, TabHeader, styles } from "@/components/ui";
-import { SourceCard, SourceItemCard, SourceItemRow, itemHref, runErrorAction } from "@/components/SourceParts";
+import { RankBadge, RatingText, SourceCard, SourceItemCard, SourceItemRow, itemHref, runErrorAction } from "@/components/SourceParts";
 import { api, type ExploreSections, type Kind, type SourceInfo, type SourceItem } from "@/lib/api";
-import { searchableSources } from "@shared/api-client";
+import { discoverOrder, searchableSources } from "@shared/api-client";
 import { useQuery } from "@/lib/query";
 import { usePages } from "@/lib/sourcePages";
 import { setSettings, useSettings } from "@/lib/settings";
@@ -31,9 +31,13 @@ function SourceTile({ item, width = TILE }: { item: SourceItem; width?: number }
   const big = width > 140;
   return (
     <Press onPress={() => router.push(itemHref(item.sourceId, item.id))} label={item.title} style={{ width }}>
-      <Cover url={item.coverUrl} title={item.title} width={width} radius={big ? 6 : 5} />
+      <View>
+        <Cover url={item.coverUrl} title={item.title} width={width} radius={big ? 6 : 5} />
+        {item.rank ? <RankBadge rank={item.rank} /> : null}
+      </View>
       <Text style={{ fontSize: big ? 14 : 13, fontWeight: "500", color: colors.text, marginTop: 7, lineHeight: big ? 19 : 17 }} numberOfLines={2}>{item.title}</Text>
       {item.authors.length ? <Text style={{ fontSize: 12, color: colors.textSoft, marginTop: 2 }} numberOfLines={1}>{item.authors.join("、")}</Text> : null}
+      {item.rating ? <RatingText rating={item.rating} /> : null}
       {big && item.latestChapter ? <Text style={{ fontSize: 12, color: colors.textFaint, marginTop: 1 }} numberOfLines={1}>更新到 {item.latestChapter}</Text> : null}
     </Press>
   );
@@ -190,7 +194,7 @@ function Discover() {
     }
   }
   const sources = useQuery("sources", () => api.sources());
-  const ofKind = (sources.data ?? []).filter((s) => s.kind === kind);
+  const ofKind = discoverOrder((sources.data ?? []).filter((s) => s.kind === kind));
   const searchable = searchableSources(ofKind);
   const browsable = searchable.filter((s) => s.caps.explore);
   const current = browsable.find((s) => s.id === picked[kind]) ?? browsable[0];
@@ -227,7 +231,16 @@ function Discover() {
       </View>
       {sources.error && !sources.data ? <ErrorState code={sources.errorCode} text={sources.error} onRetry={() => void sources.refresh()} /> : null}
       {!q && browsable.length > 1 && current ? (
-        <Segmented value={current.id} onChange={choose} options={browsable.map((s) => ({ value: s.id, label: s.name }))} style={{ marginHorizontal: PAD, marginTop: 14 }} />
+        // 榜单 (recommendation indexes) first, then the download sources' own lists
+        <ChipRow style={{ marginTop: 14 }}>
+          {browsable.map((s, i) => (
+            <View key={s.id} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              {i === 0 && s.caps.index ? <Text style={styles.faint}>榜单</Text> : null}
+              {i > 0 && !s.caps.index && browsable[i - 1].caps.index ? <Text style={[styles.faint, { marginLeft: 6 }]}>下载</Text> : null}
+              <Chip label={s.name} active={s.id === current.id} onPress={() => choose(s.id)} />
+            </View>
+          ))}
+        </ChipRow>
       ) : null}
     </View>
   );

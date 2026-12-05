@@ -54,7 +54,7 @@ func TestRegistryListAndEnabled(t *testing.T) {
 	r := testRegistry(t, store)
 	ctx := context.Background()
 	list := r.List(ctx)
-	want := []string{"zlib", "annas", "libgen", "mangadex", "baozi", "opds", "prowlarr", "prowlarr-comic"}
+	want := []string{"zlib", "annas", "libgen", "mangadex", "baozi", "opds", "prowlarr", "prowlarr-comic", "douban", "weread", "openlibrary", "bangumi", "anilist"}
 	if len(list) != len(want) {
 		t.Fatalf("got %d sources", len(list))
 	}
@@ -76,6 +76,29 @@ func TestRegistryListAndEnabled(t *testing.T) {
 	}
 	if _, err := r.Search(ctx, "nope", model.Query{Q: "x"}); err == nil {
 		t.Error("unknown source accepted")
+	}
+}
+
+// Recommendation indexes declare Caps.Index, never Download, and have no fetcher (docs/SOURCES.md "Indexes").
+func TestIndexSources(t *testing.T) {
+	r := testRegistry(t, newMemStore())
+	n := 0
+	for _, inf := range r.List(context.Background()) {
+		s, _ := r.Get(inf.ID)
+		_, ebook := s.(model.EbookFetcher)
+		_, comic := s.(model.ComicFetcher)
+		_, torrent := s.(model.TorrentFetcher)
+		if inf.Caps.Index {
+			n++
+			if inf.Caps.Download || ebook || comic || !inf.Caps.Explore || !inf.Caps.Search {
+				t.Errorf("index source %s: caps %+v fetcher %v/%v", inf.ID, inf.Caps, ebook, comic)
+			}
+		} else if inf.Caps.Download && !ebook && !comic && !torrent {
+			t.Errorf("download source %s has no fetcher", inf.ID)
+		}
+	}
+	if n != 5 {
+		t.Errorf("%d index sources", n)
 	}
 }
 

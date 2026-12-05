@@ -1,0 +1,166 @@
+{
+ "start": 0,
+ "count": 3,
+ "total": 250,
+ "subject_collection_items": [
+  {
+   "description": "都云作者痴，谁解其中味？",
+   "is_new": false,
+   "rank": 1,
+   "rank_value": 1,
+   "tags": [],
+   "book_subtitle": "",
+   "buy_more_uri": "douban://douban.com/book/1007305/vendors_douban",
+   "card_subtitle": "(清)曹雪芹 (清)无名氏 / 1982 / 人民文学出版社",
+   "color_scheme": {
+    "_base_color": [
+     0.01912568306010931,
+     0.3019801980198019,
+     0.792156862745098
+    ],
+    "_avg_color": [
+     0.0146198830409357,
+     0.29381443298969073,
+     0.7607843137254902
+    ],
+    "primary_color_light": "a57973",
+    "primary_color_dark": "7f5d58",
+    "secondary_color": "f9f5f4",
+    "is_dark": true
+   },
+   "controversy_reason": "",
+   "cover_url": "https://img3.doubanio.com/view/subject/l/public/s1070959.jpg",
+   "has_ebook": true,
+   "has_online_read": true,
+   "id": "1007305",
+   "is_released": true,
+   "is_show": false,
+   "min_sale_price": "¥23.8",
+   "null_rating_reason": "",
+   "onsale": true,
+   "other_versions_count": 257,
+   "pic": {
+    "large": "https://img3.doubanio.com/view/subject/l/public/s1070959.jpg",
+    "normal": "https://img3.doubanio.com/view/subject/m/public/s1070959.jpg"
+   },
+   "rating": {
+    "count": 472440,
+    "max": 10,
+    "star_count": 5.0,
+    "value": 9.7
+   },
+   "sharing_url": "https://www.douban.com/doubanapp/dispatch/book/1007305",
+   "subtype": "book",
+   "title": "红楼梦",
+   "type": "book",
+   "uri": "douban://douban.com/book/1007305",
+   "url": "https://book.douban.com/subject/1007305/"
+  },
+  {
+   "description": "生的苦难与伟大",
+   "is_new": false,
+   "rank": 2,
+   "rank_value": 2,
+   "tags": [],
+   "book_subtitle": "",
+   "buy_more_uri": "douban://douban.com/book/4913064/vendors_douban",
+   "card_subtitle": "余华 / 2012 / 作家出版社",
+   "color_scheme": {
+    "_base_color": [
+     0.0,
+     0.0,
+     0.01568627450980392
+    ],
+    "_avg_color": [
+     0.0,
+     0.25,
+     0.01568627450980392
+    ],
+    "primary_color_light": "727272",
+    "primary_color_dark": "4c4c4c",
+    "secondary_color": "f9f4f4",
+    "is_dark": true
+   },
+   "controversy_reason": "",
+   "cover_url": "https://img9.doubanio.com/view/subject/l/public/s29869926.jpg",
+   "has_ebook": true,
+   "has_online_read": true,
+   "id": "4913064",
+   "is_released": true,
+   "is_show": false,
+   "min_sale_price": "¥39.8",
+   "null_rating_reason": "",
+   "onsale": true,
+   "other_versions_count": 32,
+   "pic": {
+    "large": "https://img9.doubanio.com/view/subject/l/public/s29869926.jpg",
+    "normal": "https://img9.doubanio.com/view/subject/m/public/s29869926.jpg"
+   },
+   "rating": {
+    "count": 931851,
+    "max": 10,
+    "star_count": 4.5,
+    "value": 9.4
+   },
+   "sharing_url": "https://www.douban.com/doubanapp/dispatch/book/4913064",
+   "subtype": "book",
+   "title": "活着",
+   "type": "book",
+   "uri": "douban://douban.com/book/4913064",
+   "url": "https://book.douban.com/subject/4913064/"
+  },
+  {
+   "description": "从9¾站台开始的旅程",
+   "is_new": false,
+   "rank": 3,
+   "rank_value": 3,
+   "tags": [],
+   "book_subtitle": "",
+   "buy_more_uri": "",
+   "card_subtitle": "[英] J·K·罗琳 / 2008 / 人民文学出版社",
+   "color_scheme": {
+    "_base_color": [
+     0.05031446540880504,
+     0.41732283464566927,
+     0.4980392156862745
+    ],
+    "_avg_color": [
+     0.04716981132075473,
+     0.363013698630137,
+     0.5725490196078431
+    ],
+    "primary_color_light": "a57560",
+    "primary_color_dark": "7f5a4a",
+    "secondary_color": "f9f6f4",
+    "is_dark": true
+   },
+   "controversy_reason": "",
+   "cover_url": "https://img9.doubanio.com/view/subject/l/public/s29101586.jpg",
+   "has_ebook": true,
+   "has_online_read": true,
+   "id": "24531956",
+   "is_released": true,
+   "is_show": false,
+   "min_sale_price": "",
+   "null_rating_reason": "",
+   "onsale": false,
+   "other_versions_count": 22,
+   "pic": {
+    "large": "https://img9.doubanio.com/view/subject/l/public/s29101586.jpg",
+    "normal": "https://img9.doubanio.com/view/subject/m/public/s29101586.jpg"
+   },
+   "rating": {
+    "count": 143001,
+    "max": 10,
+    "star_count": 5.0,
+    "value": 9.7
+   },
+   "sharing_url": "https://www.douban.com/doubanapp/dispatch/book/24531956",
+   "subtype": "book",
+   "title": "哈利·波特",
+   "type": "book",
+   "uri": "douban://douban.com/book/24531956",
+   "url": "https://book.douban.com/subject/24531956/"
+  }
+ ]
+}

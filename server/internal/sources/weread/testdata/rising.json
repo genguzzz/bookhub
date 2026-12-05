@@ -1,0 +1,238 @@
+{
+ "synckey": 1796478020,
+ "totalCount": 38,
+ "hasMore": 1,
+ "books": [
+  {
+   "bestMark": "",
+   "riseCount": 0,
+   "searchIdx": 1,
+   "bookInfo": {
+    "isVerticalLayout": 0,
+    "newRating": 870,
+    "free": 0,
+    "mcardDiscount": 0,
+    "translator": "蒋旭峰 王丽萍",
+    "format": "epub",
+    "originalPrice": 0,
+    "hideUpdateTime": false,
+    "bookId": "277545",
+    "deepLink": "https://weread.qq.com/book-detail?type=1&v=0ef32320543c290efcb91aa",
+    "categories": [
+     {
+      "categoryId": 1100000,
+      "subCategoryId": 1100004,
+      "categoryType": 0,
+      "title": "经济理财-商业"
+     },
+     {
+      "categoryId": 500000,
+      "subCategoryId": 500001,
+      "categoryType": 0,
+      "title": "人物传记-财经人物"
+     }
+    ],
+    "finished": 1,
+    "isTraditionalChinese": false,
+    "isEPUBComics": 0,
+    "price": 35.4,
+    "centPrice": 3540,
+    "publishTime": "2013-10-01 00:00:00",
+    "soldout": 0,
+    "payType": 1048577,
+    "lastChapterIdx": 28,
+    "inStoreBookId": "",
+    "blockSaveImg": 0,
+    "type": 0,
+    "maxFreeChapter": 9,
+    "bookStatus": 1,
+    "listenCount": 4,
+    "webBookControl": 0,
+    "readerLink": "https://weread.qq.com/web/reader/0ef32320543c290efcb91aa",
+    "author": "罗杰·洛温斯坦",
+    "category": "经济理财-商业",
+    "maxFreeInfo": {
+     "maxFreeChapterIdx": 9,
+     "maxFreeChapterUid": 34,
+     "maxFreeChapterRatio": 90
+    },
+    "ispub": 1,
+    "cpid": 4525313,
+    "copyrightChapterUids": [
+     27
+    ],
+    "isShowTTS": 1,
+    "version": 898108176,
+    "intro": "《巴菲特传》（纪念版）是有关沃伦·巴菲特值得一看的传记。巴非特是美国伟大的资本家、成功的投资人，与比尔盖茨比肩的世界富豪。所有投资人都可以读巴菲特。本书既有投资者对这一行业的通晓，又具备一个记者的客观视角，堪称巴菲特传记中的经典著作。《巴菲特传》作为“中信十年人物经典”丛书系列作品之一，是一部真实、经典的优秀财经类人物传记。",
+    "isAutoDownload": 1,
+    "newRatingDetail": {
+     "title": "好评如潮"
+    },
+    "payingStatus": 2,
+    "hasLecture": 1,
+    "extra_type": 5,
+    "paperBook": {
+     "skuId": "11319428"
+    },
+    "language": "zh",
+    "selfProduceIncentive": false,
+    "title": "巴菲特传（纪念版）",
+    "cover": "https://cdn.weread.qq.com/weread/cover/88/yuewen_277545/t6_yuewen_2775451694773325.jpg",
+    "newRatingCount": 860
+   },
+   "hints": "1000|41010||0_1796478020069|RBQUawAAAAADBa1F",
+   "readingCount": 2664,
+   "type": 0
+  },
+  {
+   "type": 0,
+   "bestMark": "",
+   "riseCount": 0,
+   "searchIdx": 2,
+   "bookInfo": {
+    "translator": "靳婷婷",
+    "price": 41.3,
+    "originalPrice": 0,
+    "intro": "一本在瑞典像圣经一样被抄录的书；\n连续三年瑞典国民畅销书No.1，韩国、芬兰年度最佳图书；\n知名学者成庆、史经鹏、阿迪亚香缇，强烈推荐；\n版权售至34个国家和地区，感动万千读者；\n让我们在渺小中活出伟大与舒畅；\n隐居山林的经济学家，最动人的生命体悟。\n这一次，让我毫无保留的，给你看看我的心。\n2022年1月，经济学家比约恩•纳提科•林德布劳的辞世，让全瑞典人落泪哀悼。\n《我可能错了》是比约恩人生的最后一本书，在2020年一出版就造成轰动，在多国成为畅销书冠军。\n在这本读者给与“一辈子的床头书”“每一页都想要划重点”等好评如潮的书中，并不是关于宗教，也不是要告诉你如何过生活，更不是要你接受一套新的信仰。它是想帮助你活得更愉快、更自由，并以更清晰明智的方式与自己的思想和情感连结。\n本书荣获：\n2020年，荣获瑞典 Adlibris书店年度最佳非虚构著作、Storytel 大奖年度最佳非虚构著作\n2021年，有声书荣获瑞典“年度之声”大奖\n2022年，荣获芬兰“年度最佳图书”（非虚构类）、韩国 YES24“年度最佳图书”\n2023年，荣获韩国Bookseed“年度最佳图书”、中国台湾博客来“年度选书”",
+    "maxFreeChapter": 8,
+    "cpid": 1765053,
+    "publishTime": "2024-12-04 00:00:00",
+    "author": "[瑞典]比约恩·纳提科·林德布劳   [瑞典]卡罗琳·班克勒   [瑞典]纳维德·莫迪里",
+    "format": "epub",
+    "payingStatus": 2,
+    "copyrightChapterUids": [
+     2
+    ],
+    "isVerticalLayout": 0,
+    "isShowTTS": 1,
+    "newRating": 883,
+    "title": "我可能错了",
+    "payType": 1048577,
+    "categories": [
+     {
+      "categoryId": 1000000,
+      "subCategoryId": 1000004,
+      "categoryType": 0,
+      "title": "个人成长-人生哲学"
+     }
+    ],
+    "lastChapterIdx": 46,
+    "paperBook": {
+     "skuId": ""
+    },
+    "selfProduceIncentive": false,
+    "category": "个人成长-人生哲学",
+    "maxFreeInfo": {
+     "maxFreeChapterIdx": 8,
+     "maxFreeChapterUid": 8,
+     "maxFreeChapterRatio": 27
+    },
+    "extra_type": 5,
+    "language": "zh-wr",
+    "isAutoDownload": 1,
+    "deepLink": "https://weread.qq.com/book-detail?type=1&v=253321f0813ab96fcg010512",
+    "version": 372172777,
+    "isEPUBComics": 0,
+    "newRatingDetail": {
+     "title": "好评如潮"
+    },
+    "readerLink": "https://weread.qq.com/web/reader/253321f0813ab96fcg010512",
+    "bookStatus": 1,
+    "centPrice": 4130,
+    "free": 0,
+    "blockSaveImg": 0,
+    "type": 0,
+    "hasLecture": 0,
+    "finished": 1,
+    "mcardDiscount": 0,
+    "ispub": 1,
+    "webBookControl": 0,
+    "bookId": "3300124120",
+    "cover": "https://cdn.weread.qq.com/weread/cover/33/cpplatform_1nscs4hhy5vkvnimbcehf1/t6_cpplatform_1nscs4hhy5vkvnimbcehf11733378904.jpg",
+    "soldout": 0,
+    "inStoreBookId": "",
+    "isTraditionalChinese": false,
+    "hideUpdateTime": false,
+    "newRatingCount": 2926
+   },
+   "hints": "1000|41010||0_1796478020069|RBQUawAAAAADBa1F",
+   "readingCount": 5141
+  },
+  {
+   "searchIdx": 3,
+   "bookInfo": {
+    "intro": "本书是荣获第十一届文津图书、2015中国好书奖作品《癌症真相：医生也在读》的全新修订版。\r\n作者是著名科普作家，现任北京大学药学院客座教授的李治中（菠萝）。\r\n本书中作者用通俗的语言，多角度解读癌症真相。从科学原理到个人体验，从历史经验到最新前沿，解读癌症核心问题，介绍癌症新型疗法，揭秘有害传言，专门介绍儿童癌症、女性癌症知识，帮助读者理性面对癌症，看懂癌症。新版由作者重新审核，并特别新增3万字内容。\r\n这是一本让读者能轻松读懂，看清癌症真相，在预防与治疗癌症的路上，不再焦虑和恐慌的癌症科普书。",
+    "isShowTTS": 1,
+    "isAutoDownload": 1,
+    "newRating": 952,
+    "author": "李治中",
+    "type": 0,
+    "lastChapterIdx": 69,
+    "language": "zh-wr",
+    "isEPUBComics": 0,
+    "newRatingDetail": {
+     "title": "神作潜力"
+    },
+    "deepLink": "https://weread.qq.com/book-detail?type=1&v=22d32b20813ab9625g013449",
+    "category": "医学健康-健康",
+    "bookStatus": 1,
+    "payType": 1048577,
+    "categories": [
+     {
+      "title": "医学健康-健康",
+      "categoryId": 2100000,
+      "subCategoryId": 2100001,
+      "categoryType": 0
+     }
+    ],
+    "finished": 1,
+    "inStoreBookId": "",
+    "webBookControl": 0,
+    "title": "癌症真相：医生也在读（新增订版）",
+    "price": 49.8,
+    "mcardDiscount": 0,
+    "extra_type": 7,
+    "paperBook": {
+     "skuId": ""
+    },
+    "copyrightChapterUids": [
+     2
+    ],
+    "originalPrice": 0,
+    "payingStatus": 2,
+    "isVerticalLayout": 0,
+    "selfProduceIncentive": false,
+    "readerLink": "https://weread.qq.com/web/reader/22d32b20813ab9625g013449",
+    "maxFreeChapter": 13,
+    "centPrice": 4980,
+    "hasLecture": 0,
+    "maxFreeInfo": {
+     "maxFreeChapterIdx": 13,
+     "maxFreeChapterUid": 13,
+     "maxFreeChapterRatio": 67
+    },
+    "isTraditionalChinese": false,
+    "hideUpdateTime": false,
+    "cover": "https://cdn.weread.qq.com/weread/cover/81/cpplatform_m95lf9zwee8rm2h2s3uwbn/t6_cpplatform_m95lf9zwee8rm2h2s3uwbn1732176974.jpg",
+    "version": 1278960475,
+    "newRatingCount": 1005,
+    "soldout": 0,
+    "free": 0,
+    "ispub": 1,
+    "cpid": -3319053,
+    "publishTime": "2024-11-01 00:00:00",
+    "blockSaveImg": 0,
+    "bookId": "3300121973",
+    "format": "epub"
+   },
+   "hints": "1000|41010||0_1796478020069|RBQUawAAAAADBa1F",
+   "readingCount": 1650,
+   "type": 0,
+   "bestMark": "",
+   "riseCount": 0
+  }
+ ],
+ "uiInfo": {
+  "styleType": "displayNewRating"
+ }
+}

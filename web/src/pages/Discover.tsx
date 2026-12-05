@@ -105,7 +105,7 @@ function SourceView({ s, q }: { s: SourceInfo; q: string }) {
           </Link>
         </div>
       ) : null}
-      {q ? <SourceResults sourceId={s.id} s={search} /> : s.caps.explore ? <Explore s={s} /> : <Empty icon="search" title={`在「${s.name}」里找书`} body="输入书名、作者或 ISBN 搜索。" />}
+      {q ? <SourceResults sourceId={s.id} s={search} /> : s.caps.explore ? <Explore key={s.id} s={s} /> : <Empty icon="search" title={`在「${s.name}」里找书`} body="输入书名、作者或 ISBN 搜索。" />}
     </>
   );
 }

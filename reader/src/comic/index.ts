@@ -20,6 +20,9 @@ interface Rect {
 const DEFAULT_RATIO = 1.42; // height / width before a page is loaded
 const DOUBLE_TAP = 280;
 
+
+/** A 1×1 transparent GIF: the src of a page image while its page is still rendering. */
+const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 export class ComicEngine implements Engine {
   readonly kind = "comic" as const;
   private src!: PageSource;
@@ -239,16 +242,19 @@ export class ComicEngine implements Engine {
         img = document.createElement("img");
         img.dataset.i = String(rect.i);
         img.draggable = false;
-        img.alt = `第 ${rect.i + 1} 页`;
         this.spread.append(img);
       }
       Object.assign(img.style, { left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px` });
       const done = this.done.get(rect.i);
       if (done) {
         if (img.src !== done.url) img.src = done.url;
+        img.alt = `第 ${rect.i + 1} 页`;
         img.classList.remove("loading");
       } else {
-        img.removeAttribute("src");
+        // not rendered yet: a transparent placeholder, not a missing src — browsers draw an img without src as a
+        // broken image (icon, alt text, border) over the shimmer skeleton
+        img.src = BLANK;
+        img.alt = "";
         img.classList.add("loading");
         const want = this.vi;
         this.page(rect.i).then(

@@ -26,8 +26,12 @@ const keyOf = (fn: unknown, deps: unknown[]) => {
 
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): Loaded<T> {
   const key = keyOf(fn, deps);
-  const [data, setData] = useState<T | undefined>(() => (key ? (kept.get(key) as T | undefined) : undefined));
-  const [error, setError] = useState<unknown>(null);
+  // data and error are tagged with the arguments they belong to: in the render right after the arguments change
+  // (another source, another id) the previous call's result must not show — a page would act on it (e.g. ask the new
+  // source for the old source's section)
+  const [st, setSt] = useState<{ key: string | null; data: T | undefined; error: unknown }>(() => ({
+    key, data: key ? (kept.get(key) as T | undefined) : undefined, error: null,
+  }));
   const [loading, setLoading] = useState(() => !(key && kept.has(key)));
   const seq = useRef(0);
   const fnRef = useRef(fn);
@@ -42,27 +46,30 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): Loaded<T> {
       const d = await fnRef.current();
       if (my !== seq.current) return;
       if (k) kept.set(k, d);
-      setData(d);
-      setError(null);
+      setSt({ key: k, data: d, error: null });
     } catch (e) {
       if (my !== seq.current) return;
       console.warn("[web] load failed", e);
-      setError(e);
+      setSt((cur) => ({ key: k, data: cur.key === k ? cur.data : undefined, error: e }));
     } finally {
       if (my === seq.current) setLoading(false);
     }
   }, []);
   useEffect(() => {
-    setData(key ? (kept.get(key) as T | undefined) : undefined);
+    setSt({ key, data: key ? (kept.get(key) as T | undefined) : undefined, error: null });
     reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
+  const current = st.key === key;
   return {
-    data, error, loading, reload,
-    set: (f) => setData((d) => {
-      const n = f(d);
+    data: current ? st.data : key ? (kept.get(key) as T | undefined) : undefined,
+    error: current ? st.error : null,
+    loading: current ? loading : !(key && kept.has(key)),
+    reload,
+    set: (f) => setSt((cur) => {
+      const n = f(cur.key === keyRef.current ? cur.data : undefined);
       if (keyRef.current) kept.set(keyRef.current, n);
-      return n;
+      return { key: keyRef.current, data: n, error: cur.error };
     }),
   };
 }

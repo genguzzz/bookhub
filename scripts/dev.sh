@@ -6,7 +6,8 @@
 #   scripts/dev.sh status                            what is running, on which port
 #   scripts/dev.sh reset                             stop, delete the dev database/covers/cache/staging, rebuild data/sample
 #
-# Ports: server 8090 (serves API + built web + reader), web dev server 5173 (--web), Expo web 8081 (--app).
+# Ports: server 8090 (serves API + built web + reader), web dev server 5173 (--web), Expo web 8081 (--app);
+# override with BOOKHUB_DEV_PORT, BOOKHUB_DEV_WEB_PORT, BOOKHUB_DEV_APP_PORT (and BOOKHUB_DATA_DIR) to run several stacks.
 # Data: data/ (gitignored): bookhub.db, covers, cache, inbox, and data/sample from scripts/sample-library.sh.
 # Seed (first run only): admin user + the two sample libraries. Credentials: BOOKHUB_DEV_USER / BOOKHUB_DEV_PASSWORD
 # (default admin / bookhub-dev — a local test account, never used anywhere else).
@@ -19,8 +20,8 @@ DATA="${BOOKHUB_DATA_DIR:-$ROOT/data}"
 RUN="$DATA/dev-run"                      # pid files + logs
 BIN="$RUN/bookhub"
 PORT="${BOOKHUB_DEV_PORT:-8090}"
-WEB_PORT=5173
-APP_PORT=8081
+WEB_PORT="${BOOKHUB_DEV_WEB_PORT:-5173}"
+APP_PORT="${BOOKHUB_DEV_APP_PORT:-8081}"
 USER_NAME="${BOOKHUB_DEV_USER:-admin}"
 USER_PASS="${BOOKHUB_DEV_PASSWORD:-bookhub-dev}"
 GO="${GO:-/usr/local/go/bin/go}"

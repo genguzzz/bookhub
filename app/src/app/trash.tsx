@@ -1,11 +1,12 @@
 // 回收站: books moved out of the library; restore, or (admin) delete for good.
 import { FlatList, View } from "react-native";
 import { BookRow } from "@/components/BookCards";
-import { EmptyState, ErrorBox, IconButton, MoreFooter, PillButton, Pull, Screen, Skeleton, TopBar, confirm, toast, toastError } from "@/components/ui";
+import { EmptyState, ErrorBox, IconButton, MoreFooter, PillButton, Pull, Screen, TopBar, confirm, toast, toastError } from "@/components/ui"
 import { api } from "@/lib/api";
 import { invalidate, usePaged } from "@/lib/query";
 import { useSettings } from "@/lib/settings";
 import { colors } from "@/lib/theme";
+import { CoverRowsSkeleton } from "@/components/Skeletons";
 
 export default function Trash() {
   const admin = useSettings((s) => s.userRole === "admin");
@@ -43,7 +44,7 @@ export default function Trash() {
         ListHeaderComponent={
           <>
             {q.error && !q.hasData ? <ErrorBox style={{ margin: 0 }} text={q.error} onRetry={() => void q.refresh()} /> : null}
-            {!q.hasData && !q.error ? <View style={{ gap: 10 }}>{[0, 1, 2].map((i) => <Skeleton key={i} width="100%" height={70} />)}</View> : null}
+            {!q.hasData && !q.error ? <CoverRowsSkeleton n={3} /> : null}
           </>
         }
         ListEmptyComponent={q.hasData ? <EmptyState icon="trash-outline" text="回收站是空的" /> : undefined}

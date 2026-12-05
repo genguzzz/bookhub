@@ -6,7 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import { Cover } from "@/components/Cover";
 import { TaskCard } from "@/components/TaskCard";
-import { Card, Chip, ChipRow, EmptyState, ErrorBox, FadeIn, IconButton, PillButton, Pull, Segmented, Sheet, Skeleton, TAB_BAR_SPACE, TabHeader, Tag, confirm, styles, toast, toastError } from "@/components/ui";
+import { Card, Chip, ChipRow, EmptyState, ErrorBox, FadeIn, IconButton, PillButton, Pull, Segmented, Sheet, TAB_BAR_SPACE, TabHeader, Tag, confirm, styles, toast, toastError } from "@/components/ui"
 import { api, type IngestItem } from "@/lib/api";
 import { invalidate, mutate, useQuery } from "@/lib/query";
 import { isActive, reloadTasks, upsertTask, useIngestPending, useTasks } from "@/lib/tasks";
@@ -15,6 +15,7 @@ import { size } from "@/lib/format";
 import { colors, radius } from "@/lib/theme";
 import { logger } from "@/lib/log";
 import { signedInOnly } from "@/components/SignedOut";
+import { IngestCardsSkeleton, TaskCardsSkeleton } from "@/components/Skeletons";
 
 const log = logger("ingest");
 type View_ = "active" | "recent" | "ingest";
@@ -201,7 +202,7 @@ function Tasks() {
         {view !== "ingest" ? (
           <>
             {state === "error" ? <ErrorBox style={{ margin: 0, marginBottom: 12 }} text={error ?? "未能加载任务"} onRetry={() => void reloadTasks()} /> : null}
-            {state === "loading" ? <View style={{ gap: 12 }}>{[0, 1].map((i) => <Skeleton key={i} width="100%" height={120} />)}</View> : null}
+            {state === "loading" ? <TaskCardsSkeleton n={2} /> : null}
             {state === "ok" && list.length === 0 ? (
               <EmptyState
                 icon={view === "active" ? "cloud-done-outline" : "time-outline"}
@@ -214,7 +215,7 @@ function Tasks() {
         ) : (
           <>
             {ingest.error && !ingest.data ? <ErrorBox style={{ margin: 0 }} text={ingest.error} onRetry={() => void ingest.refresh()} /> : null}
-            {!ingest.data && !ingest.error ? <View style={{ gap: 12 }}>{[0, 1].map((i) => <Skeleton key={i} width="100%" height={130} />)}</View> : null}
+            {!ingest.data && !ingest.error ? <IngestCardsSkeleton /> : null}
             {ingest.data?.length === 0 ? (
               <EmptyState icon="file-tray-outline" text="没有等待入库的文件。关闭了「直接入库」的下载、上传的文件和收件夹里的文件会先放在这里。" action={<PillButton small icon="cloud-upload-outline" label="上传文件" onPress={() => void upload()} />} />
             ) : null}

@@ -5,10 +5,11 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { Chip, ChipRow, ErrorBox, Press, Skeleton, styles } from "./ui";
+import { Chip, ChipRow, ErrorBox, Press, styles } from "./ui"
 import { SourceItemRow, runErrorAction } from "./SourceParts";
 import type { ErrorAction, FindGroup, FindResult } from "@/lib/api";
 import { colors, fonts, radius } from "@/lib/theme";
+import { Bone } from "./Skeletons";
 
 const PREVIEW = 4;
 
@@ -53,8 +54,8 @@ export function FindSection({ sourceId, find, onQuery }: { sourceId: string; fin
           <Text style={styles.faint}>正在各下载来源里搜索…</Text>
           {[0, 1].map((i) => (
             <View key={i} style={{ flexDirection: "row", gap: 12 }}>
-              <Skeleton width={56} height={84} />
-              <View style={{ flex: 1, gap: 8, paddingTop: 4 }}><Skeleton width="70%" height={15} /><Skeleton width="45%" height={12} /></View>
+              <Bone width={56} height={84} />
+              <View style={{ flex: 1, gap: 8, paddingTop: 4 }}><Bone width="70%" height={15} /><Bone width="45%" height={12} /></View>
             </View>
           ))}
         </View>

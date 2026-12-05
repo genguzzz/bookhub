@@ -22,7 +22,7 @@ def step(name, fn):
         fails.append(name); print("FAIL", name, str(e).splitlines()[0][:200], flush=True)
         pg.screenshot(path=f"{SHOT}/app-fail-{len(fails)}.png")
 with sync_playwright() as pw:
-    br = pw.chromium.launch(args=["--no-proxy-server"])
+    br = pw.chromium.launch(args=["--no-proxy-server","--disable-dev-shm-usage"])
     pg = br.new_page(viewport={"width": 393, "height": 852}, device_scale_factor=2)
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.on("console", lambda m: m.type == "error" and errs.append(m.text[:200]))

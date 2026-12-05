@@ -8,7 +8,7 @@ import { ActivityIndicator, FlatList, Pressable, ScrollView, Text, TextInput, us
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Cover } from "@/components/Cover";
-import { Chip, ChipRow, EmptyState, ErrorBox, ErrorState, FadeIn, IconButton, MoreFooter, Press, Pull, Segmented, SectionTitle, Sheet, Skeleton, TAB_BAR_SPACE, TabHeader, styles } from "@/components/ui";
+import { Chip, ChipRow, EmptyState, ErrorBox, ErrorState, FadeIn, IconButton, MoreFooter, Press, Pull, Segmented, SectionTitle, Sheet, TAB_BAR_SPACE, TabHeader, styles } from "@/components/ui"
 import { RankBadge, RatingText, SourceCard, SourceItemCard, SourceItemRow, itemHref, runErrorAction } from "@/components/SourceParts";
 import { api, type ExploreSections, type Kind, type SourceInfo, type SourceItem } from "@/lib/api";
 import { discoverOrder, searchableSources } from "@shared/api-client";
@@ -17,6 +17,7 @@ import { usePages } from "@/lib/sourcePages";
 import { setSettings, useSettings } from "@/lib/settings";
 import { colors, radius } from "@/lib/theme";
 import { signedInOnly } from "@/components/SignedOut";
+import { Bone } from "@/components/Skeletons";
 
 const PREVIEW = 5;
 const TILE = 104;
@@ -48,8 +49,8 @@ function ShelfSkeleton() {
     <View style={{ flexDirection: "row", gap: 14 }}>
       {[0, 1, 2, 3].map((i) => (
         <View key={i} style={{ gap: 7 }}>
-          <Skeleton width={TILE} height={TILE * 1.5} />
-          <Skeleton width={TILE * 0.8} height={12} />
+          <Bone width={TILE} height={TILE * 1.5} />
+          <Bone width={TILE * 0.8} height={12} />
         </View>
       ))}
     </View>
@@ -83,7 +84,7 @@ function Shelves({ src }: { src: SourceInfo }) {
   const sections = useSections(src);
   if (sections.error && !sections.data)
     return <ErrorState style={{ paddingTop: 48 }} code={sections.errorCode} text={sections.error} action={sections.errorAction} onAction={(a) => void runErrorAction(a, { sourceId: src.id, retry: sections.refresh })} onRetry={() => void sections.refresh()} />;
-  if (!sections.data) return <View style={{ marginTop: 28, gap: 14 }}><Skeleton width={90} height={20} /><ShelfSkeleton /></View>;
+  if (!sections.data) return <View style={{ marginTop: 28, gap: 14 }}><Bone width={90} height={20} /><ShelfSkeleton /></View>;
   if (!sections.data.sections.length) return <EmptyState icon="sparkles-outline" text={`${src.name}没有推荐列表，可以直接搜索`} />;
   return <>{sections.data.sections.map((s) => <Shelf key={s.id} src={src} section={s} />)}</>;
 }
@@ -121,7 +122,7 @@ function Feed({ src, header }: { src: SourceInfo; header: ReactElement }) {
           <View style={{ height: 14 }} />
           {list.loading && !list.items.length ? (
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: GAP, paddingHorizontal: PAD }}>
-              {[0, 1, 2, 3].map((i) => <View key={i} style={{ gap: 8 }}><Skeleton width={tile} height={tile * 1.5} /><Skeleton width={tile * 0.7} height={13} /></View>)}
+              {[0, 1, 2, 3].map((i) => <View key={i} style={{ gap: 8 }}><Bone width={tile} height={tile * 1.5} /><Bone width={tile * 0.7} height={13} /></View>)}
             </View>
           ) : null}
         </>
@@ -159,8 +160,8 @@ function SourceResults({ s, q, grid }: { s: SourceInfo; q: string; grid: boolean
         <View style={{ gap: 10, marginTop: 6 }}>
           {[0, 1].map((i) => (
             <View key={i} style={{ flexDirection: "row", gap: 12 }}>
-              <Skeleton width={56} height={84} />
-              <View style={{ flex: 1, gap: 8, paddingTop: 4 }}><Skeleton width="70%" height={15} /><Skeleton width="45%" height={12} /></View>
+              <Bone width={56} height={84} />
+              <View style={{ flex: 1, gap: 8, paddingTop: 4 }}><Bone width="70%" height={15} /><Bone width="45%" height={12} /></View>
             </View>
           ))}
         </View>

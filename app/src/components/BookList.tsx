@@ -1,41 +1,31 @@
-// Paged book list (grid of covers or rows, per Settings → layout) used by library, collection and person
-// pages. Loads more as the user nears the end; skeleton while the first page loads.
+// Paged lists of covers or rows (per Settings → layout): BookList over books (GET /api/books) and WorkList over
+// works (GET /api/works: a series is one entry, so a comic never shows as its chapters). Loads more as the user
+// nears the end; the skeleton while the first page loads has the same grid / rows as the loaded list.
 import type { ReactElement } from "react";
 import { FlatList, useWindowDimensions, View } from "react-native";
-import { BookRow, BookTile, gridColumns } from "./BookCards";
-import { EmptyState, ErrorState, MoreFooter, Pull, Skeleton } from "./ui";
-import type { BookSummary } from "@/lib/api";
+import { BookRow, BookTile, ShelfTile, WorkRow, gridColumns, workKey } from "./BookCards";
+import { CoverRowsSkeleton, ListGridSkeleton } from "./Skeletons";
+import { EmptyState, ErrorState, MoreFooter, Pull, type IconName } from "./ui";
+import type { BookSummary, ShelfItem } from "@/lib/api";
 import { useSettings } from "@/lib/settings";
 import { colors } from "@/lib/theme";
 import type { usePaged } from "@/lib/query";
 
-type PagedBooks = ReturnType<typeof usePaged<BookSummary>>;
+type Paged<T> = ReturnType<typeof usePaged<T>>;
 
-export function GridSkeleton({ width }: { width: number }) {
-  const { cols, gap, tile } = gridColumns(width);
-  return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap, paddingHorizontal: 18, paddingTop: 8 }}>
-      {Array.from({ length: cols * 3 }, (_, i) => (
-        <View key={i} style={{ gap: 6 }}>
-          <Skeleton width={tile} height={tile * 1.5} />
-          <Skeleton width={tile * 0.75} height={12} />
-        </View>
-      ))}
-    </View>
-  );
-}
-
-export function BookList({ q, header, empty, bottom = 40 }: { q: PagedBooks; header?: ReactElement; empty: string; bottom?: number }) {
+function PagedCovers<T>({ q, header, empty, emptyIcon = "book-outline", bottom = 40, layout, keyOf, tile: renderTile, row: renderRow }: {
+  q: Paged<T>; header?: ReactElement; empty: string; emptyIcon?: IconName; bottom?: number; layout?: "grid" | "list";
+  keyOf: (x: T) => string; tile: (x: T, width: number) => ReactElement | null; row: (x: T) => ReactElement | null;
+}) {
   const { width } = useWindowDimensions();
-  const layout = useSettings((s) => s.layout);
-  const inner = width - 36;
-  const { cols, gap, tile } = gridColumns(inner);
-  const grid = layout === "grid";
+  const setting = useSettings((s) => s.layout);
+  const { cols, gap, tile } = gridColumns(width - 36);
+  const grid = (layout ?? setting) === "grid";
   return (
     <FlatList
       key={grid ? `g${cols}` : "list"}
       data={q.items}
-      keyExtractor={(b) => String(b.id)}
+      keyExtractor={keyOf}
       numColumns={grid ? cols : 1}
       columnWrapperStyle={grid ? { gap, paddingHorizontal: 18 } : undefined}
       contentContainerStyle={{ paddingBottom: bottom, gap: grid ? 18 : 0 }}
@@ -43,15 +33,13 @@ export function BookList({ q, header, empty, bottom = 40 }: { q: PagedBooks; hea
         <>
           {header}
           {q.error && !q.hasData ? <ErrorState text={q.error} onRetry={() => void q.refresh()} style={{ paddingTop: 40 }} /> : null}
-          {!q.hasData && !q.error ? <GridSkeleton width={width} /> : null}
-          {q.hasData && q.items.length === 0 ? <EmptyState icon="book-outline" text={empty} /> : null}
+          {!q.hasData && !q.error ? (grid ? <ListGridSkeleton width={width} /> : <View style={{ paddingHorizontal: 18 }}><CoverRowsSkeleton n={6} divider /></View>) : null}
+          {q.hasData && q.items.length === 0 ? <EmptyState icon={emptyIcon} text={empty} /> : null}
         </>
       }
       renderItem={({ item }) =>
-        grid ? <BookTile book={item} width={tile} /> : (
-          <View style={{ paddingHorizontal: 18, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-            <BookRow book={item} />
-          </View>
+        grid ? renderTile(item, tile) : (
+          <View style={{ paddingHorizontal: 18, borderBottomWidth: 1, borderBottomColor: colors.border }}>{renderRow(item)}</View>
         )
       }
       onEndReachedThreshold={0.6}
@@ -63,4 +51,19 @@ export function BookList({ q, header, empty, bottom = 40 }: { q: PagedBooks; hea
       removeClippedSubviews
     />
   );
+}
+
+type ListProps<T> = { q: Paged<T>; header?: ReactElement; empty: string; emptyIcon?: IconName; bottom?: number; layout?: "grid" | "list" };
+
+const bookKey = (b: BookSummary) => String(b.id);
+const bookTile = (b: BookSummary, w: number) => <BookTile book={b} width={w} />;
+const bookRow = (b: BookSummary) => <BookRow book={b} />;
+export function BookList(p: ListProps<BookSummary>) {
+  return <PagedCovers {...p} keyOf={bookKey} tile={bookTile} row={bookRow} />;
+}
+
+const workTile = (it: ShelfItem, w: number) => <ShelfTile item={it} width={w} />;
+const workRow = (it: ShelfItem) => <WorkRow item={it} />;
+export function WorkList(p: ListProps<ShelfItem>) {
+  return <PagedCovers {...p} keyOf={workKey} tile={workTile} row={workRow} />;
 }

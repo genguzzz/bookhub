@@ -13,13 +13,14 @@ import { Cover } from "@/components/Cover";
 import { TaskCard } from "@/components/TaskCard";
 import { RatingText, runErrorAction } from "@/components/SourceParts";
 import { FindSection, InLibraryBar } from "@/components/FindParts";
-import { Chip, ChipRow, ErrorState, FadeIn, PillButton, Press, Screen, Sheet, Skeleton, TopBar, longPressHaptic, styles, toast, toastError } from "@/components/ui";
+import { Chip, ChipRow, ErrorState, FadeIn, PillButton, Press, Screen, Sheet, TopBar, longPressHaptic, styles, toast, toastError } from "@/components/ui"
 import { api, imgSource, type Chapter, type ErrorAction, type FindResult, type SourceDetail, type Variant } from "@/lib/api";
 import { size } from "@/lib/format";
 import { useQuery } from "@/lib/query";
 import { useLastChapter } from "@/lib/readMarks";
 import { isActive, upsertTask, useSourceTasks } from "@/lib/tasks";
 import { colors, fonts, radius } from "@/lib/theme";
+import { Bone } from "@/components/Skeletons";
 
 type Target = { libraryId: number | null; autoImport: boolean };
 
@@ -288,8 +289,8 @@ export default function ItemPage() {
       {q.error && !d ? <ErrorState back code={q.errorCode} text={q.error} action={q.errorAction} onAction={(a) => void runErrorAction(a, { sourceId, retry: q.refresh })} onRetry={() => void q.refresh()} /> : null}
       {!d && !q.error ? (
         <View style={{ flexDirection: "row", gap: 16, paddingHorizontal: 18, paddingTop: 8 }}>
-          <Skeleton width={112} height={168} />
-          <View style={{ flex: 1, gap: 8, justifyContent: "flex-end" }}><Skeleton width="85%" height={22} /><Skeleton width="50%" height={14} /></View>
+          <Bone width={112} height={168} />
+          <View style={{ flex: 1, gap: 8, justifyContent: "flex-end" }}><Bone width="85%" height={22} /><Bone width="50%" height={14} /></View>
         </View>
       ) : null}
       {d ? (

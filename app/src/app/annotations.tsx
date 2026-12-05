@@ -1,11 +1,12 @@
 // 我的笔记: every bookmark, highlight and note across books, newest first (GET /api/annotations).
 import { FlatList, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { EmptyState, ErrorBox, MoreFooter, Press, Pull, Screen, Skeleton, Tag, TopBar, styles } from "@/components/ui";
+import { EmptyState, ErrorBox, MoreFooter, Press, Pull, Screen, Tag, TopBar, styles } from "@/components/ui"
 import { api } from "@/lib/api";
 import { usePaged } from "@/lib/query";
 import { ago } from "@/lib/format";
 import { colors, radius } from "@/lib/theme";
+import { NoteCardsSkeleton } from "@/components/Skeletons";
 
 const KIND = { bookmark: "书签", highlight: "划线", note: "笔记" } as const;
 const COLOR: Record<string, string> = { yellow: "#E8B04B", red: "#E0625A", green: "#5BC08A", blue: "#5B9BE0", purple: "#A479D9" };
@@ -25,7 +26,7 @@ export default function Annotations() {
         ListHeaderComponent={
           <>
             {q.error && !q.hasData ? <ErrorBox style={{ margin: 0 }} text={q.error} onRetry={() => void q.refresh()} /> : null}
-            {!q.hasData && !q.error ? <View style={{ gap: 10 }}>{[0, 1, 2].map((i) => <Skeleton key={i} width="100%" height={90} />)}</View> : null}
+            {!q.hasData && !q.error ? <NoteCardsSkeleton /> : null}
           </>
         }
         ListEmptyComponent={q.hasData ? <EmptyState icon="create-outline" text="还没有笔记。阅读时长按文字可以划线和写笔记。" /> : undefined}

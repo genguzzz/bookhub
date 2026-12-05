@@ -3,9 +3,10 @@
 import { FlatList, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { ShareRow } from "@/components/ShareSheet";
-import { EmptyState, ErrorBox, Pull, Screen, Skeleton, TopBar, styles } from "@/components/ui";
+import { EmptyState, ErrorBox, Pull, Screen, TopBar, styles } from "@/components/ui"
 import { api, type Share } from "@/lib/api";
 import { useQuery } from "@/lib/query";
+import { CardRowsSkeleton } from "@/components/Skeletons";
 
 export default function Shares() {
   const router = useRouter();
@@ -26,7 +27,7 @@ export default function Shares() {
           <>
             <Text style={[styles.faint, { marginBottom: 6 }]}>分享链接不需要登录就能打开，撤销后立即失效。在图书、系列或书单页点「分享」生成新的链接。</Text>
             {q.error && !q.data ? <ErrorBox style={{ margin: 0 }} text={q.error} onRetry={() => void q.refresh()} /> : null}
-            {!q.data && !q.error ? <View style={{ gap: 10 }}>{[0, 1, 2].map((i) => <Skeleton key={i} width="100%" height={56} />)}</View> : null}
+            {!q.data && !q.error ? <CardRowsSkeleton /> : null}
           </>
         }
         ListEmptyComponent={q.data ? <EmptyState icon="share-outline" text="还没有分享" action={<Text style={styles.faint}>在图书、系列或书单页点「分享」。</Text>} /> : undefined}

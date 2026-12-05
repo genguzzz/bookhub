@@ -10,6 +10,7 @@ import { BookCard, Cover, sharedName } from "@/ui/covers";
 import { Icon } from "@/ui/icons";
 import { Button, confirm, Empty, ErrorState, Field, MenuButton, Modal, Toggle } from "@/ui/kit";
 import { toast, toastError } from "@/ui/toast";
+import { ShareDialog } from "@/sharing/ShareDialog";
 
 const LANGS: Record<string, string> = { zh: "中文", "zh-CN": "简体中文", "zh-TW": "繁体中文", en: "英文", ja: "日文", ko: "韩文", fr: "法文", de: "德文" };
 
@@ -22,7 +23,7 @@ export function BookPage() {
   const book = useLoad(() => api.book(bookId), [bookId]);
   useReloadOn(book.reload, (ev) => (ev.type === "library.changed" && ev.bookIds.includes(bookId)) || (ev.type === "progress.updated" && ev.bookId === bookId));
   const series = useLoad(() => (book.data?.series ? api.series(book.data.series.id) : Promise.resolve(null)), [book.data?.series?.id]);
-  const [dialog, setDialog] = useState<null | "edit" | "meta" | "collect">(null);
+  const [dialog, setDialog] = useState<null | "edit" | "meta" | "collect" | "share">(null);
   const [expanded, setExpanded] = useState(false);
   const b = book.data;
 
@@ -128,6 +129,9 @@ export function BookPage() {
             ) : null}
             <Button size="lg" icon="edit" onClick={() => setDialog("edit")}>
               编辑
+            </Button>
+            <Button size="lg" icon="share" onClick={() => setDialog("share")}>
+              分享
             </Button>
             <Button size="lg" icon="wand" onClick={() => setDialog("meta")}>
               刮削
@@ -295,6 +299,7 @@ export function BookPage() {
 
       {dialog === "edit" ? <EditDialog book={b} onClose={() => setDialog(null)} onSaved={(nb) => book.set(() => nb)} /> : null}
       {dialog === "meta" ? <MetadataDialog book={b} onClose={() => setDialog(null)} onApplied={(nb) => book.set(() => nb)} /> : null}
+      {dialog === "share" ? <ShareDialog kind="book" targetId={b.id} title={b.title} onClose={() => setDialog(null)} /> : null}
       {dialog === "collect" ? <CollectDialog book={b} onClose={() => setDialog(null)} onChanged={book.reload} /> : null}
     </>
   );

@@ -94,6 +94,7 @@ export default function RootLayout() {
             <Stack.Screen name="offline" />
             <Stack.Screen name="annotations" />
             <Stack.Screen name="trash" />
+            <Stack.Screen name="shares" />
             <Stack.Screen name="libraries" />
             <Stack.Screen name="account" />
             <Stack.Screen name="storage" />

@@ -218,6 +218,26 @@ if smart:
     call("DELETE", f"/api/collections/{smart['id']}")
 call("GET", "/api/collections")
 
+section("shares")
+if epub:
+    sh = call("POST", "/api/shares", {"kind": "book", "targetId": epub["id"], "expiresIn": 3600, "allowDownload": False, "password": "pw"})
+    if sh:
+        base = f"/api/public/shares/{sh['token']}"
+        call("GET", base, auth=False, expect=(403,))
+        ps = call("GET", base, auth=False, headers={"x-share-password": "pw"})
+        check(ps and ps.get("book") and ps["book"]["files"], "public share has the book and its files")
+        if ps and ps.get("book") and ps["book"]["files"]:
+            f = ps["book"]["files"][0]
+            call("GET", f["url"], raw=True, auth=False, headers={"range": "bytes=0-15"}, expect=(206,))
+            call("GET", f["url"] + "&download=1", raw=True, auth=False, expect=(403,))
+        page, _ = call("GET", f"/s/{sh['token']}", raw=True, auth=False) or (b"", None)
+        check(b'og:title' in page, "share page has Open Graph tags")
+        check(any(x["id"] == sh["id"] for x in call("GET", "/api/shares") or []), "share listed")
+        call("PATCH", f"/api/shares/{sh['id']}", {"expiresIn": 0, "password": ""})
+        call("GET", base, auth=False)
+        call("DELETE", f"/api/shares/{sh['id']}")
+        call("GET", base, auth=False, expect=(410,))
+
 # ---- 5. sources → download → ingest → library → read → progress
 section("sources")
 srcs = call("GET", "/api/sources") or []

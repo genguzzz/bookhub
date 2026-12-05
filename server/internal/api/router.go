@@ -54,7 +54,7 @@ func cors(next http.Handler) http.Handler {
 		h.Set("Access-Control-Expose-Headers", "Content-Range, Content-Length, Accept-Ranges, ETag, Content-Type")
 		if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
 			h.Set("Access-Control-Allow-Methods", "GET, HEAD, POST, PUT, PATCH, DELETE")
-			h.Set("Access-Control-Allow-Headers", "Authorization, Range, Content-Type, If-None-Match")
+			h.Set("Access-Control-Allow-Headers", "Authorization, Range, Content-Type, If-None-Match, X-Share-Password")
 			h.Set("Access-Control-Max-Age", "86400")
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -74,6 +74,12 @@ func (s *Server) Router() http.Handler {
 		r.Post("/auth/setup", s.authSetup)
 		r.Post("/auth/login", s.authLogin)
 		r.Post("/logs", s.logUpload) // works signed out too: a crash can happen before login
+		// share links: the token is the access (docs/API.md "Shares")
+		r.Get("/public/shares/{token}", handle(s.publicShare))
+		r.Get("/public/shares/{token}/books/{bookId}", handle(s.publicShareBook))
+		r.Get("/public/shares/{token}/covers/{coverId}", s.publicShareCover)
+		r.Get("/public/shares/{token}/files/{fileId}", s.publicShareFile)
+		r.Get("/public/shares/{token}/files/{fileId}/pages/{index}", s.publicSharePage)
 
 		r.Group(func(r chi.Router) {
 			r.Use(s.requireAuth)
@@ -139,6 +145,10 @@ func (s *Server) Router() http.Handler {
 			r.Get("/persons", handle(s.persons))
 			r.Get("/persons/{id}", withID("id", s.personGet))
 			r.Get("/tags", handle(s.tags))
+			r.Get("/shares", handle(s.shares))
+			r.Post("/shares", handle(s.shareCreate))
+			r.Patch("/shares/{id}", withID("id", s.sharePatch))
+			r.Delete("/shares/{id}", withID("id", s.shareDelete))
 			r.Get("/genres", handle(s.genres))
 			r.Get("/persons/{id}/photo", s.personPhoto)
 
@@ -211,6 +221,6 @@ func (s *Server) Router() http.Handler {
 	r.Get("/updates/manifest", s.Updates.ServeManifest)
 	r.Handle("/updates/assets/*", http.StripPrefix("/updates/assets", s.Updates.ServeAssets()))
 	r.Handle("/reader/*", http.StripPrefix("/reader", webui.Reader()))
-	r.Handle("/*", webui.SPA())
+	r.Handle("/*", webui.SPA(s.shareHead))
 	return r
 }

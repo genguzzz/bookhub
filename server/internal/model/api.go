@@ -291,3 +291,86 @@ type IngestItem struct {
 	Message     *string        `json:"message"`
 	CreatedAt   time.Time      `json:"createdAt"`
 }
+
+// ---- shares (docs/API.md "Shares") ----
+
+type Share struct {
+	ID            int64      `json:"id"`
+	Token         string     `json:"token"`
+	URL           string     `json:"url"` // the public link, BOOKHUB_BASE_URL + /s/{token}
+	Kind          string     `json:"kind"` // book | collection
+	TargetID      int64      `json:"targetId"`
+	Title         string     `json:"title"`
+	Cover         *CoverRef  `json:"cover"`
+	AllowDownload bool       `json:"allowDownload"`
+	HasPassword   bool       `json:"hasPassword"`
+	ExpiresAt     *time.Time `json:"expiresAt"`
+	Expired       bool       `json:"expired"`
+	Views         int        `json:"views"`
+	LastViewedAt  *time.Time `json:"lastViewedAt"`
+	CreatedAt     time.Time  `json:"createdAt"`
+	CreatedBy     string     `json:"createdBy"`
+}
+
+// PublicShare is what /api/public/shares/{token} gives anyone with the link.
+type PublicShare struct {
+	Token         string            `json:"token"`
+	Kind          string            `json:"kind"`
+	Title         string            `json:"title"`
+	SharedBy      string            `json:"sharedBy"`
+	ExpiresAt     *time.Time        `json:"expiresAt"`
+	AllowDownload bool              `json:"allowDownload"`
+	// Key goes on cover and file URLs (?k=) of a password share, which cannot send headers from <img>/<iframe>.
+	Key        string            `json:"key,omitempty"`
+	Book       *PublicBook       `json:"book,omitempty"`
+	Collection *PublicCollection `json:"collection,omitempty"`
+}
+
+type PublicBook struct {
+	ID               int64        `json:"id"`
+	Kind             Kind         `json:"kind"`
+	Title            string       `json:"title"`
+	Subtitle         *string      `json:"subtitle"`
+	Authors          []string     `json:"authors"`
+	Description      *string      `json:"description"`
+	Publisher        *string      `json:"publisher"`
+	PublishedDate    *string      `json:"publishedDate"`
+	Language         *string      `json:"language"`
+	Series           *string      `json:"series"`
+	Tags             []string     `json:"tags"`
+	Genres           []string     `json:"genres"`
+	Rating           *float64     `json:"rating"`
+	RatingSource     *string      `json:"ratingSource"`
+	CoverURL         *string      `json:"coverUrl"` // public, relative
+	ReadingDirection string       `json:"readingDirection"`
+	Files            []PublicFile `json:"files"`
+}
+
+type PublicFile struct {
+	ID     int64  `json:"id"`
+	Format string `json:"format"`
+	Size   int64  `json:"size"`
+	Engine string `json:"engine"`
+	URL    string `json:"url"` // public, relative (add &download=1 for an attachment)
+	// Pages is a comic file's page list for the reader: count and a URL template with "{index}".
+	Pages *PublicPages `json:"pages,omitempty"`
+}
+
+type PublicPages struct {
+	Count int    `json:"count"`
+	URL   string `json:"url"`
+}
+
+type PublicCollection struct {
+	Name        string           `json:"name"`
+	Description *string          `json:"description"`
+	Books       []PublicBookCard `json:"books"`
+}
+
+type PublicBookCard struct {
+	ID       int64    `json:"id"`
+	Kind     Kind     `json:"kind"`
+	Title    string   `json:"title"`
+	Authors  []string `json:"authors"`
+	CoverURL *string  `json:"coverUrl"`
+}

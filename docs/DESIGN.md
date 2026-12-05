@@ -355,3 +355,25 @@ they never poll for task progress. Exact shapes in API.md.
 
 Server logs through `log/slog` with a module attribute (`logger("scan")`). Every failure that reaches a user
 leaves one log line with what failed and why; repeats are collapsed; secrets never appear.
+
+## 15. Share links
+
+A share opens one book or one 书单 to anyone with the link, without an account (pattern of OpenList/AList and
+cloud-drive shares: random token, optional password, expiry, revocable, a view counter).
+
+- Table `share`: token (16 base62 chars), kind `book | collection`, target, owner, `allow_download`,
+  bcrypt `password_hash`, `expires_at` (null = never), views, last view. Revoking deletes the row.
+- Public URL `/s/{token}`: a standalone page outside the shell — book detail (cover, info, 在线阅读, downloads
+  when allowed) or the list's books (`/s/{token}/b/{bookId}`); `/s/{token}/read/{bookId}/{fileId}` reads online
+  with default settings and saves nothing. The header offers 登录 / 去首页; the rest of the library needs login.
+  The server injects Open Graph tags for `/s/{token}` so chat apps show title, author, description and cover.
+- Public API `/api/public/shares/{token}/…` checks every request: the share exists and has not expired, the
+  password (header `X-Share-Password`) or the share key `k` (derived from token + password hash, put on cover,
+  file and page URLs so `<img>` and the reader need no header), and that the book belongs to the share. A list
+  share follows the list as it changes (owner's view). Reading online is always allowed (it is the same bytes);
+  `download=1` needs `allow_download`.
+- Errors: `share_expired` (410) for expired, revoked or unknown tokens; `share_password` (403, not 401 — 401
+  sends clients to login) when a password is missing or wrong.
+- Management: web 图书/书单 → 分享 (make + copy, this target's links) and 设置 → 分享管理; the app's 更多 →
+  分享链接 and 书单 → 分享 hand the link to the iOS share sheet, 我的 → 分享管理 lists, copies, re-shares and
+  revokes. A user manages their own shares; an admin sees all.

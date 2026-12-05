@@ -2,6 +2,7 @@
 import { createBrowserRouter, Link, Outlet, RouterProvider, useNavigate } from "react-router";
 import { useEffect } from "react";
 import { AuthGate } from "./lib/auth";
+import { ShareBookPage, SharePage, ShareReaderPage } from "./pages/Share";
 import { Shell } from "./layout/Shell";
 import { ToastHost, setErrorActionHandler } from "./ui/toast";
 import { Login } from "./pages/Login";
@@ -55,6 +56,10 @@ function ErrorActions() {
 // unmounts it, so opening a book or coming back does not start over with a blank check and a reloaded shell.
 const router = createBrowserRouter([
   { path: "/login", element: <Login /> },
+  // Share links open without an account (pages/Share.tsx).
+  { path: "/s/:token", element: <SharePage /> },
+  { path: "/s/:token/b/:bookId", element: <ShareBookPage /> },
+  { path: "/s/:token/read/:bookId/:fileId", element: <ShareReaderPage /> },
   {
     element: <Gate><Outlet /></Gate>,
     children: [

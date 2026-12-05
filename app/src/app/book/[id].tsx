@@ -9,6 +9,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Cover } from "@/components/Cover";
 import { ActionSheet, type SheetAction } from "@/components/ActionSheet";
 import { bookActions } from "@/components/BookMenu";
+import { ShareSheet } from "@/components/ShareSheet";
 import { Chip, ErrorBox, ErrorState, FadeIn, Group, ListItem, PillButton, Press, ProgressBar, Row, Screen, SectionTitle, Sheet, Skeleton, TopBar, styles, toast, toastError } from "@/components/ui";
 import { api, coverSource, type Book, type Candidate, type MetadataField, type ProviderResult } from "@/lib/api";
 import { invalidate, mutate, useQuery } from "@/lib/query";
@@ -220,6 +221,7 @@ export default function BookPage() {
   const [more, setMore] = useState(false);
   const [meta, setMeta] = useState(false);
   const [edit, setEdit] = useState(false);
+  const [share, setShare] = useState(false);
   const [descOpen, setDescOpen] = useState(false);
   const b = q.data;
 
@@ -227,6 +229,7 @@ export default function BookPage() {
   const p = b?.progress;
   const extra: SheetAction[] = b
     ? [
+        { label: "分享链接", icon: "share-outline", note: "生成免登录的链接，发到其他应用", run: () => { setTimeout(() => setShare(true), 350); } },
         { label: "编辑信息", icon: "create-outline", run: () => { setTimeout(() => setEdit(true), 350); } },
         ...(admin ? [
           { label: "匹配元数据", icon: "sparkles-outline" as const, note: "从数据源查找书名、作者、简介和封面", run: () => { setTimeout(() => setMeta(true), 350); } },
@@ -330,6 +333,7 @@ export default function BookPage() {
             <ActionSheet visible={more} onClose={() => setMore(false)} title={b.title} actions={[...bookActions(b, { detail: true }).filter((a) => !["继续阅读", "阅读"].includes(a.label)), ...extra]} />
             {admin ? <MetadataSheet book={b} visible={meta} onClose={() => setMeta(false)} /> : null}
             <EditSheet key={b.updatedAt} book={b} visible={edit} onClose={() => setEdit(false)} />
+            <ShareSheet kind="book" targetId={b.id} title={b.title} visible={share} onClose={() => setShare(false)} />
           </>
         ) : null}
       </ScrollView>

@@ -248,6 +248,28 @@ Values: `library` is a library id or name, `series` a series id or name, `format
 `POST /api/collections/{id}/items` `{ bookIds: number[] }` → 204; `DELETE /api/collections/{id}/items` `{ bookIds }` → 204
 `PUT /api/collections/{id}/order` `{ bookIds }` → 204 (manual only). Books: `GET /api/books?collection={id}`.
 
+### Share links (DESIGN.md §15)
+
+```ts
+Share = { id, token, url /* absolute, BOOKHUB_BASE_URL + /s/{token} */, kind: "book" | "collection", targetId,
+  title, cover: CoverRef | null, allowDownload, hasPassword, expiresAt: string | null, expired, views,
+  lastViewedAt: string | null, createdAt, createdBy }
+ShareInput = { kind, targetId, expiresIn?: number /* seconds, 0 = never */, allowDownload?: boolean, password?: string }
+PublicShare = { token, kind, title, sharedBy, expiresAt, allowDownload, key /* share key for ?k= */,
+  book?: PublicBook, collection?: { name, description, books: PublicBookCard[] /* id, title, authors, coverUrl */ } }
+PublicBook = { id, kind, title, subtitle, authors, series, publisher, publishedDate, language, description, tags,
+  genres, rating, ratingSource, readingDirection, coverUrl, files: PublicFile[] }
+PublicFile = { id, format, size, engine, url, pages?: { count, url /* template with {index} */ } }
+```
+
+`GET /api/shares?kind=&targetId=` → `Share[]` (mine; admin: all) · `POST /api/shares` `ShareInput` → `Share`
+`PATCH /api/shares/{id}` `{ expiresIn?, allowDownload?, password? /* "" removes */ }` → `Share` · `DELETE /api/shares/{id}` → 204
+
+Public, no auth (header `X-Share-Password` for a password share, or `?k=` with the key the share returned):
+`GET /api/public/shares/{token}` → `PublicShare` (counts a view) · `GET …/books/{bookId}` → `PublicBook`
+`GET …/covers/{coverId}?w=` · `GET …/files/{fileId}` (Range; `download=1` = attachment, needs allowDownload)
+`GET …/files/{fileId}/pages/{index}?w=` (comic pages). Errors `share_expired` (410), `share_password` (403).
+
 ## 5. Trash
 
 `GET /api/trash` → `Paged<BookSummary & { deletedAt: string }>`

@@ -23,6 +23,8 @@ const (
 	CodeInternal           = "internal"
 	CodeNotImplemented     = "not_implemented"
 	CodeUnavailable        = "unavailable"
+	CodeShareExpired       = "share_expired"  // 410: the share link expired or was revoked
+	CodeSharePassword      = "share_password" // 403: the share needs its password (not 401: clients send 401 to the login page)
 )
 
 // Action kinds a client can offer next to an error.
@@ -81,6 +83,10 @@ func (e *UserError) HTTPStatus() int {
 		return http.StatusFailedDependency
 	case CodeRateLimited:
 		return http.StatusTooManyRequests
+	case CodeShareExpired:
+		return http.StatusGone
+	case CodeSharePassword:
+		return http.StatusForbidden
 	case CodeNotImplemented:
 		return http.StatusNotImplemented
 	case CodeUnavailable:

@@ -138,6 +138,7 @@ export default function Me() {
           {cacheSupported ? <ListItem icon="phone-portrait-outline" title="下载到本机" detail={cache.pinned.count ? `${cache.pinned.count} 本 · ${size(cache.pinned.bytes)}` : "无"} onPress={() => router.push("/offline")} /> : null}
           <ListItem icon="create-outline" title="我的笔记" onPress={needLogin(() => router.push("/annotations"))} />
           <ListItem icon="sync-outline" title="KOReader 进度同步" onPress={needLogin(() => setSheet("kosync"))} />
+          <ListItem icon="share-outline" title="分享管理" onPress={needLogin(() => router.push("/shares"))} />
           <ListItem icon="trash-outline" title="回收站" onPress={needLogin(() => router.push("/trash"))} last />
         </Group>
 

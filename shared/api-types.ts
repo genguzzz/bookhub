@@ -25,7 +25,8 @@ export interface ErrorAction {
 export type ErrorCode =
   | "bad_request" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "too_large"
   | "unsupported_format" | "source_error" | "source_needs_verification" | "source_needs_login"
-  | "source_limit" | "rate_limited" | "internal" | "not_implemented" | "unavailable";
+  | "source_limit" | "rate_limited" | "internal" | "not_implemented" | "unavailable"
+  | "share_expired" | "share_password";
 export interface ApiErrorBody {
   error: { code: ErrorCode; message: string; action?: ErrorAction };
 }
@@ -579,4 +580,75 @@ export type ServerEvent =
 export interface Feedback {
   id: string; at: string; user: string; status: "open" | "done" | "wontfix";
   kinds: string[]; text: string; bookId?: number; title?: string; logId?: string; version?: string; note?: string;
+}
+
+// ---- shares (API.md "Shares") ----
+export interface Share {
+  id: Id;
+  token: string;
+  url: string; // the public link
+  kind: "book" | "collection";
+  targetId: Id;
+  title: string;
+  cover: CoverRef | null;
+  allowDownload: boolean;
+  hasPassword: boolean;
+  expiresAt: Time | null;
+  expired: boolean;
+  views: number;
+  lastViewedAt: Time | null;
+  createdAt: Time;
+  createdBy: string;
+}
+export interface ShareInput {
+  kind: "book" | "collection";
+  targetId: Id;
+  expiresIn?: number; // seconds; 0 / absent = never
+  allowDownload?: boolean;
+  password?: string;
+}
+export interface PublicFile {
+  id: Id;
+  format: string;
+  size: number;
+  engine: "foliate" | "comic" | "pdf";
+  url: string; // relative; &download=1 (or ?download=1) for an attachment
+  pages?: { count: number; url: string }; // comic files: page count + URL template with "{index}"
+}
+export interface PublicBook {
+  id: Id;
+  kind: Kind;
+  title: string;
+  subtitle: string | null;
+  authors: string[];
+  description: string | null;
+  publisher: string | null;
+  publishedDate: string | null;
+  language: string | null;
+  series: string | null;
+  tags: string[];
+  genres: string[];
+  rating: number | null;
+  ratingSource: string | null;
+  coverUrl: string | null; // relative
+  readingDirection: "ltr" | "rtl";
+  files: PublicFile[];
+}
+export interface PublicBookCard {
+  id: Id;
+  kind: Kind;
+  title: string;
+  authors: string[];
+  coverUrl: string | null;
+}
+export interface PublicShare {
+  token: string;
+  kind: "book" | "collection";
+  title: string;
+  sharedBy: string;
+  expiresAt: Time | null;
+  allowDownload: boolean;
+  key?: string; // a password share: goes on cover / file URLs as ?k=
+  book?: PublicBook;
+  collection?: { name: string; description: string | null; books: PublicBookCard[] };
 }

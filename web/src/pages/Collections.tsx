@@ -8,6 +8,7 @@ import { BookCard, Cover } from "@/ui/covers";
 import { Icon } from "@/ui/icons";
 import { Button, confirm, Empty, ErrorState, Field, GridSkeleton, MenuButton, Modal, Segmented, Toggle } from "@/ui/kit";
 import { toast } from "@/ui/toast";
+import { ShareDialog } from "@/sharing/ShareDialog";
 
 export function Collections() {
   const cols = useLoad(() => api.collections(), []);
@@ -54,6 +55,7 @@ export function CollectionPage() {
   const books = usePaged((offset, limit) => api.books({ collection: cid, offset, limit }), [cid]);
   const sentinel = useSentinel(books.more);
   const [edit, setEdit] = useState(false);
+  const [share, setShare] = useState(false);
   const remove = async () => {
     if (!(await confirm({ title: `删除书单「${c?.name}」？`, body: "书单里的书不会被删除。", ok: "删除" }))) return;
     await api.deleteCollection(cid);
@@ -69,6 +71,9 @@ export function CollectionPage() {
       <div className="ph">
         <h1>{c?.name ?? "书单"}</h1>
         <div className="actions">
+          <Button icon="share" onClick={() => setShare(true)} disabled={!c}>
+            分享
+          </Button>
           <Button icon="edit" onClick={() => setEdit(true)} disabled={!c}>
             编辑
           </Button>
@@ -85,6 +90,7 @@ export function CollectionPage() {
         </div>
       )}
       <div ref={sentinel} />
+      {share && c ? <ShareDialog kind="collection" targetId={c.id} title={c.name} onClose={() => setShare(false)} /> : null}
       {edit && c ? <CollectionEdit c={c} onClose={() => setEdit(false)} onSaved={() => { cols.reload(); books.reload(); }} /> : null}
     </>
   );

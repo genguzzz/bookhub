@@ -25,12 +25,12 @@ const rank = (f: string) => {
   return i < 0 ? 99 : i;
 };
 
-function safeArea() {
+export function safeArea() {
   return { top: 0, bottom: 0, left: 0, right: 0 };
 }
 
 /** Shared plumbing: the iframe, the message channel, the veil until the reader has loaded. */
-function useReaderFrame(onMessage: (m: ReaderToHost, post: (m: Record<string, unknown>) => void) => void) {
+export function useReaderFrame(onMessage: (m: ReaderToHost, post: (m: Record<string, unknown>) => void) => void) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [loaded, setLoaded] = useState(false);
   const handler = useRef(onMessage);

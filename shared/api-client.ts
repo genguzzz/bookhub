@@ -52,11 +52,11 @@ export function createApi(opts: ClientOptions) {
     return h;
   }
 
-  async function req<R>(method: string, path: string, body?: unknown, q?: Query): Promise<R> {
+  async function req<R>(method: string, path: string, body?: unknown, q?: Query, extra?: Record<string, string>): Promise<R> {
     const isForm = typeof FormData !== "undefined" && body instanceof FormData;
     const res = await f(url(path, q), {
       method,
-      headers: headers(body !== undefined && !isForm ? { "content-type": "application/json" } : undefined),
+      headers: headers({ ...(body !== undefined && !isForm ? { "content-type": "application/json" } : {}), ...extra }),
       body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
       credentials: "include",
     });
@@ -141,6 +141,15 @@ export function createApi(opts: ClientOptions) {
     personPhotoUrl: (id: T.Id) => url(`/api/persons/${id}/photo`),
     tags: () => get<T.TagCount[]>("/api/tags"),
     genres: (kind?: T.Kind) => get<T.GenreCount[]>("/api/genres", { kind }),
+
+    // shares (API.md "Shares"): management, and the public side a link opens (no account; password in a header)
+    shares: (q: { kind?: "book" | "collection"; targetId?: T.Id } = {}) => get<T.Share[]>("/api/shares", q),
+    createShare: (b: T.ShareInput) => post<T.Share>("/api/shares", b),
+    updateShare: (id: T.Id, b: { expiresIn?: number; allowDownload?: boolean; password?: string }) => patch<T.Share>(`/api/shares/${id}`, b),
+    deleteShare: (id: T.Id) => del(`/api/shares/${id}`),
+    publicShare: (token: string, password?: string) =>
+      req<T.PublicShare>("GET", `/api/public/shares/${enc(token)}`, undefined, undefined, password ? { "x-share-password": password } : undefined),
+    publicShareBook: (token: string, bookId: T.Id, key?: string) => get<T.PublicBook>(`/api/public/shares/${enc(token)}/books/${bookId}`, { k: key }),
 
     // 4. collections
     collections: () => get<T.Collection[]>("/api/collections"),

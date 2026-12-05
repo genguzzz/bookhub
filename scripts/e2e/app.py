@@ -85,6 +85,20 @@ with sync_playwright() as pw:
         pg.screenshot(path=f"{SHOT}/app-search.png")
         pg.get_by_text("李白诗选").first.wait_for(timeout=10000)
     step("library search (pinyin)", search)
+    def share():
+        # 更多 → 分享链接 → 生成 (on web the link is copied), then 我的 → 分享管理 lists it
+        before = len(api("GET", "/api/shares", tok=T))
+        pg.goto(APP + f"/book/{bid}"); pg.get_by_text("开始阅读").first.wait_for(timeout=15000)
+        pg.get_by_label("更多").first.click(); pg.get_by_text("分享链接").first.click()
+        pg.get_by_text("生成链接并分享").first.wait_for(timeout=5000); pg.wait_for_timeout(600)
+        pg.screenshot(path=f"{SHOT}/app-share-sheet.png")
+        pg.get_by_text("生成链接并分享").first.click(); pg.wait_for_timeout(1500)
+        shares = api("GET", "/api/shares", tok=T)
+        assert len(shares) == before + 1, "share created"
+        pg.goto(APP + "/shares"); pg.get_by_text("桃花源记").first.wait_for(timeout=10000)
+        pg.wait_for_timeout(800); pg.screenshot(path=f"{SHOT}/app-shares.png")
+        api("DELETE", f"/api/shares/{shares[0]['id']}", tok=T)
+    step("book 更多 → 分享链接 → 分享管理", share)
     br.close()
 print("errors", errs[:8]); print("fails", fails)
 sys.exit(1 if fails or errs else 0)

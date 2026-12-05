@@ -12,6 +12,7 @@ import { Icon } from "@/ui/icons";
 import { Button, confirm, Empty, ErrorState, Field, ListSkeleton, Modal, Segmented, Toggle } from "@/ui/kit";
 import { toast, toastError } from "@/ui/toast";
 import { SourceChip, STATE_LABEL } from "@/sources/parts";
+import { ShareList } from "@/sharing/ShareDialog";
 
 const SECTIONS: { id: string; label: string; icon: string; admin?: boolean }[] = [
   { id: "appearance", label: "外观", icon: "palette" },
@@ -20,6 +21,7 @@ const SECTIONS: { id: string; label: string; icon: string; admin?: boolean }[] =
   { id: "sources", label: "来源", icon: "discover" },
   { id: "users", label: "用户", icon: "person", admin: true },
   { id: "system", label: "系统", icon: "server", admin: true },
+  { id: "shares", label: "分享管理", icon: "share" },
   { id: "trash", label: "回收站", icon: "trash" },
 ];
 
@@ -48,6 +50,7 @@ export function SettingsPage() {
           {section === "sources" ? <Sources /> : null}
           {section === "users" && isAdmin(me) ? <Users /> : null}
           {section === "system" && isAdmin(me) ? <System /> : null}
+          {section === "shares" ? <ShareList /> : null}
           {section === "trash" ? <Trash /> : null}
         </div>
       </div>

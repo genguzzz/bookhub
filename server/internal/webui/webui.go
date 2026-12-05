@@ -17,8 +17,9 @@ var readerFS embed.FS
 
 const notBuilt = `<!doctype html><meta charset="utf-8"><title>书库</title><p>网页界面还没有构建：在 web/ 运行 npm run build。</p>`
 
-// SPA serves files from dist and falls back to index.html for client routes.
-func SPA() http.Handler {
+// SPA serves files from dist and falls back to index.html for client routes. head may add tags to the page's
+// <head> for a path (link previews of share links); its output must be escaped HTML.
+func SPA(head func(r *http.Request) string) http.Handler {
 	sub, _ := fs.Sub(distFS, "dist")
 	files := http.FileServer(http.FS(sub))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -37,6 +38,9 @@ func SPA() http.Handler {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.Write([]byte(notBuilt))
 			return
+		}
+		if extra := head(r); extra != "" {
+			index = []byte(strings.Replace(string(index), "</head>", extra+"</head>", 1))
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")

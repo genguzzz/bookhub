@@ -1,6 +1,6 @@
 package library
 
-// Share links (docs/DESIGN.md §15 "Share links"): a book or a collection opened at /s/{token} without an account.
+// Share links (docs/DESIGN.md §15 "Share links"): a book, a series or a collection opened at /s/{token} without an account.
 // The token is the only key (16 random base62 characters); a password (bcrypt) and an expiry are optional. Public
 // cover and file URLs name the share and check that the cover or file belongs to it, so a link never opens anything
 // else in the library. Revoking deletes the row.
@@ -23,7 +23,7 @@ import (
 )
 
 type ShareInput struct {
-	Kind     string `json:"kind"`     // book | collection
+	Kind     string `json:"kind"`     // book | series | collection
 	TargetID int64  `json:"targetId"` //
 	// ExpiresIn in seconds; 0 or absent = never.
 	ExpiresIn     int64   `json:"expiresIn"`
@@ -103,8 +103,14 @@ func (m *Manager) shareTarget(ctx context.Context, userID int64, kind string, id
 			cover = p.Items[0].Cover
 		}
 		return c.name, cover, nil
+	case "series":
+		sums, err := m.seriesSummaries(ctx, userID, []int64{id})
+		if err != nil || len(sums) == 0 {
+			return "", nil, model.Errorf(model.CodeNotFound, "未找到这个系列")
+		}
+		return sums[0].Name, sums[0].Cover, nil
 	}
-	return "", nil, model.Errorf(model.CodeBadRequest, "只能分享书或书单")
+	return "", nil, model.Errorf(model.CodeBadRequest, "只能分享书、系列或书单")
 }
 
 func (m *Manager) toShare(ctx context.Context, userID int64, r *shareRow) *model.Share {
@@ -299,6 +305,10 @@ func (m *Manager) shareBooks(ctx context.Context, r *shareRow) ([]int64, error) 
 	if r.kind == "book" {
 		return []int64{r.targetID}, nil
 	}
+	if r.kind == "series" {
+		return collectIDs(m.db.QueryContext(ctx, `SELECT id FROM book WHERE series_id = ? AND deleted_at IS NULL
+			ORDER BY series_index IS NULL, series_index, sort_title`, r.targetID))
+	}
 	ids := []int64{}
 	for off := 0; off < 500; off += 200 {
 		p, err := m.Books(ctx, r.userID, BookQuery{Collection: fmt.Sprint(r.targetID), Offset: off, Limit: 200})
@@ -348,6 +358,14 @@ func (m *Manager) PublicShare(ctx context.Context, token, pw, key string) (*mode
 		out.Book, out.Title = b, b.Title
 		return out, nil
 	}
+	if r.kind == "series" {
+		ps, err := m.publicSeries(ctx, r)
+		if err != nil {
+			return nil, err
+		}
+		out.Series, out.Title = ps, ps.Name
+		return out, nil
+	}
 	c, err := m.collRow(ctx, r.userID, r.targetID)
 	if err != nil {
 		return nil, model.Errorf(model.CodeShareExpired, "分享的书单已删除")
@@ -361,15 +379,56 @@ func (m *Manager) PublicShare(ctx context.Context, token, pw, key string) (*mode
 	if err != nil {
 		return nil, err
 	}
+	pc.Books = m.publicCards(ctx, r, sums)
+	out.Collection, out.Title = pc, c.name
+	return out, nil
+}
+
+func (m *Manager) publicCards(ctx context.Context, r *shareRow, sums []model.BookSummary) []model.PublicBookCard {
+	out := []model.PublicBookCard{}
 	for _, b := range sums {
-		card := model.PublicBookCard{ID: b.ID, Kind: b.Kind, Title: b.Title, Authors: []string{}, CoverURL: m.publicCover(ctx, r, b.ID)}
+		card := model.PublicBookCard{ID: b.ID, Kind: b.Kind, Title: b.Title, Authors: []string{}, CoverURL: m.publicCover(ctx, r, b.ID),
+			Unit: b.Unit, Volume: b.Volume}
+		if b.Series != nil {
+			card.Index = b.Series.Index
+		}
 		for _, a := range b.Authors {
 			card.Authors = append(card.Authors, a.Name)
 		}
-		pc.Books = append(pc.Books, card)
+		out = append(out, card)
 	}
-	out.Collection, out.Title = pc, c.name
-	return out, nil
+	return out
+}
+
+func (m *Manager) publicSeries(ctx context.Context, r *shareRow) (*model.PublicSeries, error) {
+	sums, err := m.seriesSummaries(ctx, r.userID, []int64{r.targetID})
+	if err != nil || len(sums) == 0 {
+		return nil, model.Errorf(model.CodeShareExpired, "分享的系列已删除")
+	}
+	s := sums[0]
+	ps := &model.PublicSeries{Name: s.Name, Status: s.Status, Authors: []string{}}
+	var desc sql.NullString
+	m.db.QueryRowContext(ctx, `SELECT description FROM series WHERE id = ?`, r.targetID).Scan(&desc)
+	ps.Description = strp(desc)
+	for _, a := range s.Authors {
+		ps.Authors = append(ps.Authors, a.Name)
+	}
+	ids, err := m.shareBooks(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	books, err := m.Summaries(ctx, r.userID, ids)
+	if err != nil {
+		return nil, err
+	}
+	ps.Books = m.publicCards(ctx, r, books)
+	for _, b := range ps.Books {
+		if b.CoverURL != nil {
+			ps.CoverURL = b.CoverURL
+			break
+		}
+	}
+	return ps, nil
 }
 
 // PublicBook is one book of a share (a book share's own, or one of a list's).
@@ -510,6 +569,21 @@ func (m *Manager) ShareMeta(ctx context.Context, token string) (title, desc, cov
 		}
 		return b.Title, d, c, true
 	}
+	if r.kind == "series" {
+		ps, err := m.publicSeries(ctx, r)
+		if err != nil {
+			return "", "", "", false
+		}
+		d := fmt.Sprintf("%s · 共 %d %s", strings.Join(ps.Authors, "、"), len(ps.Books), unitWord(ps.Books))
+		if ps.Description != nil {
+			d += " · " + truncate(*ps.Description, 100)
+		}
+		img := ""
+		if ps.CoverURL != nil {
+			img = m.cfg.BaseURL + *ps.CoverURL + "?w=640"
+		}
+		return ps.Name, strings.TrimPrefix(d, " · "), img, true
+	}
 	c, err := m.collRow(ctx, r.userID, r.targetID)
 	if err != nil {
 		return "", "", "", false
@@ -524,6 +598,26 @@ func (m *Manager) ShareMeta(ctx context.Context, token string) (title, desc, cov
 	return "书单：" + c.name, fmt.Sprintf("%s 分享的书单，共 %d 本", r.owner, len(ids)), img, true
 }
 
+// unitWord is the counter for a list of books: 话 for chapters, 卷 for volumes, else 本.
+func unitWord(books []model.PublicBookCard) string {
+	ch, vol := 0, 0
+	for _, b := range books {
+		switch b.Unit {
+		case "chapter":
+			ch++
+		case "volume":
+			vol++
+		}
+	}
+	switch {
+	case ch > 0 && ch >= vol:
+		return "话"
+	case vol > 0:
+		return "卷"
+	}
+	return "本"
+}
+
 func truncate(s string, n int) string {
 	rs := []rune(strings.Join(strings.Fields(s), " "))
 	if len(rs) <= n {
@@ -531,4 +625,3 @@ func truncate(s string, n int) string {
 	}
 	return string(rs[:n]) + "…"
 }
-

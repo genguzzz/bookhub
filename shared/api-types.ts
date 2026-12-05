@@ -126,6 +126,8 @@ export interface BookSummary {
   subtitle: string | null;
   authors: PersonRef[];
   series: { id: Id; name: string; index: number | null } | null;
+  unit: BookUnit;
+  volume: number | null; // the volume (单行本) a chapter belongs to
   cover: CoverRef | null;
   formats: string[];
   progress: ProgressBrief | null;
@@ -257,6 +259,7 @@ export interface SeriesSummary {
   name: string;
   cover: CoverRef | null;
   bookCount: number;
+  unit: BookUnit; // what most of its books are: count as 「12 话」 / 「3 卷」 / 「5 本」
   unreadCount: number;
   status: "ongoing" | "completed" | "unknown";
   authors: PersonRef[];
@@ -271,6 +274,12 @@ export interface Series extends SeriesSummary {
   sourceLinks: SourceLink[];
   lockedFields: string[];
   books: BookSummary[];
+  relations: SeriesRelation[];
+}
+export type SeriesRelationKind = "sequel" | "prequel" | "spin_off" | "side_story" | "adaptation" | "other";
+export interface SeriesRelation {
+  kind: SeriesRelationKind; // what the related series is to this one
+  series: SeriesSummary;
 }
 export interface PersonSummary {
   id: Id;
@@ -303,9 +312,20 @@ export interface TagCount {
   name: string;
   bookCount: number;
 }
+/** What one book of a work is: a whole book, a volume (单行本, 卷) or a chapter (话). */
+export type BookUnit = "book" | "volume" | "chapter";
+/** One entry of a shelf mixing works: a book, or a series standing for its books that arrived together. */
+export interface ShelfItem {
+  book?: BookSummary;
+  series?: SeriesSummary;
+  newCount?: number; // series: books of this batch
+  newUnit?: BookUnit;
+  addedAt: Time;
+}
 export interface Home {
   continueReading: BookSummary[];
-  recentlyAdded: BookSummary[];
+  recent: ShelfItem[]; // 最近添加 by work (a comic with its chapters is one entry)
+  recentlyAdded: BookSummary[]; // books outside comic series
   recentSeries: SeriesSummary[];
   libraries: Library[];
 }
@@ -583,11 +603,12 @@ export interface Feedback {
 }
 
 // ---- shares (API.md "Shares") ----
+export type ShareKind = "book" | "series" | "collection";
 export interface Share {
   id: Id;
   token: string;
   url: string; // the public link
-  kind: "book" | "collection";
+  kind: ShareKind;
   targetId: Id;
   title: string;
   cover: CoverRef | null;
@@ -601,7 +622,7 @@ export interface Share {
   createdBy: string;
 }
 export interface ShareInput {
-  kind: "book" | "collection";
+  kind: ShareKind;
   targetId: Id;
   expiresIn?: number; // seconds; 0 / absent = never
   allowDownload?: boolean;
@@ -640,10 +661,21 @@ export interface PublicBookCard {
   title: string;
   authors: string[];
   coverUrl: string | null;
+  unit: BookUnit;
+  index: number | null;
+  volume: number | null;
+}
+export interface PublicSeries {
+  name: string;
+  description: string | null;
+  authors: string[];
+  status: "ongoing" | "completed" | "unknown";
+  coverUrl: string | null;
+  books: PublicBookCard[]; // reading order
 }
 export interface PublicShare {
   token: string;
-  kind: "book" | "collection";
+  kind: ShareKind;
   title: string;
   sharedBy: string;
   expiresAt: Time | null;
@@ -651,4 +683,5 @@ export interface PublicShare {
   key?: string; // a password share: goes on cover / file URLs as ?k=
   book?: PublicBook;
   collection?: { name: string; description: string | null; books: PublicBookCard[] };
+  series?: PublicSeries;
 }

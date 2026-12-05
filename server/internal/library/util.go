@@ -13,6 +13,8 @@ import (
 	"unicode"
 
 	"github.com/mozillazg/go-pinyin"
+
+	"bookhub/internal/model"
 )
 
 // small helpers shared by the library files
@@ -205,6 +207,41 @@ func indexFromName(name string) *float64 {
 		return nil
 	}
 	return &f
+}
+
+var (
+	volumeNameRE  = regexp.MustCompile(`(?i)(第\s*[\d一二三四五六七八九十百]+\s*[卷册冊部]|单行本|單行本|\bvol(ume)?\.?\s*\d|\bv\d+\b|\btome\b)`)
+	chapterNameRE = regexp.MustCompile(`(?i)(第\s*[\d一二三四五六七八九十百千.]+\s*[话話回章集]|\bch(apter|ap)?\.?\s*\d|\bep(isode)?\.?\s*\d|\b#\d)`)
+)
+
+// unitFromName guesses what a file of a series is from its name: "第3卷" / "Vol.3" a volume, "第12话" / "Ch.12"
+// a chapter; "" when the name does not say.
+func unitFromName(name string) string {
+	switch {
+	case chapterNameRE.MatchString(name):
+		return "chapter"
+	case volumeNameRE.MatchString(name):
+		return "volume"
+	}
+	return ""
+}
+
+// bookUnit is the unit a new book gets: the file's own (ComicInfo), else its name's, else a comic in a series is
+// a volume (a loose CBZ of a series is usually a 单行本) and anything else a whole book.
+func bookUnit(extracted, name string, kind model.Kind, inSeries bool) string {
+	if extracted != "" {
+		return extracted
+	}
+	if !inSeries {
+		return "book"
+	}
+	if u := unitFromName(name); u != "" {
+		return u
+	}
+	if kind == model.KindComic {
+		return "volume"
+	}
+	return "book"
 }
 
 // stem is the file name without extension (".fb2.zip" counts as one extension).

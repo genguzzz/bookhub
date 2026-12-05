@@ -9,7 +9,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Cover } from "@/components/Cover";
 import { Chip, ChipRow, EmptyState, ErrorBox, ErrorState, FadeIn, IconButton, MoreFooter, Press, Pull, Segmented, SectionTitle, Sheet, Skeleton, TAB_BAR_SPACE, TabHeader, styles } from "@/components/ui";
-import { SourceCard, SourceItemRow, itemHref, runErrorAction } from "@/components/SourceParts";
+import { SourceCard, SourceItemCard, SourceItemRow, itemHref, runErrorAction } from "@/components/SourceParts";
 import { api, type ExploreSections, type Kind, type SourceInfo, type SourceItem } from "@/lib/api";
 import { searchableSources } from "@shared/api-client";
 import { useQuery } from "@/lib/query";
@@ -122,7 +122,7 @@ function Feed({ src, header }: { src: SourceInfo; header: ReactElement }) {
           ) : null}
         </>
       }
-      renderItem={({ item }) => <SourceTile item={item} width={tile} />}
+      renderItem={({ item }) => <SourceItemCard item={item} width={tile} />}
       onEndReachedThreshold={0.8}
       onEndReached={() => list.more()}
       ListFooterComponent={<MoreFooter show={list.items.length > 0 && (list.hasMore || (!!list.error && list.items.length > 0))} error={list.items.length ? list.error ?? undefined : undefined} onRetry={() => list.retryMore()} />}
@@ -163,8 +163,8 @@ function SourceResults({ s, q, grid }: { s: SourceInfo; q: string; grid: boolean
       ) : null}
       {r.data && !items.length ? <Text style={[styles.faint, { paddingVertical: 8 }]}>没有找到</Text> : null}
       {grid ? (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: GAP, rowGap: 20 }}>
-          {items.slice(0, preview).map((it) => <SourceTile key={it.id} item={it} width={tile} />)}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: GAP, rowGap: 20, alignItems: "flex-start" }}>
+          {items.slice(0, preview).map((it) => <SourceItemCard key={it.id} item={it} width={tile} />)}
         </View>
       ) : items.slice(0, preview).map((it) => <SourceItemRow key={it.id} item={it} />)}
     </View>

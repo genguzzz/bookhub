@@ -1,14 +1,16 @@
-// Share links on the web (docs/DESIGN.md §15 "Share links"): make one for a book or a list — expiry, 允许下载,
+// Share links on the web (docs/DESIGN.md §15 "Share links"): make one for a book, a series or a list — expiry, 允许下载,
 // optional password — and copy it; the target's existing links below, each with copy and 撤销. The same list,
 // for all of a user's shares, is 设置 → 分享管理 (ShareList).
 import { useState } from "react";
-import type { Share } from "@shared/api-types";
+import type { Share, ShareKind } from "@shared/api-types";
+import { SHARE_KIND_WORD } from "@shared/api-client";
 import { api } from "@/api";
 import { date } from "@/lib/format";
 import { useLoad } from "@/lib/hooks";
 import { Icon } from "@/ui/icons";
 import { Button, confirm, Empty, Field, ListSkeleton, Modal, Segmented, Toggle } from "@/ui/kit";
 import { toast, toastError } from "@/ui/toast";
+
 
 const EXPIRY: [string, string][] = [["86400", "1 天"], ["604800", "7 天"], ["2592000", "30 天"], ["0", "永久"]];
 
@@ -43,10 +45,10 @@ export function ShareRow({ s, onChanged, showTitle }: { s: Share; onChanged: () 
   return (
     <div className="lrow">
       <span className="ibtn" style={{ background: "var(--primary-soft)", color: "var(--primary)" }}>
-        <Icon name={s.kind === "collection" ? "collection" : "books"} />
+        <Icon name={s.kind === "collection" ? "collection" : s.kind === "series" ? "library" : "books"} />
       </span>
       <div className="grow" style={{ minWidth: 0 }}>
-        <div className="t">{showTitle ? `${s.kind === "collection" ? "书单 · " : ""}${s.title}` : <span className="mono small">{s.url}</span>}</div>
+        <div className="t">{showTitle ? `${SHARE_KIND_WORD[s.kind] ? `${SHARE_KIND_WORD[s.kind]} · ` : ""}${s.title}` : <span className="mono small">{s.url}</span>}</div>
         <div className="s" style={s.expired ? { color: "var(--danger)" } : undefined}>{shareState(s)}</div>
       </div>
       {!s.expired ? <button className="btn" onClick={() => copyLink(s.url)}><Icon name="copy" size="sm" />复制</button> : null}
@@ -55,7 +57,7 @@ export function ShareRow({ s, onChanged, showTitle }: { s: Share; onChanged: () 
   );
 }
 
-export function ShareDialog({ kind, targetId, title, onClose }: { kind: "book" | "collection"; targetId: number; title: string; onClose: () => void }) {
+export function ShareDialog({ kind, targetId, title, onClose }: { kind: ShareKind; targetId: number; title: string; onClose: () => void }) {
   const [expiry, setExpiry] = useState("604800");
   const [allow, setAllow] = useState(true);
   const [pw, setPw] = useState("");
@@ -68,7 +70,7 @@ export function ShareDialog({ kind, targetId, title, onClose }: { kind: "book" |
     await copyLink(s.url);
   };
   return (
-    <Modal title={`分享${kind === "collection" ? "书单" : ""}「${title}」`} onClose={onClose}
+    <Modal title={`分享${SHARE_KIND_WORD[kind]}「${title}」`} onClose={onClose}
       footer={<Button kind="primary" icon="share" onClick={create} errorTitle="未能生成链接">{made ? "再生成一个" : "生成链接并复制"}</Button>}>
       {made ? (
         <div className="card" style={{ padding: 12, marginBottom: 14, display: "flex", gap: 10, alignItems: "center" }}>

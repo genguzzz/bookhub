@@ -136,14 +136,16 @@ export function createApi(opts: ClientOptions) {
     updateSeries: (id: T.Id, b: Partial<Pick<T.Series, "name" | "sortName" | "originalName" | "description" | "status" | "totalCount" | "tags" | "lockedFields">>) =>
       patch<T.Series>(`/api/series/${id}`, b),
     checkSeriesUpdates: (id: T.Id) => post<T.Task>(`/api/series/${id}/check-updates`),
+    setSeriesRelation: (id: T.Id, relatedId: T.Id, kind: T.SeriesRelationKind) => put<T.Series>(`/api/series/${id}/relations`, { relatedId, kind }),
+    deleteSeriesRelation: (id: T.Id, relatedId: T.Id) => del<T.Series>(`/api/series/${id}/relations/${relatedId}`),
     persons: (q: { role?: T.PersonRole; q?: string; offset?: number; limit?: number } = {}) => get<T.Paged<T.PersonSummary>>("/api/persons", q),
     person: (id: T.Id) => get<T.PersonProfile>(`/api/persons/${id}`),
     personPhotoUrl: (id: T.Id) => url(`/api/persons/${id}/photo`),
     tags: () => get<T.TagCount[]>("/api/tags"),
     genres: (kind?: T.Kind) => get<T.GenreCount[]>("/api/genres", { kind }),
 
-    // shares (API.md "Shares"): management, and the public side a link opens (no account; password in a header)
-    shares: (q: { kind?: "book" | "collection"; targetId?: T.Id } = {}) => get<T.Share[]>("/api/shares", q),
+    // shares (API.md "Share links"): management, and the public side a link opens (no account; password in a header)
+    shares: (q: { kind?: T.ShareKind; targetId?: T.Id } = {}) => get<T.Share[]>("/api/shares", q),
     createShare: (b: T.ShareInput) => post<T.Share>("/api/shares", b),
     updateShare: (id: T.Id, b: { expiresIn?: number; allowDownload?: boolean; password?: string }) => patch<T.Share>(`/api/shares/${id}`, b),
     deleteShare: (id: T.Id) => del(`/api/shares/${id}`),
@@ -244,6 +246,30 @@ export type Api = ReturnType<typeof createApi>;
  * account) is not queried; clients show it with its action instead. */
 export function searchableSources<S extends { enabled: boolean; caps: { search: boolean }; status: { state: string } }>(list: S[]): S[] {
   return list.filter((s) => s.enabled && s.caps.search && s.status.state !== "needs_setup" && s.status.state !== "disabled");
+}
+
+/** Words for book units and series relations, shared by web and app so both say the same thing. */
+export const UNIT_WORD: Record<T.BookUnit, string> = { book: "本", volume: "卷", chapter: "话" };
+export const RELATION_LABEL: Record<T.SeriesRelationKind, string> = {
+  sequel: "续作", prequel: "前作", spin_off: "衍生", side_story: "外传", adaptation: "改编", other: "相关",
+};
+/** The word for what a share opens, in titles (「分享系列「X」」) and list rows (「书单 · X」); a book has none. */
+export const SHARE_KIND_WORD: Record<T.ShareKind, string> = { book: "", series: "系列", collection: "书单" };
+/** 「新增 12 话」 for a shelf entry standing for a series batch. */
+export function newBooksLabel(it: { newCount?: number; newUnit?: T.BookUnit }): string | null {
+  if (!it.newCount) return null;
+  return `新增 ${it.newCount} ${UNIT_WORD[it.newUnit ?? "book"]}`;
+}
+/** A series' books grouped by volume for its page: chapters under 「第 N 卷」, volumes and loose chapters by themselves. */
+export function groupByVolume<B extends { unit: T.BookUnit; volume: number | null }>(books: B[]): { volume: number | null; books: B[] }[] {
+  const out: { volume: number | null; books: B[] }[] = [];
+  for (const b of books) {
+    const v = b.unit === "chapter" ? b.volume : null;
+    const last = out[out.length - 1];
+    if (last && last.volume === v) last.books.push(b);
+    else out.push({ volume: v, books: [b] });
+  }
+  return out;
 }
 
 /** How a book is named in lists and cards: a comic chapter or volume (「第3话」) carries its series name, since

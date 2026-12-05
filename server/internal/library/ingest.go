@@ -539,6 +539,9 @@ func (m *Manager) Approve(ctx context.Context, itemID int64, libraryID *int64, a
 		if err := m.applyProposal(ctx, l, bid, &r.proposal); err != nil {
 			log.Error("apply ingest edits failed", "book", bid, "err", err)
 		}
+		if r.proposal.ChapterID != "" { // an online chapter download is a chapter whatever its file says
+			m.db.ExecContext(ctx, `UPDATE book SET unit = 'chapter' WHERE id = ?`, bid)
+		}
 		if r.source.Valid {
 			var src model.SourceRef
 			if json.Unmarshal([]byte(r.source.String), &src) == nil && src.SourceID != "" {

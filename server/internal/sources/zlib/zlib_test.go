@@ -3,7 +3,8 @@ package zlib
 import (
 	"context"
 	"encoding/json"
-	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -11,7 +12,7 @@ import (
 
 	"bookhub/internal/config"
 	"bookhub/internal/logx"
-	"bookhub/internal/model"
+	"bookhub/internal/sources/cookiestore"
 	"bookhub/internal/sources/srcutil"
 )
 
@@ -160,11 +161,71 @@ func TestPaceCoolDown(t *testing.T) {
 	if err := s.pace(context.Background()); err != nil || time.Since(t0) < callGap-50*time.Millisecond {
 		t.Fatalf("second call not spaced: %v after %v", err, time.Since(t0))
 	}
-	s.coolUntil = time.Now().Add(30 * time.Second)
-	t0 = time.Now()
-	err := s.pace(context.Background())
-	var ue *model.UserError
-	if !errors.As(err, &ue) || ue.Code != model.CodeRateLimited || time.Since(t0) > 100*time.Millisecond {
-		t.Fatalf("cool-down: %v", err)
+}
+
+func TestHostCoolDown(t *testing.T) {
+	s := &Source{}
+	d, fresh := s.coolFor("https://zh.z-library.sk", "15")
+	if !fresh || d != coolDown {
+		t.Fatalf("first 429: %v %v", d, fresh)
+	}
+	if _, fresh := s.coolFor("https://zh.z-library.sk", ""); fresh {
+		t.Fatal("a 429 during the pause must not double it")
+	}
+	if s.cooling("https://zh.z-library.sk") <= 0 || s.cooling("https://z-library.sk") != 0 {
+		t.Fatal("only the throttled host pauses")
+	}
+	s.cool["zh.z-library.sk"].until = time.Now().Add(-time.Second)
+	if d, _ := s.coolFor("https://zh.z-library.sk", ""); d != 2*coolDown {
+		t.Fatalf("second strike: %v", d)
+	}
+	s.hostOK("https://zh.z-library.sk")
+	if s.cooling("https://zh.z-library.sk") != 0 {
+		t.Fatal("success clears the pause")
+	}
+}
+
+// A jar pinned to a broken backend (bsrv) gets 429 "Oops"; the call drops the pin and the retry succeeds.
+func TestBackendCookieDroppedOn429(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, err := r.Cookie("bsrv"); err == nil {
+			w.Header().Set("Retry-After", "15")
+			w.WriteHeader(http.StatusTooManyRequests)
+			w.Write([]byte("Oops! Something went wrong. Please reload the page and try again."))
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"success":1}`))
+	}))
+	defer srv.Close()
+	s := testSource(t)
+	if err := s.jar.Merge([]cookiestore.Cookie{{Name: "bsrv", Value: "broken", Domain: "127.0.0.1", Path: "/"}}); err != nil {
+		t.Fatal(err)
+	}
+	var out struct{ Success int }
+	if err := s.call(context.Background(), srv.URL, http.MethodGet, "/eapi/book/most-popular", nil, &out); err != nil || out.Success != 1 {
+		t.Fatalf("call: %v %+v", err, out)
+	}
+	if _, ok := s.jar.Get("bsrv"); ok {
+		t.Fatal("bsrv still in the jar")
+	}
+	if s.cooling(srv.URL) != 0 {
+		t.Fatal("host paused although the retry worked")
+	}
+}
+
+func TestBackendCookieDroppedOnStart(t *testing.T) {
+	dir := t.TempDir()
+	jar, _ := cookiestore.Open(filepath.Join(dir, "cookies.json"))
+	jar.Merge([]cookiestore.Cookie{{Name: "bsrv", Value: "x", Domain: "zh.z-library.sk", Path: "/"}, {Name: "remix_userid", Value: "1", Domain: ".z-library.sk", Path: "/", Expires: time.Now().Add(time.Hour)}})
+	s, err := New(Deps{Config: &config.Config{}, Dir: dir, Log: logx.Logger("zlib")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := s.jar.Get("bsrv"); ok {
+		t.Fatal("bsrv survived a restart")
+	}
+	if _, ok := s.jar.Get("remix_userid"); !ok {
+		t.Fatal("login cookie lost")
 	}
 }

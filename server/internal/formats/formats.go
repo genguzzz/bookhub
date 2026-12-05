@@ -35,6 +35,8 @@ type Extracted struct {
 	ISBN        string
 	Series      string
 	SeriesIndex *float64
+	Unit        string   // book | volume | chapter ("" = book)
+	Volume      *float64 // the volume a chapter belongs to
 	Tags        []string
 	PageCount   int
 	RTL         bool

@@ -26,6 +26,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -45,13 +46,15 @@ const (
 
 	userIDCookie  = "remix_userid"
 	userKeyCookie = "remix_userkey"
+	backendCookie = "bsrv"
 
 	// userAgent must match a profile in httpx.chromeProfiles (Chrome 146 → chrome_146).
 	userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36"
 	pageSize  = 25
 )
 
-var defaultMirrors = []string{"https://zh.z-library.sk", "https://z-library.sk"}
+// defaultMirrors: the main domain first; zh. is a fallback (it serves the same eapi; 中文热门 is asked there).
+var defaultMirrors = []string{"https://z-library.sk", "https://zh.z-library.sk"}
 
 // Deps is what the registry hands the source.
 type Deps struct {
@@ -78,10 +81,9 @@ type Source struct {
 	lastErr string
 
 	// pacing (docs/SOURCES.md "zlib": every call leaves from the server, one IP and one account)
-	paceMu    sync.Mutex
-	lastCall  time.Time
-	coolUntil time.Time
-	strikes   int // 429s in a row: each doubles the pause
+	paceMu   sync.Mutex
+	lastCall time.Time
+	cool     map[string]*hostCool // per mirror host: Z-Library throttles one mirror while another still answers
 
 	lists   *srcutil.Memo[*model.SourcePage]   // explore sections, 30 min
 	details *srcutil.Memo[*model.SourceDetail] // book details, 6 h
@@ -91,11 +93,17 @@ type Source struct {
 const (
 	// callGap: Z-Library answers bursts with HTTP 429 (several lists and details at once from the 发现 page)
 	callGap = 1200 * time.Millisecond
-	// coolDown: after a 429 no call goes out for this long (or the site's Retry-After), so retries do not extend it;
-	// another 429 right after doubles it, up to coolMax (a longer block is not probed every minute)
+	// coolDown: after a 429 no call goes to that mirror host for this long (or the site's Retry-After) and calls
+	// go to the next mirror; another 429 from it right after doubles the pause, up to coolMax (a mirror that stays
+	// blocked is not probed every minute). 429s from calls already in flight during a pause count once.
 	coolDown = 60 * time.Second
 	coolMax  = 30 * time.Minute
 )
+
+type hostCool struct {
+	until   time.Time
+	strikes int
+}
 
 type profile struct {
 	Today int
@@ -106,6 +114,11 @@ type profile struct {
 func New(d Deps) (*Source, error) {
 	jar, err := cookiestore.Open(filepath.Join(d.Dir, "cookies.json"))
 	if err != nil {
+		return nil, fmt.Errorf("zlib cookies: %w", err)
+	}
+	// bsrv pins a session to one Z-Library backend. It is a session cookie: a browser drops it on restart, and a
+	// jar that kept it stayed on a broken backend that answered every call with 429 "Oops! Something went wrong".
+	if err := jar.Delete(backendCookie); err != nil {
 		return nil, fmt.Errorf("zlib cookies: %w", err)
 	}
 	st := srcutil.LoadSettings(context.Background(), d.Store, ID)
@@ -325,13 +338,10 @@ func isChallenge(status int, body []byte) bool {
 
 // call performs one eapi request against base and decodes the JSON answer into out. DiamWall's 307
 // cookie bootstrap (Location = same URL) is followed once.
-// pace waits for this call's turn (callGap after the previous one) or fails at once during a cool-down.
+// pace waits for this call's turn (callGap after the previous one).
 func (s *Source) pace(ctx context.Context) error {
 	s.paceMu.Lock()
 	defer s.paceMu.Unlock()
-	if left := time.Until(s.coolUntil); left > 0 {
-		return rateLimited(left)
-	}
 	if wait := callGap - time.Since(s.lastCall); wait > 0 {
 		select {
 		case <-time.After(wait):
@@ -351,7 +361,104 @@ func rateLimited(left time.Duration) error {
 	return model.Errorf(model.CodeRateLimited, "Z-Library 请求太频繁，请 %d 秒后再试", secs).WithAction(model.ActionRetry, "重试")
 }
 
+// call sends one eapi request. A 429 pauses that mirror host (coolFor) and the request goes to the next mirror
+// of the list that is not paused; only when every candidate is paused does it fail with rate_limited. A base
+// outside the mirror list, or callVia without fallback (a section whose content depends on the host), stays put.
 func (s *Source) call(ctx context.Context, base, method, path string, form url.Values, out any) error {
+	return s.callVia(ctx, base, true, method, path, form, out)
+}
+
+func (s *Source) callVia(ctx context.Context, base string, fallback bool, method, path string, form url.Values, out any) error {
+	cands := []string{base}
+	mirrors := s.mirrors.List()
+	if fallback && slices.Contains(mirrors, base) {
+		for _, m := range mirrors {
+			if m != base {
+				cands = append(cands, m)
+			}
+		}
+	}
+	var wait time.Duration
+	for _, c := range cands {
+		if left := s.cooling(c); left > 0 {
+			if wait == 0 || left < wait {
+				wait = left
+			}
+			continue
+		}
+		err := s.callOnce(ctx, c, method, path, form, out)
+		var lim *limitedError
+		if !errors.As(err, &lim) {
+			return err
+		}
+		if wait == 0 || lim.left < wait {
+			wait = lim.left
+		}
+	}
+	return rateLimited(wait)
+}
+
+// limitedError is callOnce's answer to a 429; call turns it into a fallback or rate_limited.
+type limitedError struct{ left time.Duration }
+
+func (e *limitedError) Error() string { return fmt.Sprintf("rate limited for %v", e.left) }
+
+// cooling is how long the mirror host of base stays paused (0 = usable).
+func (s *Source) cooling(base string) time.Duration {
+	s.paceMu.Lock()
+	defer s.paceMu.Unlock()
+	if c := s.cool[hostOf(base)]; c != nil {
+		return max(0, time.Until(c.until))
+	}
+	return 0
+}
+
+// coolFor pauses base's host after a 429 and returns how long. A 429 that lands while the host is already
+// paused (another call was in flight) keeps the pause instead of doubling it again.
+func (s *Source) coolFor(base string, retryAfter string) (time.Duration, bool) {
+	s.paceMu.Lock()
+	defer s.paceMu.Unlock()
+	if s.cool == nil {
+		s.cool = map[string]*hostCool{}
+	}
+	h := hostOf(base)
+	c := s.cool[h]
+	if c == nil {
+		c = &hostCool{}
+		s.cool[h] = c
+	}
+	if left := time.Until(c.until); left > 0 {
+		return left, false
+	}
+	c.strikes++
+	d := min(coolMax, coolDown<<min(c.strikes-1, 6))
+	if ra, err := strconv.Atoi(strings.TrimSpace(retryAfter)); err == nil && ra > 0 {
+		d = max(d, time.Duration(ra)*time.Second)
+	}
+	c.until = time.Now().Add(d)
+	return d, true
+}
+
+// dropBackend forgets the backend pin (bsrv) so the next request is balanced anew; false if there was none.
+func (s *Source) dropBackend(base string) bool {
+	if _, ok := s.jar.Get(backendCookie); !ok {
+		return false
+	}
+	if err := s.jar.Delete(backendCookie); err != nil {
+		s.d.Log.Warn("zlib: cannot drop backend cookie", "err", err)
+		return false
+	}
+	s.d.Log.Info("zlib 429: dropped backend cookie, retrying", "host", hostOf(base))
+	return true
+}
+
+func (s *Source) hostOK(base string) {
+	s.paceMu.Lock()
+	defer s.paceMu.Unlock()
+	delete(s.cool, hostOf(base))
+}
+
+func (s *Source) callOnce(ctx context.Context, base, method, path string, form url.Values, out any) error {
 	if err := s.pace(ctx); err != nil {
 		return err
 	}
@@ -389,26 +496,30 @@ func (s *Source) call(ctx context.Context, base, method, path string, form url.V
 			return err
 		}
 	}
-	if resp.Status == http.StatusTooManyRequests {
-		s.paceMu.Lock()
-		s.strikes++
-		cool := min(coolMax, coolDown<<min(s.strikes-1, 6))
-		if ra, err := strconv.Atoi(strings.TrimSpace(resp.Header.Get("Retry-After"))); err == nil && ra > 0 {
-			cool = max(cool, time.Duration(ra)*time.Second)
+	if resp.Status == http.StatusTooManyRequests && s.dropBackend(base) {
+		// a fresh session lands on another backend: the 429 may come from the one bsrv pinned
+		if resp, data, err = send(); err != nil {
+			return err
 		}
-		s.coolUntil = time.Now().Add(cool)
-		s.paceMu.Unlock()
-		s.d.Log.Warn("zlib rate limited, pausing", "path", path, "for", cool)
-		return rateLimited(cool)
+		if resp.Status == http.StatusTemporaryRedirect && sameURL(resp.Header.Get("Location"), full) {
+			if resp, data, err = send(); err != nil {
+				return err
+			}
+		}
+	}
+	if resp.Status == http.StatusTooManyRequests {
+		left, fresh := s.coolFor(base, resp.Header.Get("Retry-After"))
+		if fresh {
+			s.d.Log.Warn("zlib mirror rate limited, pausing it", "host", hostOf(base), "path", path, "for", left)
+		}
+		return &limitedError{left: left}
 	}
 	if isChallenge(resp.Status, data) || resp.Status == http.StatusTemporaryRedirect {
 		s.setErr("Z-Library 防护拦截了请求")
 		return model.Errorf(model.CodeSourceVerification, "Z-Library 防护拦截了请求（HTTP %d），可在来源页“检测连接”或换镜像", resp.Status).
 			WithAction(model.ActionVerify, "检测连接").Wrap(fmt.Errorf("challenge: HTTP %d %s", resp.Status, httpx.Snippet(data)))
 	}
-	s.paceMu.Lock()
-	s.strikes = 0
-	s.paceMu.Unlock()
+	s.hostOK(base)
 	// The eapi answers application errors as HTTP 400 with {"success":0,"error":"…"}; decode those too.
 	isJSON := strings.Contains(resp.Header.Get("Content-Type"), "json") || len(data) > 0 && data[0] == '{'
 	if resp.Status != http.StatusOK && !(resp.Status == http.StatusBadRequest && isJSON) {
@@ -881,7 +992,11 @@ var sections = []struct{ id, title, path string }{
 
 func (s *Source) Sections(ctx context.Context) ([]model.ExploreSection, error) {
 	out := make([]model.ExploreSection, 0, len(sections))
+	zhPaused := s.cooling("https://zh."+strings.TrimPrefix(s.cookieDomain(), ".")) > 0
 	for _, x := range sections {
+		if x.id == "popular-zh" && zhPaused {
+			continue // the zh. host is throttled: leave 中文热门 out rather than show an error card
+		}
 		out = append(out, model.ExploreSection{ID: x.id, Title: x.title})
 	}
 	return out, nil
@@ -922,7 +1037,8 @@ func (s *Source) explore(ctx context.Context, sectionID string, page int) (*mode
 		path += "?" + url.Values{"page": {strconv.Itoa(page)}, "limit": {strconv.Itoa(pageSize)}}.Encode()
 	}
 	var out searchResp
-	if err := s.call(ctx, base, http.MethodGet, path, nil, &out); err != nil {
+	// 中文热门 is what the zh. host ranks; another mirror would answer with the global list under this title
+	if err := s.callVia(ctx, base, sectionID != "popular-zh", http.MethodGet, path, nil, &out); err != nil {
 		return nil, s.fail("explore", err)
 	}
 	if out.Success != 1 {

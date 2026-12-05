@@ -71,9 +71,12 @@ reworked onto the JSON **eapi** the official apps use (reference: the owner's `e
   cookie. Any later 307/513/517 or DiamWall page → `source_needs_verification` (action `verify` = the `check`
   re-test), a log line, no retry loop. Proxy: `Config.ProxyURL("zlib")` (default `HTTPS_PROXY`).
 - **Pacing.** Every call leaves from the server (one IP, one account), and Z-Library answers bursts with HTTP 429.
-  Calls start at least 1.2 s apart; after a 429 none goes out for 60 s (or the site's `Retry-After`), doubled for
-  every further 429 in a row up to 30 min and reset by the first success; meanwhile requests fail at once with
-  「请求太频繁，请 N 秒后再试」/「暂时限制了访问，请 N 分钟后再试」 (`rate_limited`, action 重试), so retries do not extend it.
+  Calls start at least 1.2 s apart. A 429 is per mirror host (Z-Library has throttled `zh.z-library.sk` for hours
+  while `z-library.sk` answered the same account): that host is paused for 60 s (or its `Retry-After`), doubled
+  for every further 429 from it up to 30 min (429s of calls already in flight count once), reset by its first
+  success, and the call goes on to the next mirror that is not paused (the 中文热门 section is pinned to `zh.` and
+  has no fallback). Only when every mirror is paused does a request fail, at once, with 「请求太频繁，请 N 秒后再试」/
+  「暂时限制了访问，请 N 分钟后再试」 (`rate_limited`, action 重试), so retries do not extend the pause.
   Explore lists are cached 30 min, details 6 h, searches 10 min (`srcutil.Memo`, which also merges identical
   concurrent calls); a download drops the cached 下载记录.
 - **Solver.** `zlib.Deps.Solver` is an optional hook kept for the registry signature; it is `nil`-safe and the

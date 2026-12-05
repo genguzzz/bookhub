@@ -133,4 +133,3 @@ func (s *Server) shareHead(r *http.Request) string {
 	}
 	return out
 }
-

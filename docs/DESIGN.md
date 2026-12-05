@@ -97,14 +97,22 @@ All ids are `INTEGER PRIMARY KEY`; times are unix seconds in the DB and RFC 3339
 - `library(id, name, kind[ebook|comic], root_path UNIQUE, watch, naming_pattern, auto_import, created_at, scanned_at,
   storage[local|openlist])`.
 - `book(id, library_id, kind[ebook|comic], title, sort_title, subtitle, description, language, publisher,
-  published_date, series_id, series_index REAL, cover_id, page_count, reading_direction[ltr|rtl],
-  status[ok|missing|error], error_message, locked_fields JSON, added_at, updated_at, deleted_at)`.
+  published_date, series_id, series_index REAL, unit[book|volume|chapter], volume REAL, cover_id, page_count,
+  reading_direction[ltr|rtl], status[ok|missing|error], error_message, locked_fields JSON, added_at, updated_at, deleted_at)`.
   A **book is the work**; it has 1..n `book_file(id, book_id, path UNIQUE, format, size, mtime, partial_md5,
   page_count, analysed_at, status, error_message)` (EPUB + PDF + AZW3 of one title share one book).
   `deleted_at` = in the trash.
-- **Comic model**: a comic is a `series`; every volume or chapter is a `book` (kind `comic`) with one CBZ/PDF file,
-  `series_id` and `series_index` (fractional for 12.5). Downloaded chapters become `<library>/<series>/<series> - <index>.cbz`
-  carrying `ComicInfo.xml`. Ebook series use the same table.
+- **Works, volumes and chapters** (the model of Kavita's Series → Volume → Chapter and Komga's series-first shelves):
+  a `series` is the work; each of its `book`s has a `unit` — `book` (a whole book, e.g. 三体 1 of an ebook series),
+  `volume` (a 单行本 / 卷, number = `series_index`) or `chapter` (a 话, number = `series_index`, its volume in
+  `volume`). ComicInfo `Number` makes a chapter (with `Volume` as its volume), only `Volume` a volume; without
+  ComicInfo the file name decides (第3卷 / Vol.3 → volume, 第12话 / Ch.12 → chapter), else a comic of a series is a
+  volume and an ebook a book; an online chapter download is always a chapter. Comic downloads become
+  `<library>/<series>/<series> - <index>.cbz` carrying `ComicInfo.xml`. Ebook series use the same table.
+  Shelves show works: 最近添加 lists a comic (or a batch of ≥ 2 books of one series) once as its series with
+  「新增 N 话/卷/本」; the series page groups chapters under their volume.
+- `series_relation(series_id, related_id, kind[sequel|prequel|spin_off|side_story|adaptation|other])` — 续作 / 前作 /
+  衍生 / 外传 / 改编 / 相关 between works, stored from both sides (sequel ↔ prequel).
 - `series(id, library_id, kind, name, sort_name, original_name, description, status[ongoing|completed|unknown],
   total_count, cover_id, locked_fields)`.
 - `person(id, name, sort_name, original_name)` + `book_person(book_id, person_id, role[author|translator|illustrator|editor], position)`.
@@ -358,10 +366,10 @@ leaves one log line with what failed and why; repeats are collapsed; secrets nev
 
 ## 15. Share links
 
-A share opens one book or one 书单 to anyone with the link, without an account (pattern of OpenList/AList and
+A share opens one book, one series (the whole work, every volume and chapter) or one 书单 to anyone with the link, without an account (pattern of OpenList/AList and
 cloud-drive shares: random token, optional password, expiry, revocable, a view counter).
 
-- Table `share`: token (16 base62 chars), kind `book | collection`, target, owner, `allow_download`,
+- Table `share`: token (16 base62 chars), kind `book | series | collection`, target, owner, `allow_download`,
   bcrypt `password_hash`, `expires_at` (null = never), views, last view. Revoking deletes the row.
 - Public URL `/s/{token}`: a standalone page outside the shell — book detail (cover, info, 在线阅读, downloads
   when allowed) or the list's books (`/s/{token}/b/{bookId}`); `/s/{token}/read/{bookId}/{fileId}` reads online

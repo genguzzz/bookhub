@@ -84,6 +84,8 @@ type BookSummary struct {
 	Subtitle  *string        `json:"subtitle"`
 	Authors   []PersonRef    `json:"authors"`
 	Series    *SeriesRef     `json:"series"`
+	Unit      string         `json:"unit"`   // book | volume (单行本) | chapter (话)
+	Volume    *float64       `json:"volume"` // the volume a chapter belongs to
 	Cover     *CoverRef      `json:"cover"`
 	Formats   []string       `json:"formats"`
 	Progress  *ProgressBrief `json:"progress"`
@@ -153,6 +155,7 @@ type SeriesSummary struct {
 	Name        string      `json:"name"`
 	Cover       *CoverRef   `json:"cover"`
 	BookCount   int         `json:"bookCount"`
+	Unit        string      `json:"unit"` // the unit most of its books are (book | volume | chapter): 「12 话」
 	UnreadCount int         `json:"unreadCount"`
 	Status      string      `json:"status"` // ongoing | completed | unknown
 	Authors     []PersonRef `json:"authors"`
@@ -169,6 +172,13 @@ type Series struct {
 	SourceLinks  []SourceLink  `json:"sourceLinks"`
 	LockedFields []string      `json:"lockedFields"`
 	Books        []BookSummary `json:"books"`
+	// Relations: other works related to this one (续作 / 前作 / 外传 / 改编 / 相关)
+	Relations []SeriesRelation `json:"relations"`
+}
+
+type SeriesRelation struct {
+	Kind   string        `json:"kind"` // sequel | prequel | spin_off | side_story | adaptation | other
+	Series SeriesSummary `json:"series"`
 }
 
 type PersonSummary struct {
@@ -179,9 +189,20 @@ type PersonSummary struct {
 	Description *string `json:"description"` // from the profile, once looked up
 }
 
+// ShelfItem is one entry of a shelf that mixes works: a book, or a series standing for the books of it that
+// arrived together (a comic imported with its chapters is one entry, "新增 N 话").
+type ShelfItem struct {
+	Book     *BookSummary   `json:"book,omitempty"`
+	Series   *SeriesSummary `json:"series,omitempty"`
+	NewCount int            `json:"newCount,omitempty"` // series: books added in this batch
+	NewUnit  string         `json:"newUnit,omitempty"`  // series: their unit (chapter | volume | book)
+	AddedAt  time.Time      `json:"addedAt"`
+}
+
 type Home struct {
 	ContinueReading []BookSummary   `json:"continueReading"`
-	RecentlyAdded   []BookSummary   `json:"recentlyAdded"`
+	Recent          []ShelfItem     `json:"recent"`        // 最近添加, comic series grouped
+	RecentlyAdded   []BookSummary   `json:"recentlyAdded"` // books outside comic series (older clients)
 	RecentSeries    []SeriesSummary `json:"recentSeries"`
 	Libraries       []Library       `json:"libraries"`
 }
@@ -297,7 +318,7 @@ type IngestItem struct {
 type Share struct {
 	ID            int64      `json:"id"`
 	Token         string     `json:"token"`
-	URL           string     `json:"url"` // the public link, BOOKHUB_BASE_URL + /s/{token}
+	URL           string     `json:"url"`  // the public link, BOOKHUB_BASE_URL + /s/{token}
 	Kind          string     `json:"kind"` // book | collection
 	TargetID      int64      `json:"targetId"`
 	Title         string     `json:"title"`
@@ -314,16 +335,17 @@ type Share struct {
 
 // PublicShare is what /api/public/shares/{token} gives anyone with the link.
 type PublicShare struct {
-	Token         string            `json:"token"`
-	Kind          string            `json:"kind"`
-	Title         string            `json:"title"`
-	SharedBy      string            `json:"sharedBy"`
-	ExpiresAt     *time.Time        `json:"expiresAt"`
-	AllowDownload bool              `json:"allowDownload"`
+	Token         string     `json:"token"`
+	Kind          string     `json:"kind"`
+	Title         string     `json:"title"`
+	SharedBy      string     `json:"sharedBy"`
+	ExpiresAt     *time.Time `json:"expiresAt"`
+	AllowDownload bool       `json:"allowDownload"`
 	// Key goes on cover and file URLs (?k=) of a password share, which cannot send headers from <img>/<iframe>.
 	Key        string            `json:"key,omitempty"`
 	Book       *PublicBook       `json:"book,omitempty"`
 	Collection *PublicCollection `json:"collection,omitempty"`
+	Series     *PublicSeries     `json:"series,omitempty"`
 }
 
 type PublicBook struct {
@@ -373,4 +395,17 @@ type PublicBookCard struct {
 	Title    string   `json:"title"`
 	Authors  []string `json:"authors"`
 	CoverURL *string  `json:"coverUrl"`
+	Unit     string   `json:"unit"`   // book | volume | chapter
+	Index    *float64 `json:"index"`  // number in its series
+	Volume   *float64 `json:"volume"` // a chapter's volume
+}
+
+// PublicSeries is a shared series (a whole work): its info and its books in reading order.
+type PublicSeries struct {
+	Name        string           `json:"name"`
+	Description *string          `json:"description"`
+	Authors     []string         `json:"authors"`
+	Status      string           `json:"status"` // ongoing | completed | unknown
+	CoverURL    *string          `json:"coverUrl"`
+	Books       []PublicBookCard `json:"books"`
 }

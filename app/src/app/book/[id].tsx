@@ -229,7 +229,7 @@ export default function BookPage() {
   const p = b?.progress;
   const extra: SheetAction[] = b
     ? [
-        { label: "分享链接", icon: "share-outline", note: "生成免登录的链接，发到其他应用", run: () => { setTimeout(() => setShare(true), 350); } },
+        { label: "分享", icon: "share-outline", note: "生成免登录的链接，发到其他应用", run: () => { setTimeout(() => setShare(true), 350); } },
         { label: "编辑信息", icon: "create-outline", run: () => { setTimeout(() => setEdit(true), 350); } },
         ...(admin ? [
           { label: "匹配元数据", icon: "sparkles-outline" as const, note: "从数据源查找书名、作者、简介和封面", run: () => { setTimeout(() => setMeta(true), 350); } },

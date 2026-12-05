@@ -10,10 +10,10 @@ import (
 	"bookhub/internal/model"
 )
 
-// Mirrors is an ordered list of base URLs for one site. Requests use only the current mirror (the
-// "mirror" setting, default the first). There is no automatic switching: the "check" action probes
-// every mirror, shows each result in the status, and selects the first working one when the current
-// mirror fails. The user can also pick a mirror in the settings.
+// Mirrors is an ordered list of base URLs for one site. Requests start at the current mirror (the "mirror"
+// setting, default the first); Mirrors itself never switches, though a source may fall back per call (zlib
+// does on a 429). The "check" action probes every mirror, shows each result in the status, and selects the
+// first working one when the current mirror fails. The user can also pick a mirror in the settings.
 type Mirrors struct {
 	list     []string
 	settings *Settings

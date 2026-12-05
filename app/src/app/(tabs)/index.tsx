@@ -1,10 +1,11 @@
-// 首页: the 继续阅读 history as a horizontal row of wide cards, then 最近添加, 系列更新 and each library as
-// two-column grids of covers with a 全部 link to the full list (GET /api/home + per-library lists).
+// 首页: the 继续阅读 history as a horizontal row of wide cards, then 最近添加 and each library as two-column
+// grids of covers with a 全部 link to the full list (GET /api/home + per-library lists). 最近添加 lists works,
+// not files: a comic imported with its chapters is one series tile saying 「新增 12 话」 (home.recent).
 import { ScrollView, useWindowDimensions, View } from "react-native";
 import { useRouter } from "expo-router";
-import { BookTile, ContinueCard, SeriesTile } from "@/components/BookCards";
+import { BookTile, ContinueCard, SeriesTile, ShelfTile } from "@/components/BookCards";
 import { EmptyState, ErrorBox, ErrorState, FadeIn, IconButton, PillButton, Pull, SectionTitle, Skeleton, TAB_BAR_SPACE, TabHeader } from "@/components/ui";
-import { api, type BookSummary, type Library, type SeriesSummary } from "@/lib/api";
+import { api, type BookSummary, type Library, type SeriesSummary, type ShelfItem } from "@/lib/api";
 import { useQuery } from "@/lib/query";
 import { useSettings } from "@/lib/settings";
 import { signedInOnly } from "@/components/SignedOut";
@@ -41,6 +42,16 @@ function Books({ items, tile }: { items: BookSummary[]; tile: number }) {
 
 function SeriesItems({ items, tile }: { items: SeriesSummary[]; tile: number }) {
   return <Grid>{items.slice(0, PER_SECTION).map((s) => <SeriesTile key={s.id} series={s} width={tile} />)}</Grid>;
+}
+
+function Shelf({ items, tile }: { items: ShelfItem[]; tile: number }) {
+  return (
+    <Grid>
+      {items.slice(0, PER_SECTION).map((it) => (
+        <ShelfTile key={it.series ? `s${it.series.id}` : `b${it.book?.id}`} item={it} width={tile} />
+      ))}
+    </Grid>
+  );
 }
 
 function LibrarySection({ lib, tile }: { lib: Library; tile: number }) {
@@ -101,16 +112,10 @@ function Home() {
                 </ScrollView>
               </>
             ) : null}
-            {h.recentlyAdded.length ? (
+            {h.recent.length ? (
               <>
                 <SectionTitle title="最近添加" />
-                <Books items={h.recentlyAdded} tile={tile} />
-              </>
-            ) : null}
-            {h.recentSeries.length ? (
-              <>
-                <SectionTitle title="系列更新" />
-                <SeriesItems items={h.recentSeries} tile={tile} />
+                <Shelf items={h.recent} tile={tile} />
               </>
             ) : null}
             {h.libraries.map((l) => <LibrarySection key={l.id} lib={l} tile={tile} />)}

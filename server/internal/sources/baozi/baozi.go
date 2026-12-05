@@ -180,8 +180,15 @@ func ParseSearch(b []byte, base string) ([]model.SourceItem, error) {
 		seen[m[1]] = true
 		it := model.SourceItem{ID: m[1], Kind: model.KindComic, Authors: []string{}, Formats: []string{}, Tags: []string{},
 			Title: srcutil.Text(srcutil.Find(info, srcutil.Tag("h3"))), URL: srcutil.Str(base + "/comic/" + m[1])}
+		// the small line is the authors, except on 最近更新 cards where it is 「更新至 第332話 抵達」
 		if a := srcutil.Text(srcutil.Find(info, srcutil.TagClass("small", "tags"))); a != "" {
-			it.Authors = splitAuthors(a)
+			if latest, ok := strings.CutPrefix(a, "更新至"); ok {
+				if latest = strings.Join(strings.Fields(latest), " "); latest != "" {
+					it.LatestChapter = &latest
+				}
+			} else {
+				it.Authors = splitAuthors(a)
+			}
 		}
 		if img := srcutil.Find(card, srcutil.Tag("amp-img")); img != nil {
 			if src := srcutil.Attr(img, "src"); strings.HasPrefix(src, "https://") && !strings.Contains(src, "default_cover") {

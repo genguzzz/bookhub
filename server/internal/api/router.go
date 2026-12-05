@@ -141,6 +141,8 @@ func (s *Server) Router() http.Handler {
 			r.Get("/series", handle(s.seriesList))
 			r.Get("/series/{id}", withID("id", s.seriesGet))
 			r.Patch("/series/{id}", withID("id", s.seriesPatch))
+			r.Put("/series/{id}/relations", withID("id", s.seriesRelationPut))
+			r.Delete("/series/{id}/relations/{relatedId}", withID("id", s.seriesRelationDelete))
 			r.Post("/series/{id}/check-updates", withID("id", s.seriesCheck))
 			r.Get("/persons", handle(s.persons))
 			r.Get("/persons/{id}", withID("id", s.personGet))

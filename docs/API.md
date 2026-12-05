@@ -117,6 +117,8 @@ BookSummary = {
   title: string, subtitle: string | null,
   authors: PersonRef[],                 // role "author" only, in order
   series: { id: number, name: string, index: number | null } | null,
+  unit: "book" | "volume" | "chapter",  // a whole book, a 单行本 (卷), a 话
+  volume: number | null,                // the volume a chapter belongs to
   cover: CoverRef | null,
   formats: string[],                    // ["epub","pdf"]
   progress: ProgressBrief | null,       // calling user's
@@ -192,16 +194,20 @@ Series:
 
 ```ts
 SeriesSummary = { id: number, libraryId: number, kind: "ebook" | "comic", name: string, cover: CoverRef | null,
-  bookCount: number, unreadCount: number, status: "ongoing" | "completed" | "unknown", authors: PersonRef[], updatedAt: string }
+  bookCount: number, unit: "book" | "volume" | "chapter" /* most of its books */, unreadCount: number, status: "ongoing" | "completed" | "unknown", authors: PersonRef[], updatedAt: string }
 Series = SeriesSummary & { sortName: string, originalName: string | null, description: string | null,
   totalCount: number | null, tags: string[], sourceLinks: SourceLink[], lockedFields: string[],
-  books: BookSummary[] }               // ordered by seriesIndex
+  books: BookSummary[],                // ordered by seriesIndex; group chapters by `volume`
+  relations: { kind: "sequel" | "prequel" | "spin_off" | "side_story" | "adaptation" | "other", series: SeriesSummary }[] }
 ```
 
 `GET /api/series` → `Paged<SeriesSummary>` (`library`, `kind`, `person`, `tag`, `sort=name|added|updated`, `order`, `offset`, `limit`)
 `GET /api/series/{id}` → `Series`
 `PATCH /api/series/{id}` `{ name, sortName, originalName, description, status, totalCount, tags, lockedFields }` → `Series`
 `POST /api/series/{id}/check-updates` → `Task` (kind `update_check`; finds new chapters at the linked source)
+`PUT /api/series/{id}/relations` `{ relatedId, kind }` → `Series` (kind = what the related series is to this one: 续作 `sequel`,
+前作 `prequel`, 衍生 `spin_off`, 外传 `side_story`, 改编 `adaptation`, 相关 `other`; the inverse is stored on the other series)
+`DELETE /api/series/{id}/relations/{relatedId}` → `Series`
 
 People and tags:
 `GET /api/persons?role=author&q=&offset&limit` → `Paged<PersonSummary>` (`{ id, name, bookCount, photo, description }`)
@@ -218,10 +224,14 @@ Home and search:
 `GET /api/home` →
 ```ts
 { continueReading: BookSummary[],      // my books in 在读 (progress > 0, not finished), last read first (max 20)
-  recentlyAdded: BookSummary[],        // max 20
+  recent: ShelfItem[],                 // 最近添加 by work, max 20 (below)
+  recentlyAdded: BookSummary[],        // books outside comic series, max 20 (older clients)
   recentSeries: SeriesSummary[],       // series with new books, max 20
   libraries: Library[] }
+ShelfItem = { book?: BookSummary, series?: SeriesSummary, newCount?: number, newUnit?: "book" | "volume" | "chapter", addedAt: string }
 ```
+A series stands for its books when it is a comic, or when ≥ 2 of its books were added within 6 h of its newest one
+(「新增 12 话」); otherwise the entry is the book.
 
 `GET /api/search?q=三体&library=&kind=&limit=20` →
 ```ts
@@ -251,12 +261,14 @@ Values: `library` is a library id or name, `series` a series id or name, `format
 ### Share links (DESIGN.md §15)
 
 ```ts
-Share = { id, token, url /* absolute, BOOKHUB_BASE_URL + /s/{token} */, kind: "book" | "collection", targetId,
+Share = { id, token, url /* absolute, BOOKHUB_BASE_URL + /s/{token} */, kind: "book" | "series" | "collection", targetId,
   title, cover: CoverRef | null, allowDownload, hasPassword, expiresAt: string | null, expired, views,
   lastViewedAt: string | null, createdAt, createdBy }
 ShareInput = { kind, targetId, expiresIn?: number /* seconds, 0 = never */, allowDownload?: boolean, password?: string }
 PublicShare = { token, kind, title, sharedBy, expiresAt, allowDownload, key /* share key for ?k= */,
-  book?: PublicBook, collection?: { name, description, books: PublicBookCard[] /* id, title, authors, coverUrl */ } }
+  book?: PublicBook, collection?: { name, description, books: PublicBookCard[] },
+  series?: { name, description, authors, status, coverUrl, books: PublicBookCard[] /* reading order */ } }
+PublicBookCard = { id, kind, title, authors, coverUrl, unit, index, volume }
 PublicBook = { id, kind, title, subtitle, authors, series, publisher, publishedDate, language, description, tags,
   genres, rating, ratingSource, readingDirection, coverUrl, files: PublicFile[] }
 PublicFile = { id, format, size, engine, url, pages?: { count, url /* template with {index} */ } }

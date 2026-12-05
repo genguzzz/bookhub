@@ -1,14 +1,17 @@
-// 系列: volumes or chapters in order, continue reading, 检查更新 at the linked source, edit.
+// 系列 (a work): its books in order, chapters grouped under their volume (第 N 卷), continue reading, 检查更新 at
+// the linked source, edit, 分享 (the whole series), 关联作品 (续作 / 前作 / 外传 …).
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import type { Series } from "@shared/api-types";
+import type { BookSummary, Series, SeriesRelationKind, SeriesSummary } from "@shared/api-types";
+import { groupByVolume, RELATION_LABEL, UNIT_WORD } from "@shared/api-client";
 import { api } from "@/api";
 import { authors, pct } from "@/lib/format";
 import { useLoad, useLocalState, useReloadOn, useBack } from "@/lib/hooks";
-import { BookCard, Cover, sharedName } from "@/ui/covers";
+import { BookCard, Cover, SeriesCard, sharedName } from "@/ui/covers";
 import { Icon } from "@/ui/icons";
-import { Button, ErrorState, Field, IconButton, Modal } from "@/ui/kit";
-import { toast } from "@/ui/toast";
+import { Button, confirm, Empty, ErrorState, Field, IconButton, Modal } from "@/ui/kit";
+import { toast, toastError } from "@/ui/toast";
+import { ShareDialog } from "@/sharing/ShareDialog";
 
 const STATUS: Record<Series["status"], string> = { ongoing: "连载中", completed: "已完结", unknown: "状态未知" };
 
@@ -21,6 +24,8 @@ export function SeriesPage() {
   useReloadOn(s.reload, (ev) => (ev.type === "library.changed" && ev.seriesIds.includes(sid)) || ev.type === "progress.updated");
   const [layout, setLayout] = useLocalState<"grid" | "list">(`seriesLayout`, "grid");
   const [edit, setEdit] = useState(false);
+  const [share, setShare] = useState(false);
+  const [relate, setRelate] = useState(false);
   const d = s.data;
   if (s.error) return <ErrorState error={s.error} retry={s.reload} />;
   if (!d) return <div className="skeleton" style={{ height: 300, borderRadius: 16 }} />;
@@ -53,7 +58,7 @@ export function SeriesPage() {
             <span className={`chip${d.status === "ongoing" ? " warn" : d.status === "completed" ? " ok" : ""}`}>{STATUS[d.status]}</span>
             <span className="chip">
               {d.bookCount}
-              {d.totalCount ? ` / ${d.totalCount}` : ""} {d.kind === "comic" ? "话/卷" : "本"}
+              {d.totalCount ? ` / ${d.totalCount}` : ""} {UNIT_WORD[d.unit]}
             </span>
             {d.unreadCount ? <span className="chip">{d.unreadCount} 本未读</span> : null}
             {d.tags.map((t) => (
@@ -73,6 +78,9 @@ export function SeriesPage() {
                 检查更新
               </Button>
             ) : null}
+            <Button size="lg" icon="share" onClick={() => setShare(true)}>
+              分享
+            </Button>
             <Button size="lg" icon="edit" onClick={() => setEdit(true)}>
               编辑
             </Button>
@@ -86,31 +94,12 @@ export function SeriesPage() {
           <IconButton name="grid" label="网格" on={layout === "grid"} onClick={() => setLayout("grid")} />
           <IconButton name="list" label="列表" on={layout === "list"} onClick={() => setLayout("list")} />
         </div>
-        {layout === "grid" ? (
-          <div className="bgrid">
-            {d.books.map((b, i) => (
-              <BookCard key={b.id} b={b} i={i} showSeries />
-            ))}
+        {groupByVolume(d.books).map((g, gi) => (
+          <div key={gi} style={{ marginTop: gi ? 22 : 0 }}>
+            {g.volume != null ? <h3 className="vol-h">第 {g.volume} 卷 <span className="small faint">{g.books.length} 话</span></h3> : null}
+            <BookGroup books={g.books} layout={layout} />
           </div>
-        ) : (
-          <div className="list card" style={{ padding: 6 }}>
-            {d.books.map((b) => (
-              <div key={b.id} className="lrow" role="link" tabIndex={0} style={{ cursor: "pointer" }} onClick={() => nav(`/read/${b.id}`)} onKeyDown={(e) => e.key === "Enter" && nav(`/read/${b.id}`)}>
-                <span className="chip" style={{ minWidth: 48, justifyContent: "center" }}>
-                  {b.series?.index ?? "–"}
-                </span>
-                <div className="grow">
-                  <div className="t">{b.title}</div>
-                  <div className="s">{authors(b.authors) || b.formats.join(" / ").toUpperCase()}</div>
-                </div>
-                <span className="meta">{b.progress ? (b.progress.finished ? "已读完" : pct(b.progress.percentage)) : "未读"}</span>
-                <Link className="ibtn" to={`/books/${b.id}`} onClick={(e) => e.stopPropagation()} aria-label="详情" title="详情">
-                  <Icon name="info" />
-                </Link>
-              </div>
-            ))}
-          </div>
-        )}
+        ))}
       </section>
       {d.sourceLinks.length ? (
         <section className="section">
@@ -127,8 +116,132 @@ export function SeriesPage() {
           </div>
         </section>
       ) : null}
+      <section className="section">
+        <div className="section-h">
+          <h2>关联作品</h2>
+          <Button size="sm" icon="plus" onClick={() => setRelate(true)}>
+            添加
+          </Button>
+        </div>
+        {d.relations.length ? (
+          <div className="bgrid">
+            {d.relations.map((r, i) => (
+              <div key={r.series.id} className="rel">
+                <SeriesCard s={r.series} i={i} tag={RELATION_LABEL[r.kind]} />
+                <button
+                  className="ibtn rel-x"
+                  title="取消关联"
+                  aria-label="取消关联"
+                  onClick={async () => {
+                    if (!(await confirm({ title: `取消与「${r.series.name}」的关联？`, body: "两个系列本身不受影响。", ok: "取消关联" }))) return;
+                    try {
+                      const n = await api.deleteSeriesRelation(d.id, r.series.id);
+                      s.set(() => n);
+                    } catch (e) {
+                      toastError("未能取消关联", e);
+                    }
+                  }}
+                >
+                  <Icon name="close" size="sm" />
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="small faint">还没有关联的续作、前作或外传。</div>
+        )}
+      </section>
+      {share ? <ShareDialog kind="series" targetId={d.id} title={d.name} onClose={() => setShare(false)} /> : null}
+      {relate ? <RelateDialog s={d} onClose={() => setRelate(false)} onSaved={(n) => s.set(() => n)} /> : null}
       {edit ? <SeriesEdit s={d} onClose={() => setEdit(false)} onSaved={(n) => s.set(() => n)} /> : null}
     </>
+  );
+}
+
+/** One volume group (or the whole series) as cards or numbered rows; a row opens the reader. */
+function BookGroup({ books, layout }: { books: BookSummary[]; layout: "grid" | "list" }) {
+  const nav = useNavigate();
+  if (layout === "grid")
+    return (
+      <div className="bgrid">
+        {books.map((b, i) => (
+          <BookCard key={b.id} b={b} i={i} showSeries />
+        ))}
+      </div>
+    );
+  return (
+    <div className="list card" style={{ padding: 6 }}>
+      {books.map((b) => (
+        <div key={b.id} className="lrow" role="link" tabIndex={0} style={{ cursor: "pointer" }} onClick={() => nav(`/read/${b.id}`)} onKeyDown={(e) => e.key === "Enter" && nav(`/read/${b.id}`)}>
+          <span className="chip" style={{ minWidth: 48, justifyContent: "center" }}>
+            {b.series?.index ?? "–"}
+          </span>
+          <div className="grow">
+            <div className="t">{b.title}</div>
+            <div className="s">{authors(b.authors) || b.formats.join(" / ").toUpperCase()}</div>
+          </div>
+          <span className="meta">{b.progress ? (b.progress.finished ? "已读完" : pct(b.progress.percentage)) : "未读"}</span>
+          <Link className="ibtn" to={`/books/${b.id}`} onClick={(e) => e.stopPropagation()} aria-label="详情" title="详情">
+            <Icon name="info" />
+          </Link>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const RELATION_KINDS = Object.keys(RELATION_LABEL) as SeriesRelationKind[];
+
+/** 关联作品 → 添加: find another series by name, pick what it is to this one (续作 / 前作 / …). */
+function RelateDialog({ s, onClose, onSaved }: { s: Series; onClose: () => void; onSaved: (s: Series) => void }) {
+  const [q, setQ] = useState("");
+  const [kind, setKind] = useState<SeriesRelationKind>("sequel");
+  const [pick, setPick] = useState<SeriesSummary | null>(null);
+  const [found, setFound] = useState<SeriesSummary[] | null>(null);
+  const find = async () => {
+    if (!q.trim()) return;
+    const r = await api.search(q.trim(), { limit: 40 });
+    setFound(r.series.filter((x) => x.id !== s.id && !s.relations.some((y) => y.series.id === x.id)));
+  };
+  const save = async () => {
+    if (!pick) throw new Error("先选择一个系列");
+    onSaved(await api.setSeriesRelation(s.id, pick.id, kind));
+    toast("已添加关联", `${pick.name} · ${RELATION_LABEL[kind]}`);
+    onClose();
+  };
+  return (
+    <Modal title={`为「${s.name}」添加关联作品`} onClose={onClose} footer={<><button className="btn" onClick={onClose}>取消</button><Button kind="primary" onClick={save} errorTitle="未能添加关联" disabled={!pick}>添加</Button></>}>
+      <Field label="关系" help={`对方是「${s.name}」的…`}>
+        <div className="chips">
+          {RELATION_KINDS.map((k) => (
+            <button key={k} className={`chip${k === kind ? " on" : ""}`} onClick={() => setKind(k)}>
+              {RELATION_LABEL[k]}
+            </button>
+          ))}
+        </div>
+      </Field>
+      <Field label="系列">
+        <form className="row" onSubmit={(e) => { e.preventDefault(); find().catch((err) => toastError("未能搜索", err)); }}>
+          <input className="input" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="输入系列名或书名" />
+          <button className="btn" type="submit"><Icon name="search" size="sm" />搜索</button>
+        </form>
+      </Field>
+      {found && !found.length ? <Empty icon="search" title="没有找到其他系列" /> : null}
+      {found?.length ? (
+        <div className="list" style={{ maxHeight: 300, overflow: "auto" }}>
+          {found.map((x) => (
+            <button key={x.id} className={`lrow${pick?.id === x.id ? " on" : ""}`} style={{ width: "100%", textAlign: "left", border: 0, background: pick?.id === x.id ? "var(--primary-soft)" : "none", font: "inherit", cursor: "pointer" }} onClick={() => setPick(x)}>
+              <Cover cover={x.cover} title={x.name} w={160} />
+              <div className="grow">
+                <div className="t">{x.name}</div>
+                <div className="s">{authors(x.authors) || " "} · {x.bookCount} {UNIT_WORD[x.unit]}</div>
+              </div>
+              {pick?.id === x.id ? <Icon name="check" /> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </Modal>
   );
 }
 

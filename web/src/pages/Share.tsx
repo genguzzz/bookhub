@@ -1,10 +1,11 @@
-// Share link pages (docs/DESIGN.md §15 "Share links"), open without an account: /s/:token is the shared book or
-// list, /s/:token/b/:bookId a book of a shared list, /s/:token/read/:bookId/:fileId reads a file online. The header
+// Share link pages (docs/DESIGN.md §15 "Share links"), open without an account: /s/:token is the shared book,
+// series (chapters grouped by volume) or list, /s/:token/b/:bookId a book of a shared series or list, /s/:token/read/:bookId/:fileId reads a file online. The header
 // offers 登录 and 去首页 (the library itself needs an account). A password share asks once; the password stays in
 // this tab (sessionStorage) and the server's key goes on cover and file URLs.
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import type { PublicBook, PublicFile, PublicShare } from "@shared/api-types";
+import type { PublicBook, PublicBookCard, PublicFile, PublicSeries, PublicShare } from "@shared/api-types";
+import { groupByVolume, UNIT_WORD } from "@shared/api-client";
 import { DEFAULT_READER_SETTINGS, type OpenBook } from "@shared/reader-protocol";
 import { api, ApiError } from "@/api";
 import { bytes, date } from "@/lib/format";
@@ -123,6 +124,78 @@ function BookView({ token, b, share }: { token: string; b: PublicBook; share: Pu
   );
 }
 
+const SERIES_STATUS = { ongoing: "连载中", completed: "已完结", unknown: null } as const;
+
+/** 「第 12 话」 / 「第 3 卷」 for a numbered card whose title does not say it already. */
+function unitLabel(b: PublicBookCard): string {
+  if (b.index == null || b.unit === "book") return b.title;
+  const n = `第 ${b.index} ${UNIT_WORD[b.unit]}`;
+  return b.title.includes(String(b.index)) ? b.title : `${n} ${b.title}`;
+}
+
+function SeriesView({ token, s, share }: { token: string; s: PublicSeries; share: PublicShare }) {
+  const counts = { book: 0, volume: 0, chapter: 0 };
+  for (const b of s.books) counts[b.unit]++;
+  const unit = counts.chapter >= Math.max(counts.volume, counts.book) && counts.chapter ? "chapter" : counts.volume >= counts.book && counts.volume ? "volume" : "book";
+  const status = SERIES_STATUS[s.status];
+  return (
+    <>
+      <div className="hero">
+        <PubCover url={s.coverUrl} title={s.name} w={640} />
+        <div style={{ minWidth: 0 }}>
+          <div className="small muted">系列</div>
+          <h1>{s.name}</h1>
+          <div className="people">{s.authors.join("、")}</div>
+          <div className="chips" style={{ marginTop: 10 }}>
+            {status ? <span className={`chip${s.status === "ongoing" ? " warn" : " ok"}`}>{status}</span> : null}
+            <span className="chip">共 {s.books.length} {UNIT_WORD[unit]}</span>
+          </div>
+          {s.books[0] ? (
+            <div className="actions">
+              <Link className="btn primary lg" to={`/s/${token}/b/${s.books[0].id}`}>
+                <Icon name="read" size="sm" />从{s.books[0].index != null && s.books[0].unit !== "book" ? `第 ${s.books[0].index} ${UNIT_WORD[s.books[0].unit]}` : "第一本"}开始
+              </Link>
+            </div>
+          ) : null}
+          {s.description ? <p className="desc clamp" style={{ marginTop: 16 }}>{s.description}</p> : null}
+          <div className="small faint" style={{ marginTop: 18 }}>
+            {share.sharedBy} 分享{share.expiresAt ? ` · ${date(share.expiresAt).split(" ")[0]} 前有效` : ""}
+          </div>
+        </div>
+      </div>
+      {!s.books.length ? <Empty icon="books" title="这个系列还没有内容" /> : null}
+      {groupByVolume(s.books).map((g, gi) => (
+        <section key={gi} className="section">
+          <div className="section-h">
+            <h2>{g.volume != null ? `第 ${g.volume} 卷` : gi === 0 ? "全部" : "其他"}</h2>
+            <span className="small faint">{g.books.length} {UNIT_WORD[g.books[0].unit]}</span>
+          </div>
+          {g.books.every((b) => b.unit === "chapter") ? (
+            <div className="chgrid">
+              {g.books.map((b) => (
+                <Link key={b.id} to={`/s/${token}/b/${b.id}`} className="chtile" title={b.title}>
+                  <b>{b.index ?? "–"}</b>
+                  <span>{b.title}</span>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div className="bgrid">
+              {g.books.map((b, i) => (
+                <Link key={b.id} to={`/s/${token}/b/${b.id}`} className="bcard" style={{ "--i": Math.min(i, 30) } as React.CSSProperties}>
+                  <PubCover url={b.coverUrl} title={b.title} />
+                  <div className="t">{unitLabel(b)}</div>
+                  <div className="a">{b.authors.join("、") || "\u00a0"}</div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+      ))}
+    </>
+  );
+}
+
 export function SharePage() {
   const { token = "" } = useParams();
   const s = useShare(token);
@@ -136,6 +209,7 @@ export function SharePage() {
       {s.needPw ? <Password wrong={s.wrong} submit={s.submit} /> : null}
       {!d && !s.error && !s.needPw ? <ListSkeleton n={3} h={120} /> : null}
       {d?.book ? <BookView token={token} b={d.book} share={d} /> : null}
+      {d?.series ? <SeriesView token={token} s={d.series} share={d} /> : null}
       {d?.collection ? (
         <>
           <div className="ph">
@@ -170,8 +244,8 @@ export function ShareBookPage() {
   }, [s.data, token, bookId]);
   return (
     <Frame>
-      {s.data?.collection ? (
-        <Link className="back" to={`/s/${token}`}><Icon name="back" size="sm" />{s.data.collection.name}</Link>
+      {s.data?.collection || s.data?.series ? (
+        <Link className="back" to={`/s/${token}`}><Icon name="back" size="sm" />{s.data.collection?.name ?? s.data.series?.name}</Link>
       ) : null}
       {s.error || book.error ? <Gone error={s.error ?? book.error} /> : null}
       {s.needPw ? <Password wrong={s.wrong} submit={s.submit} /> : null}
@@ -188,7 +262,7 @@ export function ShareReaderPage() {
   const s = useShare(token);
   const [error, setError] = useState<unknown>(null);
   const [open, setOpen] = useState<Record<string, unknown> | null>(null);
-  const back = () => nav(s.data?.kind === "collection" ? `/s/${token}/b/${bookId}` : `/s/${token}`, { replace: true });
+  const back = () => nav(s.data?.kind !== "book" ? `/s/${token}/b/${bookId}` : `/s/${token}`, { replace: true });
   const { frame, loaded, post } = useReaderFrame((m, post) => {
     if (m.type === "ready" && open) post(open);
     if (m.type === "closed") back();

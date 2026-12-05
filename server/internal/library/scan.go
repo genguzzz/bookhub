@@ -644,11 +644,16 @@ func (m *Manager) createBook(ctx context.Context, tx *sql.Tx, l *libRow, c candi
 		status = "error"
 	}
 	now := time.Now().Unix()
+	unit := bookUnit(e.Unit, stem(c.path), l.Kind, seriesName != "")
+	var vol any
+	if e.Volume != nil && unit == "chapter" {
+		vol = *e.Volume
+	}
 	res, err := tx.ExecContext(ctx, `INSERT INTO book (library_id, kind, title, sort_title, subtitle, description, language, publisher, published_date, isbn,
-		series_id, series_index, cover_id, page_count, reading_direction, status, error_message, added_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		series_id, series_index, cover_id, page_count, reading_direction, status, error_message, added_at, updated_at, unit, volume)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		l.ID, string(l.Kind), title, sortKey(title), nullStr(e.Subtitle), nullStr(e.Description), nullStr(e.Language), nullStr(e.Publisher),
-		nullStr(e.Published), nullStr(e.ISBN), seriesID, idxArg, cover, pages, dir, status, nullStr(a.errMsg), now, now)
+		nullStr(e.Published), nullStr(e.ISBN), seriesID, idxArg, cover, pages, dir, status, nullStr(a.errMsg), now, now, unit, vol)
 	if err != nil {
 		return 0, err
 	}
@@ -761,6 +766,13 @@ func (m *Manager) applyExtracted(ctx context.Context, tx *sql.Tx, l *libRow, boo
 			idx = *e.SeriesIndex
 		}
 		tx.ExecContext(ctx, `UPDATE book SET series_id = ?, series_index = COALESCE(?, series_index) WHERE id = ?`, sid, idx, bookID)
+		if e.Unit != "" {
+			var vol any
+			if e.Volume != nil && e.Unit == "chapter" {
+				vol = *e.Volume
+			}
+			tx.ExecContext(ctx, `UPDATE book SET unit = ?, volume = ? WHERE id = ?`, e.Unit, vol, bookID)
+		}
 	}
 	return nil
 }

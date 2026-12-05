@@ -61,9 +61,13 @@ func (ci *ComicInfo) extracted() *Extracted {
 	e := &Extracted{Identifiers: map[string]string{}}
 	e.Title = strings.TrimSpace(ci.Title)
 	e.Series = strings.TrimSpace(ci.Series)
+	// Number = a chapter (话) of the Volume, if any; only a Volume = the volume (单行本) itself
 	e.SeriesIndex = parseFloatPtr(ci.Number)
-	if e.SeriesIndex == nil {
-		e.SeriesIndex = parseFloatPtr(ci.Volume)
+	if e.SeriesIndex != nil {
+		e.Unit = "chapter"
+		e.Volume = parseFloatPtr(ci.Volume)
+	} else if e.SeriesIndex = parseFloatPtr(ci.Volume); e.SeriesIndex != nil {
+		e.Unit = "volume"
 	}
 	e.Description = HTMLToText(ci.Summary)
 	e.Authors = splitPeople(ci.Writer)

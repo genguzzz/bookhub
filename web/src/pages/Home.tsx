@@ -1,10 +1,10 @@
-// 首页: continue reading, recently added, series with new books, libraries.
+// 首页: continue reading, recently added (by work: a series batch is one card), libraries.
 import { Link } from "react-router";
 import { api } from "@/api";
 import { useMe } from "@/lib/auth";
 import { authors, pct, ago } from "@/lib/format";
 import { useLoad, useReloadOn } from "@/lib/hooks";
-import { displayTitle } from "@shared/api-client";
+import { displayTitle, newBooksLabel } from "@shared/api-client";
 import { BookCard, Cover, SeriesCard } from "@/ui/covers";
 import { Icon } from "@/ui/icons";
 import { Empty, ErrorState, GridSkeleton } from "@/ui/kit";
@@ -58,27 +58,20 @@ export function Home() {
           </div>
         </section>
       ) : null}
-      {h && h.recentlyAdded.length ? (
+      {h && h.recent.length ? (
         <section className="section">
           <div className="section-h">
             <h2>最近添加</h2>
           </div>
+          {/* by work: a comic imported with its chapters is one series card 「新增 12 话」 */}
           <div className="hrow">
-            {h.recentlyAdded.map((b, i) => (
-              <BookCard key={b.id} b={b} i={i} />
-            ))}
-          </div>
-        </section>
-      ) : null}
-      {h && h.recentSeries.length ? (
-        <section className="section">
-          <div className="section-h">
-            <h2>系列更新</h2>
-          </div>
-          <div className="hrow">
-            {h.recentSeries.map((s, i) => (
-              <SeriesCard key={s.id} s={s} i={i} />
-            ))}
+            {h.recent.map((it, i) =>
+              it.series ? (
+                <SeriesCard key={`s${it.series.id}`} s={it.series} i={i} tag={newBooksLabel(it)} line={authors(it.series.authors) || "\u00a0"} />
+              ) : it.book ? (
+                <BookCard key={`b${it.book.id}`} b={it.book} i={i} />
+              ) : null,
+            )}
           </div>
         </section>
       ) : null}

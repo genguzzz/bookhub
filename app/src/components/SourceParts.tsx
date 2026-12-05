@@ -54,6 +54,8 @@ const STATE_COLOR: Record<SourceStatus["state"], () => string> = {
 };
 const STATE_LABEL: Record<SourceStatus["state"], string> = { ok: "可用", needs_setup: "需要设置", needs_verification: "需要验证", needs_login: "需要登录", error: "出错", disabled: "已停用" };
 
+export const stateColor = (state: SourceStatus["state"]) => STATE_COLOR[state]();
+
 export function StatusDot({ status }: { status: SourceStatus }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
@@ -76,6 +78,48 @@ export function SourceCard({ s, onOpen }: { s: SourceInfo; onOpen?: () => void }
       </View>
       <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
     </Press>
+  );
+}
+
+/** A source item as a cover card, for the two-column feeds on 发现 and the source page. */
+export function SourceItemCard({ item, width }: { item: SourceItem; width: number }) {
+  const meta = [item.year, item.formats[0]?.toUpperCase(), item.size ? size(item.size) : null].filter(Boolean).join(" · ");
+  return (
+    <Press onPress={() => router.push(itemHref(item.sourceId, item.id))} label={item.title} scale={0.97} style={{ width }}>
+      <View>
+        <Cover url={item.coverUrl} title={item.title} width={width} radius={8} />
+        {item.inLibrary ? (
+          <View style={{ position: "absolute", left: 6, top: 6 }}><Tag solid color={colors.success} text="已在书库" /></View>
+        ) : null}
+        {item.latestChapter ? (
+          <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.55)", borderBottomLeftRadius: 8, borderBottomRightRadius: 8, paddingHorizontal: 7, paddingVertical: 3 }}>
+            <Text style={{ color: "#fff", fontSize: 11, fontWeight: "600" }} numberOfLines={1}>更新到 {item.latestChapter}</Text>
+          </View>
+        ) : null}
+      </View>
+      <Text style={{ fontSize: 14, fontWeight: "600", color: colors.text, marginTop: 7, lineHeight: 19 }} numberOfLines={2}>{item.title}</Text>
+      {item.authors.length ? <Text style={{ fontSize: 12, color: colors.textSoft, marginTop: 2 }} numberOfLines={1}>{item.authors.join("、")}</Text> : null}
+      {meta ? <Text style={{ fontSize: 11, color: colors.textFaint, marginTop: 2 }} numberOfLines={1}>{meta}</Text> : null}
+    </Press>
+  );
+}
+
+/** Splits items into two columns by running height, so the cards pack tight (a waterfall, not ragged rows). */
+export function SourceItemGrid({ items, tile, gap = 16 }: { items: SourceItem[]; tile: number; gap?: number }) {
+  const cols: SourceItem[][] = [[], []];
+  const h = [0, 0];
+  for (const it of items) {
+    const c = h[0] <= h[1] ? 0 : 1;
+    cols[c].push(it);
+    // cover + title (1–2 lines) + author + meta, enough to balance the columns
+    h[c] += tile * 1.5 + 7 + (it.title.length > 11 ? 38 : 19) + (it.authors.length ? 16 : 0) + 15 + gap;
+  }
+  return (
+    <View style={{ flexDirection: "row", gap, alignItems: "flex-start" }}>
+      {cols.map((col, i) => (
+        <View key={i} style={{ gap: 20 }}>{col.map((it) => <SourceItemCard key={it.id} item={it} width={tile} />)}</View>
+      ))}
+    </View>
   );
 }
 

@@ -9,9 +9,9 @@ import { Cover } from "./Cover";
 import { ProgressBar, Tag, longPressHaptic } from "./ui";
 import { openBookMenu } from "./BookMenu";
 import { colors } from "@/lib/theme";
-import type { BookSummary, SeriesSummary } from "@/lib/api";
+import type { BookSummary, SeriesSummary, ShelfItem } from "@/lib/api";
 import { authors, bookLine, pct, progressText } from "@/lib/format";
-import { displayTitle } from "@shared/api-client";
+import { displayTitle, newBooksLabel } from "@shared/api-client";
 import { usePinnedBook } from "@/lib/bookCache";
 
 function ZoomLink({ href, children, onLongPress, style, label }: { href: Href; children: ReactNode; onLongPress?: () => void; style?: StyleProp<ViewStyle>; label: string }) {
@@ -107,7 +107,8 @@ export function BookRow({ book, right }: { book: BookSummary; right?: ReactNode 
   );
 }
 
-export function SeriesTile({ series, width }: { series: SeriesSummary; width: number }) {
+/** note replaces the status line, e.g. 「新增 12 话」 for a series on 最近添加. */
+export function SeriesTile({ series, width, note }: { series: SeriesSummary; width: number; note?: string | null }) {
   return (
     <ZoomLink href={`/series/${series.id}`} label={series.name} style={{ width }}>
       <View>
@@ -124,9 +125,18 @@ export function SeriesTile({ series, width }: { series: SeriesSummary; width: nu
         </View>
       </View>
       <Text style={{ fontSize: 13, fontWeight: "600", color: colors.text, marginTop: 6 }} numberOfLines={2}>{series.name}</Text>
-      <Text style={{ fontSize: 12, color: colors.textFaint, marginTop: 2 }} numberOfLines={1}>{series.status === "completed" ? "已完结" : series.status === "ongoing" ? "连载中" : authors(series.authors)}</Text>
+      <Text style={{ fontSize: 12, color: note ? colors.primary : colors.textFaint, marginTop: 2 }} numberOfLines={1}>
+        {note ?? (series.status === "completed" ? "已完结" : series.status === "ongoing" ? "连载中" : authors(series.authors))}
+      </Text>
     </ZoomLink>
   );
+}
+
+/** One 最近添加 entry: a book, or the series its new books belong to (「新增 12 话」 instead of 12 tiles). */
+export function ShelfTile({ item, width }: { item: ShelfItem; width: number }) {
+  if (item.series) return <SeriesTile series={item.series} width={width} note={newBooksLabel(item)} />;
+  if (item.book) return <BookTile book={item.book} width={width} />;
+  return null;
 }
 
 // Columns for a grid of 2:3 tiles at the given content width.

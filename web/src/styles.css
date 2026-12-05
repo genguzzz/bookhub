@@ -331,3 +331,17 @@ a.btn:active, a.ibtn:active, a.chip:active, [role="button"]:active, [role="check
 .pubpw { max-width: 360px; margin: 8vh auto 0; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px; text-align: center; }
 .pubpw h2 { margin: 0; font-size: 18px; }
 .pubpw .input, .pubpw .btn { width: 100%; }
+
+/* series page: volume headings, 关联作品 cards with a remove button */
+.vol-h { font-size: 16px; font-weight: 700; margin: 0 0 12px; display: flex; align-items: baseline; gap: 8px; }
+.rel { position: relative; }
+.rel .rel-x { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: blur(8px); opacity: 0; transition: opacity 160ms; }
+.rel:hover .rel-x, .rel .rel-x:focus-visible { opacity: 1; }
+@media (hover: none) { .rel .rel-x { opacity: 1; } }
+
+/* shared series: chapters as compact numbered tiles */
+.chgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.chtile { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--border); color: var(--text); text-decoration: none; transition: background 140ms, transform 140ms; min-width: 0; }
+.chtile:hover { background: var(--hover); }
+.chtile b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.chtile span { font-size: 12px; color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

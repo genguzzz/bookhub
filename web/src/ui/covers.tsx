@@ -76,13 +76,14 @@ export function BookCard({ b, i = 0, showSeries }: { b: BookSummary; i?: number;
   );
 }
 
-export function SeriesCard({ s, i = 0 }: { s: SeriesSummary; i?: number }) {
+/** tag: the cover badge (default the book count); line: the line under the name (default unread / authors). */
+export function SeriesCard({ s, i = 0, tag, line }: { s: SeriesSummary; i?: number; tag?: string | null; line?: string | null }) {
   const name = sharedName("series", s.id);
   return (
     <Link to={`/series/${s.id}`} viewTransition className="bcard" style={{ "--i": Math.min(i, 30) } as React.CSSProperties} onClick={() => (lastShared = name)}>
-      <Cover cover={s.cover} title={s.name} sub={authors(s.authors)} shared={lastShared === name ? name : null} tag={`${s.bookCount} ${s.kind === "comic" ? "话/卷" : "本"}`} />
+      <Cover cover={s.cover} title={s.name} sub={authors(s.authors)} shared={lastShared === name ? name : null} tag={tag ?? `${s.bookCount} ${s.kind === "comic" ? "话/卷" : "本"}`} />
       <div className="t">{s.name}</div>
-      <div className="a">{s.unreadCount ? `${s.unreadCount} 本未读` : authors(s.authors) || " "}</div>
+      <div className="a">{line ?? (s.unreadCount ? `${s.unreadCount} 本未读` : authors(s.authors) || " ")}</div>
     </Link>
   );
 }

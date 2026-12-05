@@ -27,7 +27,7 @@ func (m *Manager) Summaries(ctx context.Context, userID int64, ids []int64) ([]m
 	in := placeholders(len(ids))
 	args := int64Args(ids)
 	rows, err := m.db.QueryContext(ctx, `SELECT b.id, b.library_id, b.kind, b.title, b.subtitle, b.series_id, s.name, b.series_index,
-		b.cover_id, c.hash, c.width, c.height, c.color, b.status, b.added_at, b.updated_at
+		b.cover_id, c.hash, c.width, c.height, c.color, b.status, b.added_at, b.updated_at, b.unit, b.volume
 		FROM book b LEFT JOIN series s ON s.id = b.series_id LEFT JOIN cover c ON c.id = b.cover_id WHERE b.id IN (`+in+`)`, args...)
 	if err != nil {
 		return nil, err
@@ -37,13 +37,14 @@ func (m *Manager) Summaries(ctx context.Context, userID int64, ids []int64) ([]m
 		var b model.BookSummary
 		var subtitle, sname, chash, color sql.NullString
 		var sid, cid, cw, ch sql.NullInt64
-		var sidx sql.NullFloat64
+		var sidx, vol sql.NullFloat64
 		var added, updated int64
-		if err := rows.Scan(&b.ID, &b.LibraryID, &b.Kind, &b.Title, &subtitle, &sid, &sname, &sidx, &cid, &chash, &cw, &ch, &color, &b.Status, &added, &updated); err != nil {
+		if err := rows.Scan(&b.ID, &b.LibraryID, &b.Kind, &b.Title, &subtitle, &sid, &sname, &sidx, &cid, &chash, &cw, &ch, &color, &b.Status, &added, &updated, &b.Unit, &vol); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		b.Subtitle = strp(subtitle)
+		b.Volume = floatp(vol)
 		if sid.Valid {
 			b.Series = &model.SeriesRef{ID: sid.Int64, Name: sname.String, Index: floatp(sidx)}
 		}
@@ -464,7 +465,8 @@ func (m *Manager) seriesSummaries(ctx context.Context, userID int64, ids []int64
 		COALESCE(s.cover_id, (SELECT b.cover_id FROM book b WHERE b.series_id = s.id AND b.deleted_at IS NULL AND b.cover_id IS NOT NULL ORDER BY b.series_index, b.id LIMIT 1)),
 		(SELECT COUNT(*) FROM book b WHERE b.series_id = s.id AND b.deleted_at IS NULL),
 		(SELECT COUNT(*) FROM book b WHERE b.series_id = s.id AND b.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM read_progress rp WHERE rp.book_id = b.id AND rp.user_id = ? AND rp.finished = 1)),
-		(SELECT MAX(b.updated_at) FROM book b WHERE b.series_id = s.id AND b.deleted_at IS NULL)
+		(SELECT MAX(b.updated_at) FROM book b WHERE b.series_id = s.id AND b.deleted_at IS NULL),
+		COALESCE((SELECT b.unit FROM book b WHERE b.series_id = s.id AND b.deleted_at IS NULL GROUP BY b.unit ORDER BY COUNT(*) DESC LIMIT 1), 'book')
 		FROM series s WHERE s.id IN (`+in+`)`, append([]any{userID}, args...)...)
 	if err != nil {
 		return nil, err
@@ -475,7 +477,7 @@ func (m *Manager) seriesSummaries(ctx context.Context, userID int64, ids []int64
 		var s model.SeriesSummary
 		var updated int64
 		var cover, bookUpdated sql.NullInt64
-		if err := rows.Scan(&s.ID, &s.LibraryID, &s.Kind, &s.Name, &s.Status, &updated, &cover, &s.BookCount, &s.UnreadCount, &bookUpdated); err != nil {
+		if err := rows.Scan(&s.ID, &s.LibraryID, &s.Kind, &s.Name, &s.Status, &updated, &cover, &s.BookCount, &s.UnreadCount, &bookUpdated, &s.Unit); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -602,6 +604,9 @@ func (m *Manager) Series(ctx context.Context, userID, id int64) (*model.Series, 
 	if s.Books, err = m.Summaries(ctx, userID, ids); err != nil {
 		return nil, err
 	}
+	if s.Relations, err = m.seriesRelations(ctx, userID, id); err != nil {
+		return nil, err
+	}
 	return &s, nil
 }
 
@@ -693,6 +698,94 @@ func (m *Manager) Tags(ctx context.Context) ([]TagCount, error) {
 
 // ---- home, search ----
 
+// batchWindow: books of one series added within this time of its latest one arrived together (one import).
+const batchWindow = 6 * 60 * 60
+
+// recentShelf is 最近添加 by work: newest first, a series once — as itself when it is a comic or when several of
+// its books arrived together ("新增 12 话"), else as its book.
+func (m *Manager) recentShelf(ctx context.Context, userID int64, limit int) ([]model.ShelfItem, error) {
+	rows, err := m.db.QueryContext(ctx, `SELECT id, kind, series_id, added_at FROM book WHERE deleted_at IS NULL ORDER BY added_at DESC, id DESC LIMIT 2000`)
+	if err != nil {
+		return nil, err
+	}
+	type entry struct {
+		book, series int64
+		count        int
+		unit         string
+		at           int64
+	}
+	var picked []entry
+	seen := map[int64]bool{}
+	for rows.Next() && len(picked) < limit {
+		var id, at int64
+		var kind string
+		var sid sql.NullInt64
+		if err := rows.Scan(&id, &kind, &sid, &at); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if !sid.Valid {
+			picked = append(picked, entry{book: id, at: at})
+			continue
+		}
+		if seen[sid.Int64] {
+			continue
+		}
+		seen[sid.Int64] = true
+		picked = append(picked, entry{book: id, series: sid.Int64, at: at, unit: kind})
+	}
+	rows.Close()
+	var bookIDs, seriesIDs []int64
+	for i := range picked {
+		e := &picked[i]
+		if e.series != 0 {
+			var unit sql.NullString
+			m.db.QueryRowContext(ctx, `SELECT COUNT(*), MAX(unit) FROM book WHERE series_id = ? AND deleted_at IS NULL AND added_at >= ?`,
+				e.series, e.at-batchWindow).Scan(&e.count, &unit)
+			if e.unit != string(model.KindComic) && e.count < 2 {
+				e.series = 0 // one book of an ebook series: show the book
+			} else {
+				e.unit = unit.String
+			}
+		}
+		if e.series != 0 {
+			seriesIDs = append(seriesIDs, e.series)
+		} else {
+			bookIDs = append(bookIDs, e.book)
+		}
+	}
+	books, err := m.Summaries(ctx, userID, bookIDs)
+	if err != nil {
+		return nil, err
+	}
+	series, err := m.seriesSummaries(ctx, userID, seriesIDs)
+	if err != nil {
+		return nil, err
+	}
+	bookBy := map[int64]*model.BookSummary{}
+	for i := range books {
+		bookBy[books[i].ID] = &books[i]
+	}
+	seriesBy := map[int64]*model.SeriesSummary{}
+	for i := range series {
+		seriesBy[series[i].ID] = &series[i]
+	}
+	out := []model.ShelfItem{}
+	for _, e := range picked {
+		it := model.ShelfItem{AddedAt: time.Unix(e.at, 0).UTC()}
+		if e.series != 0 {
+			if it.Series = seriesBy[e.series]; it.Series == nil {
+				continue
+			}
+			it.NewCount, it.NewUnit = e.count, e.unit
+		} else if it.Book = bookBy[e.book]; it.Book == nil {
+			continue
+		}
+		out = append(out, it)
+	}
+	return out, nil
+}
+
 // Home: 继续阅读 lists books in the 在读 state (started, not finished; same rule as status=reading).
 func (m *Manager) Home(ctx context.Context, userID int64) (*model.Home, error) {
 	h := &model.Home{}
@@ -704,7 +797,11 @@ func (m *Manager) Home(ctx context.Context, userID int64) (*model.Home, error) {
 	if h.ContinueReading, err = m.Summaries(ctx, userID, ids); err != nil {
 		return nil, err
 	}
-	ids, err = collectIDs(m.db.QueryContext(ctx, `SELECT id FROM book WHERE deleted_at IS NULL ORDER BY added_at DESC, id DESC LIMIT 20`))
+	if h.Recent, err = m.recentShelf(ctx, userID, 20); err != nil {
+		return nil, err
+	}
+	ids, err = collectIDs(m.db.QueryContext(ctx, `SELECT id FROM book WHERE deleted_at IS NULL AND NOT (kind = 'comic' AND series_id IS NOT NULL)
+		ORDER BY added_at DESC, id DESC LIMIT 20`))
 	if err != nil {
 		return nil, err
 	}

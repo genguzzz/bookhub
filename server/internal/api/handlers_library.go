@@ -269,6 +269,25 @@ func (s *Server) seriesGet(r *http.Request, id int64) (any, error) {
 	return s.Library.Series(r.Context(), uid(r), id)
 }
 
+func (s *Server) seriesRelationPut(r *http.Request, id int64) (any, error) {
+	var in struct {
+		RelatedID int64  `json:"relatedId"`
+		Kind      string `json:"kind"`
+	}
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	return s.Library.SetSeriesRelation(r.Context(), uid(r), id, in.RelatedID, in.Kind)
+}
+
+func (s *Server) seriesRelationDelete(r *http.Request, id int64) (any, error) {
+	related, err := idParam(r, "relatedId")
+	if err != nil {
+		return nil, err
+	}
+	return s.Library.DeleteSeriesRelation(r.Context(), uid(r), id, related)
+}
+
 func (s *Server) seriesPatch(r *http.Request, id int64) (any, error) {
 	var p library.SeriesPatch
 	raw, err := decodeRaw(r, &p)

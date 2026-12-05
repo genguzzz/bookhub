@@ -100,7 +100,7 @@ export function BookPage() {
             {b.series ? (
               <Link className="chip" to={`/series/${b.series.id}`}>
                 {b.series.name}
-                {b.series.index != null ? ` · 第 ${b.series.index} ${b.kind === "comic" ? "话/卷" : "卷"}` : ""}
+                {b.series.index != null ? ` · 第 ${b.series.index} ${b.unit === "chapter" ? "话" : "卷"}` : ""}
               </Link>
             ) : null}
             {b.formats.map((f) => (

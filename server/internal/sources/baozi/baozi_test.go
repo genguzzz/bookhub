@@ -2,6 +2,7 @@ package baozi
 
 import (
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -78,6 +79,22 @@ func TestParseHome(t *testing.T) {
 		if len(s.Items) == 0 || s.Items[0].ID == "" || s.Items[0].Title == "" {
 			t.Errorf("section %q: %d items, first %+v", s.Title, len(s.Items), s.Items)
 		}
+	}
+	latest := 0
+	for _, s := range secs {
+		for _, it := range s.Items {
+			for _, a := range it.Authors {
+				if strings.HasPrefix(a, "更新至") {
+					t.Fatalf("update line taken as author: %+v", it)
+				}
+			}
+			if it.LatestChapter != nil {
+				latest++
+			}
+		}
+	}
+	if latest == 0 {
+		t.Error("最近更新 cards carry no latest chapter")
 	}
 	t.Logf("%d sections: %s %d, %s %d", len(secs), secs[0].Title, len(secs[0].Items), secs[len(secs)-1].Title, len(secs[len(secs)-1].Items))
 }

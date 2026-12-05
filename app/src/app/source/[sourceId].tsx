@@ -1,11 +1,12 @@
-// One online source: its state and actions at the top (验证 / 登录 / 检查, admin), then 搜索 (with the
-// source's own filters), 浏览 (explore sections, comic sources) and 设置 (admin; passwords are never shown).
+// One online source: 搜索 (with the source's own filters), 浏览 (explore sections, comic sources) and 设置 (admin;
+// passwords are never shown). Its state, details and actions (验证 / 登录 / 检查, admin) sit behind the status
+// button in the top bar; the page itself shows one tappable line only when the source needs attention.
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Switch, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { Chip, ChipRow, EmptyState, ErrorBox, ErrorState, FadeIn, MoreFooter, PillButton, Pull, Screen, Segmented, Skeleton, TopBar, styles, toast, toastError } from "@/components/ui";
-import { SourceItemRow, StatusDot, runErrorAction } from "@/components/SourceParts";
+import { Chip, ChipRow, EmptyState, ErrorBox, ErrorState, FadeIn, MoreFooter, PillButton, Press, Pull, Screen, Segmented, Sheet, Skeleton, TopBar, styles, toast, toastError } from "@/components/ui";
+import { SourceItemGrid, StatusDot, runErrorAction, stateColor } from "@/components/SourceParts";
 import { api, type SourceInfoWithSettings, type SourceSetting } from "@/lib/api";
 import { invalidate, mutate, useAutoMore, useQuery } from "@/lib/query";
 import { usePages } from "@/lib/sourcePages";
@@ -80,6 +81,8 @@ export default function SourceScreen() {
   const { sourceId: raw, q: q0, section: sec0 } = useLocalSearchParams<{ sourceId: string; q?: string; section?: string }>();
   const id = decodeURIComponent(raw);
   const admin = useSettings((s) => s.userRole === "admin");
+  const { width } = useWindowDimensions();
+  const tile = Math.floor((Math.min(width, 700) - 16 * 2 - 16) / 2);
   const src = useQuery(`source:${id}`, () => api.source(id));
   const s = src.data;
   const [tab, setTab] = useState<"search" | "explore" | "settings">(sec0 ? "explore" : "search");
@@ -87,6 +90,7 @@ export default function SourceScreen() {
   const [q, setQ] = useState(q0 ?? "");
   const [filters, setFilters] = useState<Record<string, string | string[]>>({});
   const [running, setRunning] = useState<string | null>(null);
+  const [statusOpen, setStatusOpen] = useState(false);
   const sections = useQuery(s?.caps.explore ? `source:${id}:sections` : null, () => api.sourceSections(id));
   const [section, setSection] = useState<string | null>(sec0 ?? null);
   const sec = section ?? sections.data?.sections[0]?.id ?? null;
@@ -124,33 +128,29 @@ export default function SourceScreen() {
 
   return (
     <Screen>
-      <TopBar title={s?.name ?? ""} />
+      <TopBar
+        title={s?.name ?? ""}
+        right={s ? (
+          <Pressable onPress={() => setStatusOpen(true)} hitSlop={8} accessibilityLabel="来源状态" style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}>
+            <Ionicons name="pulse-outline" size={22} color={colors.text} />
+            <View style={{ position: "absolute", top: 8, right: 7, width: 8, height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: colors.bg, backgroundColor: stateColor(s.enabled ? s.status.state : "disabled") }} />
+          </Pressable>
+        ) : null}
+      />
       <ScrollView {...auto} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 60 }} refreshControl={<Pull onRefresh={() => Promise.all([src.refresh(), list.refresh()])} />}>
         {src.error && !s ? <ErrorState back code={src.errorCode} text={src.error} onRetry={() => void src.refresh()} /> : null}
         {!s && !src.error ? <Skeleton width="100%" height={110} /> : null}
         {s ? (
           <FadeIn>
-            <View style={{ padding: 14, borderRadius: radius.md, backgroundColor: colors.card, gap: 8 }}>
-              {admin && s.status.actions.length ? (
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                  {s.status.actions.map((a) => <PillButton key={a.id} small variant={a.destructive ? "danger" : a.id === "verify" || a.id === "login" ? "primary" : "soft"} label={a.label} loading={running === a.id} disabled={!!running && running !== a.id} onPress={() => void act(a.id, a.label)} />)}
-                </View>
-              ) : null}
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <View style={{ flex: 1 }}><StatusDot status={s.status} /></View>
-                {admin ? <Switch value={s.enabled} onValueChange={(v) => { void setEnabled(v); }} trackColor={{ true: colors.primary }} accessibilityLabel="启用来源" /> : null}
-              </View>
-              {s.status.details.map((d) => (
-                <View key={d.label} style={{ flexDirection: "row", gap: 10 }}>
-                  <Text style={[styles.faint, { width: 84 }]}>{d.label}</Text>
-                  <Text style={{ flex: 1, fontSize: 13, color: colors.text }}>{d.value}</Text>
-                </View>
-              ))}
-              {s.status.checkedAt ? <Text style={styles.faint}>检查于 {ago(s.status.checkedAt)}{s.hosts.length ? ` · ${s.hosts.join("、")}` : ""}</Text> : null}
-            </View>
+            {!s.enabled || s.status.state !== "ok" ? (
+              <Press onPress={() => setStatusOpen(true)} label="来源状态" style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderRadius: radius.md, backgroundColor: colors.card }}>
+                <View style={{ flex: 1 }}><StatusDot status={s.enabled ? s.status : { ...s.status, state: "disabled", message: null }} /></View>
+                <Ionicons name="chevron-forward" size={15} color={colors.textFaint} />
+              </Press>
+            ) : null}
 
             <Segmented
-              style={{ marginTop: 14 }}
+              style={{ marginTop: !s.enabled || s.status.state !== "ok" ? 12 : 4 }}
               value={tab}
               onChange={setTab}
               options={[
@@ -206,13 +206,36 @@ export default function SourceScreen() {
                 {tab === "search" && !q ? <EmptyState icon="search-outline" text={`输入关键词，在 ${s.name} 里找书`} /> : null}
                 {!list.loading && !list.error && list.key && list.items.length === 0 ? <EmptyState icon="file-tray-outline" text="没有找到" /> : null}
                 {list.total ? <Text style={[styles.faint, { marginVertical: 6 }]}>共 {list.total} 条</Text> : null}
-                {list.items.map((it) => <SourceItemRow key={it.id} item={it} />)}
+                {!list.total && list.items.length ? <View style={{ height: 6 }} /> : null}
+                <SourceItemGrid items={list.items} tile={tile} />
                 <MoreFooter show={list.items.length > 0 && (list.hasMore || (!!list.error && list.items.length > 0))} error={list.items.length ? list.error ?? undefined : undefined} onRetry={list.retryMore} />
               </View>
             ) : null}
           </FadeIn>
         ) : null}
       </ScrollView>
+      {s ? (
+        <Sheet visible={statusOpen} onClose={() => setStatusOpen(false)} title="来源状态" scroll>
+          <View style={{ gap: 10 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <View style={{ flex: 1 }}><StatusDot status={s.enabled ? s.status : { ...s.status, state: "disabled", message: null }} /></View>
+              {admin ? <Switch value={s.enabled} onValueChange={(v) => { void setEnabled(v); }} trackColor={{ true: colors.primary }} accessibilityLabel="启用来源" /> : null}
+            </View>
+            {s.status.details.map((d) => (
+              <View key={d.label} style={{ flexDirection: "row", gap: 10 }}>
+                <Text style={[styles.faint, { width: 84 }]}>{d.label}</Text>
+                <Text style={{ flex: 1, fontSize: 13, color: colors.text }}>{d.value}</Text>
+              </View>
+            ))}
+            {s.status.checkedAt ? <Text style={styles.faint}>检查于 {ago(s.status.checkedAt)}{s.hosts.length ? ` · ${s.hosts.join("、")}` : ""}</Text> : null}
+            {admin && s.status.actions.length ? (
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 }}>
+                {s.status.actions.map((a) => <PillButton key={a.id} small variant={a.destructive ? "danger" : a.id === "verify" || a.id === "login" ? "primary" : "soft"} label={a.label} loading={running === a.id} disabled={!!running && running !== a.id} onPress={() => void act(a.id, a.label)} />)}
+              </View>
+            ) : null}
+          </View>
+        </Sheet>
+      ) : null}
     </Screen>
   );
 }

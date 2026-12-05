@@ -135,6 +135,10 @@ func run(cfg *config.Config) error {
 	}
 	defer lib.Stop()
 
+	// Fill the recommendation lists in the background, so the first reader after a start does not wait for
+	// 豆瓣 / Open Library and friends (sources.Registry.Warm).
+	go src.Warm(ctx)
+
 	// BaseContext ends long-lived requests (SSE) when the server stops.
 	hs := &http.Server{Addr: cfg.Listen, Handler: srv.Router(), ReadHeaderTimeout: 10 * time.Second,
 		BaseContext: func(net.Listener) context.Context { return ctx }}

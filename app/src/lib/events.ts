@@ -67,6 +67,7 @@ function dispatch(ev: ServerEvent) {
       for (const id of ev.bookIds) invalidate(`book:${id}`);
       for (const id of ev.seriesIds) invalidate(`series:${id}`);
       invalidate("seriesList");
+      invalidate("works");
       break;
     case "library.scan":
       invalidate("libraries");

@@ -7,11 +7,12 @@ import { useState } from "react";
 import { Platform, Share as RNShare, Switch, Text, TextInput, View, type StyleProp, type ViewStyle } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { Ionicons } from "@expo/vector-icons";
-import { IconButton, PillButton, Press, Segmented, Sheet, Skeleton, confirm, styles, toast, toastError } from "@/components/ui";
+import { IconButton, PillButton, Press, Segmented, Sheet, confirm, styles, toast, toastError } from "@/components/ui"
 import { api, type Share, type ShareKind } from "@/lib/api";
 import { SHARE_KIND_WORD } from "@shared/api-client";
 import { invalidate, useQuery } from "@/lib/query";
 import { colors, radius } from "@/lib/theme";
+import { Bone } from "./Skeletons";
 
 type Expiry = "86400" | "604800" | "2592000" | "0";
 const EXPIRY: { value: Expiry; label: string }[] = [
@@ -135,7 +136,7 @@ export function ShareSheet({ kind, targetId, title, visible, onClose }: { kind: 
           style={{ height: 44, borderRadius: radius.md, paddingHorizontal: 12, backgroundColor: colors.cardMuted, color: colors.text, fontSize: 15 }} />
       </Field>
       <Text style={[styles.faint, { marginTop: 22, marginBottom: 8 }]}>已有的链接</Text>
-      {!list.data && !list.error ? <Skeleton width="100%" height={52} /> : null}
+      {!list.data && !list.error ? <Bone width="100%" height={52} /> : null}
       {list.data && !list.data.length ? <Text style={styles.faint}>还没有分享过</Text> : null}
       {list.data?.length ? <View style={{ gap: 8 }}>{list.data.map((s) => <ShareRow key={s.id} s={s} />)}</View> : null}
       <View style={{ height: 4 }} />

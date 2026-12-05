@@ -10,13 +10,14 @@ import { Cover } from "@/components/Cover";
 import { ActionSheet, type SheetAction } from "@/components/ActionSheet";
 import { bookActions } from "@/components/BookMenu";
 import { ShareSheet } from "@/components/ShareSheet";
-import { Chip, ErrorBox, ErrorState, FadeIn, Group, ListItem, PillButton, Press, ProgressBar, Row, Screen, SectionTitle, Sheet, Skeleton, TopBar, styles, toast, toastError } from "@/components/ui";
+import { Chip, ErrorBox, ErrorState, FadeIn, Group, ListItem, PillButton, Press, ProgressBar, Row, Screen, SectionTitle, Sheet, TopBar, styles, toast, toastError } from "@/components/ui"
 import { api, coverSource, type Book, type Candidate, type MetadataField, type ProviderResult } from "@/lib/api";
 import { invalidate, mutate, useQuery } from "@/lib/query";
 import { bookMeta, cacheSupported, canCache, cancelDownload, download, removeBook, useCachedBook } from "@/lib/bookCache";
 import { ROLE_LABEL, ago, date, pct, size } from "@/lib/format";
 import { colors, radius } from "@/lib/theme";
 import { useSettings } from "@/lib/settings";
+import { Bone } from "@/components/Skeletons";
 
 function Hero({ book }: { book: Book }) {
   const { width } = useWindowDimensions();
@@ -70,9 +71,9 @@ function Hero({ book }: { book: Book }) {
 function HeroSkeleton() {
   return (
     <View style={{ alignItems: "center", gap: 12, paddingTop: 4 }}>
-      <Skeleton width={140} height={210} />
-      <Skeleton width={200} height={22} />
-      <Skeleton width={120} height={14} />
+      <Bone width={140} height={210} />
+      <Bone width={200} height={22} />
+      <Bone width={120} height={14} />
     </View>
   );
 }

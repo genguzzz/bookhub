@@ -1,5 +1,5 @@
 // Shared UI primitives. Every tap: pressed animation (no haptic: haptics are kept for long-press menus and
-// errors); results: toast()/toastError(); destructive actions: confirm(); loading: Skeleton.
+// errors); results: toast()/toastError(); destructive actions: confirm(); loading: components/Skeletons.tsx.
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   ActivityIndicator, Alert, Animated, Easing, Modal, PanResponder, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View,
@@ -28,12 +28,32 @@ export function Screen({ children, style }: { children: ReactNode; style?: Style
   return <View style={[{ flex: 1, backgroundColor: colors.bg }, style]}>{children}</View>;
 }
 
-// Fades + lifts its content in once on mount (lists, detail bodies after the skeleton).
-export function FadeIn({ children, delay = 0, style }: { children: ReactNode; delay?: number; style?: StyleProp<ViewStyle> }) {
-  const [a] = useState(() => new Animated.Value(0));
+// Entrance animation. Content plays it once: when it first arrives after its skeleton. Cached content shown
+// again (a tab switch, a re-focus, a screen opened a second time) appears at once, and a background refresh
+// never replays it. `useEntrance(key, ready)` decides; FadeIn reads `animate` only when it mounts.
+const entered = new Set<string>();
+
+/** Whether the content for `key` should play its entrance: this mount waited for it (showed a skeleton), or
+ * it was never shown before in this app session. */
+export function useEntrance(key: string, ready: boolean) {
+  const [s, setS] = useState(() => ({ key, waited: !ready }));
+  if (s.key !== key) setS({ key, waited: !ready }); // adjusted during render
+  else if (!ready && !s.waited) setS({ key, waited: true });
   useEffect(() => {
-    Animated.timing(a, { toValue: 1, duration: 260, delay, easing: Easing.out(Easing.cubic), useNativeDriver: native }).start();
-  }, [a, delay]);
+    if (ready) entered.add(key);
+  }, [key, ready]);
+  const waited = s.key === key ? s.waited : !ready;
+  return ready && (waited || !entered.has(key));
+}
+
+// Fades + lifts its content in on mount when `animate` (see useEntrance); otherwise renders it as is.
+export function FadeIn({ children, delay = 0, style, animate = true }: { children: ReactNode; delay?: number; style?: StyleProp<ViewStyle>; animate?: boolean }) {
+  const [run] = useState(animate);
+  const [a] = useState(() => new Animated.Value(run ? 0 : 1));
+  useEffect(() => {
+    if (run) Animated.timing(a, { toValue: 1, duration: 260, delay, easing: Easing.out(Easing.cubic), useNativeDriver: native }).start();
+  }, [a, delay, run]);
+  if (!run) return <View style={style}>{children}</View>;
   return <Animated.View style={[{ opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }, style]}>{children}</Animated.View>;
 }
 
@@ -212,7 +232,7 @@ export function ProgressBar({ value, color, height = 4, style }: { value: number
   );
 }
 
-const STEP_COLOR = { done: () => colors.success, active: () => colors.primary, pending: () => colors.border, error: () => colors.danger, skipped: () => colors.border };
+const STEP_COLOR = { done: () => colors.textSoft, active: () => colors.primary, pending: () => colors.border, error: () => colors.danger, skipped: () => colors.border };
 
 // Pipeline steps (下载 → 校验 → 入库 → 元数据 → 索引): dots joined by lines, labels under each.
 export function Steps({ steps, compact }: { steps: TaskStep[]; compact?: boolean }) {
@@ -234,26 +254,13 @@ export function Steps({ steps, compact }: { steps: TaskStep[]; compact?: boolean
   );
 }
 
-export function Skeleton({ width, height, style, round }: { width: number | `${number}%`; height: number; style?: StyleProp<ViewStyle>; round?: boolean }) {
-  const [a] = useState(() => new Animated.Value(0.5));
-  useEffect(() => {
-    const loop = Animated.loop(Animated.sequence([
-      Animated.timing(a, { toValue: 1, duration: 700, useNativeDriver: native }),
-      Animated.timing(a, { toValue: 0.5, duration: 700, useNativeDriver: native }),
-    ]));
-    loop.start();
-    return () => loop.stop();
-  }, [a]);
-  return <Animated.View style={[{ width, height, borderRadius: round ? height / 2 : radius.sm, backgroundColor: colors.skeleton, opacity: a }, style]} />;
-}
-
 export function EmptyState({ icon = "file-tray-outline", text, action }: { icon?: IconName; text: string; action?: ReactNode }) {
   return (
-    <FadeIn style={{ alignItems: "center", justifyContent: "center", paddingVertical: 60, paddingHorizontal: 32, gap: 12 }}>
+    <View style={{ alignItems: "center", justifyContent: "center", paddingVertical: 60, paddingHorizontal: 32, gap: 12 }}>
       <Ionicons name={icon} size={40} color={colors.textFaint} />
       <Text style={[styles.body, { textAlign: "center" }]}>{text}</Text>
       {action}
-    </FadeIn>
+    </View>
   );
 }
 

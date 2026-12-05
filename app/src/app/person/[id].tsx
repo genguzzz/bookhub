@@ -6,11 +6,12 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { BookTile } from "@/components/BookCards";
 import { PersonAvatar } from "@/components/PersonAvatar";
-import { ErrorState, FadeIn, Press, Screen, SectionTitle, Skeleton, TopBar, styles } from "@/components/ui";
+import { ErrorState, FadeIn, Press, Screen, SectionTitle, TopBar, styles } from "@/components/ui"
 import { api, type BookSummary, type PersonProfile } from "@/lib/api";
 import { useQuery } from "@/lib/query";
 import { ROLE_LABEL } from "@/lib/format";
 import { colors, fonts, radius } from "@/lib/theme";
+import { Bone } from "@/components/Skeletons";
 
 const norm = (s: string) => s.toLowerCase().replace(/[\s·・:：,，.。!！?？《》「」『』()（）\-—_]/g, "");
 
@@ -91,8 +92,8 @@ export default function PersonPage() {
         {p.error && !d ? <ErrorState back code={p.errorCode} text={p.error} onRetry={() => void p.refresh()} /> : null}
         {!d && !p.error ? (
           <View style={{ alignItems: "center", gap: 12 }}>
-            <Skeleton width={104} height={104} round />
-            <Skeleton width={140} height={26} />
+            <Bone width={104} height={104} round />
+            <Bone width={140} height={26} />
             <Text style={styles.faint}>正在查找作者资料…</Text>
           </View>
         ) : null}

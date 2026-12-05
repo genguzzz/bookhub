@@ -7,7 +7,8 @@ import type { AiMemoryKind } from "@shared/api-types";
 import { addNote, ai, deleteChat, deleteNote, loadChats, loadNotes, MEMORY_KIND_LABEL, openChat, useAi } from "@/lib/ai";
 import { ago } from "@/lib/format";
 import { colors, radius } from "@/lib/theme";
-import { confirm, EmptyState, ErrorBox, PillButton, Skeleton, toast, toastError } from "@/components/ui";
+import { confirm, EmptyState, ErrorBox, PillButton, toast, toastError } from "@/components/ui"
+import { Bone } from "@/components/Skeletons";
 
 function Head({ title, onClose, right }: { title: string; onClose: () => void; right?: React.ReactNode }) {
   return (
@@ -24,7 +25,7 @@ function Head({ title, onClose, right }: { title: string; onClose: () => void; r
 function Skeletons() {
   return (
     <View style={{ padding: 16, gap: 12 }}>
-      {[0, 1, 2, 3].map((i) => <Skeleton key={i} width="100%" height={52} />)}
+      {[0, 1, 2, 3].map((i) => <Bone key={i} width="100%" height={52} />)}
     </View>
   );
 }

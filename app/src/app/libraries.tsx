@@ -4,11 +4,12 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { ActionSheet } from "@/components/ActionSheet";
-import { Card, EmptyState, ErrorBox, IconButton, PillButton, Pull, Screen, Segmented, Sheet, Skeleton, TopBar, styles, toast, toastError } from "@/components/ui";
+import { Card, EmptyState, ErrorBox, IconButton, PillButton, Pull, Screen, Segmented, Sheet, TopBar, styles, toast, toastError } from "@/components/ui"
 import { api, type Kind, type Library } from "@/lib/api";
 import { invalidate, mutate, useQuery } from "@/lib/query";
 import { ago } from "@/lib/format";
 import { colors, radius } from "@/lib/theme";
+import { Bone } from "@/components/Skeletons";
 
 function FolderPicker({ value, onPick }: { value: string; onPick: (p: string) => void }) {
   const [path, setPath] = useState<string | undefined>(value || undefined);
@@ -127,7 +128,7 @@ export default function Libraries() {
       <TopBar title="书库管理" right={<IconButton name="add" size={26} label="添加书库" onPress={() => setAdding(true)} />} />
       <ScrollView contentContainerStyle={{ padding: 18, gap: 12, paddingBottom: 40 }} refreshControl={<Pull onRefresh={() => q.refresh()} />}>
         {q.error && !q.data ? <ErrorBox style={{ margin: 0 }} text={q.error} onRetry={() => void q.refresh()} /> : null}
-        {!q.data && !q.error ? [0, 1].map((i) => <Skeleton key={i} width="100%" height={150} />) : null}
+        {!q.data && !q.error ? [0, 1].map((i) => <Bone key={i} width="100%" height={150} />) : null}
         {q.data?.length === 0 ? <EmptyState icon="library-outline" text="还没有书库" action={<PillButton small icon="add" label="添加书库" onPress={() => setAdding(true)} />} /> : null}
         {q.data?.map((l) => <LibraryCard key={l.id} l={l} onMore={() => setMore(l)} />)}
       </ScrollView>

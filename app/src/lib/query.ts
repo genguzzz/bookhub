@@ -183,12 +183,17 @@ interface Pages<T> {
   done: boolean;
 }
 
+const byId = (x: unknown) => (x as { id: number }).id;
+
 // Offset-paged list (API.md `Paged<T>`) that grows in place: `more()` fetches the next page and appends.
-// A refresh refetches everything loaded so far in one request (limit = loaded count, ≤ 200).
-export function usePaged<T extends { id: number }>(key: string | null, fetchPage: (offset: number, limit: number) => Promise<Paged<T>>, pageSize = 60) {
+// A refresh refetches everything loaded so far in one request (limit = loaded count, ≤ 200). `idOf` names an
+// item for de-duplication across pages (default: its `id`).
+export function usePaged<T>(key: string | null, fetchPage: (offset: number, limit: number) => Promise<Paged<T>>, pageSize = 60, idOf: (x: T) => string | number = byId) {
   const fetchRef = useRef(fetchPage);
+  const idOfRef = useRef(idOf);
   useEffect(() => {
     fetchRef.current = fetchPage;
+    idOfRef.current = idOf;
   });
   const q = useQuery<Pages<T>>(key, async () => {
     const cur = key ? (entries.get(key)?.data as Pages<T> | undefined) : undefined;
@@ -205,8 +210,8 @@ export function usePaged<T extends { id: number }>(key: string | null, fetchPage
     await load(moreKey, async () => {
       const r = await fetchRef.current(cur.items.length, pageSize);
       const now = (entries.get(key)?.data as Pages<T> | undefined) ?? cur;
-      const seen = new Set(now.items.map((x) => x.id));
-      const items = [...now.items, ...r.items.filter((x) => !seen.has(x.id))];
+      const seen = new Set(now.items.map(idOfRef.current));
+      const items = [...now.items, ...r.items.filter((x) => !seen.has(idOfRef.current(x)))];
       set(key, { data: { items, total: r.total, done: r.items.length < pageSize || items.length >= r.total } });
       return true;
     });

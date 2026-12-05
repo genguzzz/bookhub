@@ -9,12 +9,13 @@ import { Ionicons } from "@expo/vector-icons";
 import { Cover } from "@/components/Cover";
 import { openBookMenu } from "@/components/BookMenu";
 import { ShareSheet } from "@/components/ShareSheet";
-import { Chip, ChipRow, ErrorState, FadeIn, IconButton, PillButton, Press, ProgressBar, Pull, Screen, Sheet, Skeleton, Tag, TopBar, confirm, styles, toast, toastError } from "@/components/ui";
+import { Chip, ChipRow, ErrorState, FadeIn, IconButton, PillButton, Press, ProgressBar, Pull, Screen, Sheet, Tag, TopBar, confirm, styles, toast, toastError } from "@/components/ui"
 import { api, type BookSummary, type Series, type SeriesRelation, type SeriesRelationKind, type SeriesSummary } from "@/lib/api";
 import { RELATION_LABEL, UNIT_WORD, groupByVolume } from "@shared/api-client";
 import { invalidate, mutate, useQuery } from "@/lib/query";
 import { authors, pct } from "@/lib/format";
 import { colors, radius } from "@/lib/theme";
+import { Bone } from "@/components/Skeletons";
 
 const RELATION_KINDS: SeriesRelationKind[] = ["sequel", "prequel", "spin_off", "side_story", "adaptation", "other"];
 
@@ -214,8 +215,8 @@ export default function SeriesPage() {
     </FadeIn>
   ) : q.error ? undefined : (
     <View style={{ flexDirection: "row", gap: 16, paddingHorizontal: 18 }}>
-      <Skeleton width={110} height={165} />
-      <View style={{ gap: 8, flex: 1, justifyContent: "flex-end" }}><Skeleton width="80%" height={22} /><Skeleton width="50%" height={14} /></View>
+      <Bone width={110} height={165} />
+      <View style={{ gap: 8, flex: 1, justifyContent: "flex-end" }}><Bone width="80%" height={22} /><Bone width="50%" height={14} /></View>
     </View>
   );
 

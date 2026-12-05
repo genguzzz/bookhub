@@ -11,7 +11,7 @@ import { openBookMenu } from "./BookMenu";
 import { colors } from "@/lib/theme";
 import type { BookSummary, SeriesSummary, ShelfItem } from "@/lib/api";
 import { authors, bookLine, pct, progressText } from "@/lib/format";
-import { displayTitle, newBooksLabel } from "@shared/api-client";
+import { UNIT_WORD, displayTitle, newBooksLabel } from "@shared/api-client";
 import { usePinnedBook } from "@/lib/bookCache";
 
 function ZoomLink({ href, children, onLongPress, style, label }: { href: Href; children: ReactNode; onLongPress?: () => void; style?: StyleProp<ViewStyle>; label: string }) {
@@ -42,6 +42,16 @@ function OfflineDot({ bookId }: { bookId: number }) {
   );
 }
 
+/** Dark translucent label on a cover's bottom-left corner (count of a series, 已读完): reads on any cover. */
+function CoverBadge({ text, icon }: { text: string; icon: keyof typeof Ionicons.glyphMap }) {
+  return (
+    <View style={{ position: "absolute", left: 6, bottom: 6, flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: "rgba(0,0,0,0.55)", borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 }}>
+      <Ionicons name={icon} size={11} color="#fff" />
+      <Text style={{ color: "#fff", fontSize: 11, fontWeight: "700" }}>{text}</Text>
+    </View>
+  );
+}
+
 export function BookTile({ book, width, showProgress = true }: { book: BookSummary; width: number; showProgress?: boolean }) {
   const p = book.progress;
   return (
@@ -52,7 +62,7 @@ export function BookTile({ book, width, showProgress = true }: { book: BookSumma
         </Link.AppleZoom>
         <OfflineDot bookId={book.id} />
         {book.status !== "ok" ? <View style={{ position: "absolute", left: 6, top: 6 }}><Tag solid color={colors.danger} text={book.status === "missing" ? "文件缺失" : "出错"} /></View> : null}
-        {p?.finished ? <View style={{ position: "absolute", left: 6, bottom: 6 }}><Tag solid color={colors.success} text="已读完" /></View> : null}
+        {p?.finished ? <CoverBadge text="已读完" icon="checkmark" /> : null}
       </View>
       {showProgress && p && !p.finished ? <ProgressBar value={p.percentage} height={3} style={{ marginTop: 6 }} /> : null}
       <Text style={{ fontSize: 13, fontWeight: "600", color: colors.text, marginTop: 6, lineHeight: 18 }} numberOfLines={2}>{displayTitle(book)}</Text>
@@ -99,7 +109,7 @@ export function BookRow({ book, right }: { book: BookSummary; right?: ReactNode 
         <Text style={{ fontSize: 13, color: colors.textSoft }} numberOfLines={1}>{bookLine(book) || "未知作者"}</Text>
         <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
           {book.formats.slice(0, 3).map((f) => <Tag key={f} text={f.toUpperCase()} color={colors.textSoft} />)}
-          {pt ? <Text style={{ fontSize: 12, color: book.progress?.finished ? colors.success : colors.primary }}>{pt}</Text> : null}
+          {pt ? <Text style={{ fontSize: 12, color: book.progress?.finished ? colors.textSoft : colors.primary }}>{pt}</Text> : null}
         </View>
       </View>
       {right}
@@ -119,10 +129,7 @@ export function SeriesTile({ series, width, note }: { series: SeriesSummary; wid
         <View style={{ position: "absolute", right: 6, top: 6, flexDirection: "row", gap: 4 }}>
           {series.unreadCount > 0 ? <Tag solid text={`${series.unreadCount} 未读`} /> : null}
         </View>
-        <View style={{ position: "absolute", left: 6, bottom: 6, flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: "rgba(0,0,0,0.55)", borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 }}>
-          <Ionicons name="layers-outline" size={11} color="#fff" />
-          <Text style={{ color: "#fff", fontSize: 11, fontWeight: "700" }}>{series.bookCount}</Text>
-        </View>
+        <CoverBadge icon="layers-outline" text={String(series.bookCount)} />
       </View>
       <Text style={{ fontSize: 13, fontWeight: "600", color: colors.text, marginTop: 6 }} numberOfLines={2}>{series.name}</Text>
       <Text style={{ fontSize: 12, color: note ? colors.primary : colors.textFaint, marginTop: 2 }} numberOfLines={1}>
@@ -132,7 +139,41 @@ export function SeriesTile({ series, width, note }: { series: SeriesSummary; wid
   );
 }
 
-/** One 最近添加 entry: a book, or the series its new books belong to (「新增 12 话」 instead of 12 tiles). */
+/** List-layout row of a series (a work), the counterpart of BookRow. */
+export function SeriesRow({ series }: { series: SeriesSummary }) {
+  const status = series.status === "completed" ? "已完结" : series.status === "ongoing" ? "连载中" : null;
+  return (
+    <ZoomLink href={`/series/${series.id}`} label={series.name} style={{ flexDirection: "row", gap: 12, paddingVertical: 8, alignItems: "center" }}>
+      <View>
+        <Link.AppleZoom>
+          <Cover cover={series.cover} title={series.name} width={52} radius={6} />
+        </Link.AppleZoom>
+      </View>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text style={{ fontSize: 15, fontWeight: "600", color: colors.text }} numberOfLines={1}>{series.name}</Text>
+        <Text style={{ fontSize: 13, color: colors.textSoft }} numberOfLines={1}>{authors(series.authors) || "未知作者"}</Text>
+        <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
+          <Tag text={`${series.bookCount} ${UNIT_WORD[series.unit] ?? "本"}`} color={colors.textSoft} />
+          {status ? <Text style={{ fontSize: 12, color: colors.textSoft }}>{status}</Text> : null}
+          {series.unreadCount > 0 ? <Text style={{ fontSize: 12, color: colors.primary }}>{series.unreadCount} 未读</Text> : null}
+        </View>
+      </View>
+    </ZoomLink>
+  );
+}
+
+/** Stable list key of a work (a series and a book can share a numeric id). */
+export const workKey = (it: ShelfItem) => (it.series ? `s${it.series.id}` : `b${it.book?.id ?? 0}`);
+
+/** A work as a list row: SeriesRow or BookRow. */
+export function WorkRow({ item }: { item: ShelfItem }) {
+  if (item.series) return <SeriesRow series={item.series} />;
+  if (item.book) return <BookRow book={item.book} />;
+  return null;
+}
+
+/** One work on a shelf (最近添加, /api/works lists): a book, or the series standing for its books. A comic shows
+ * once as its series, never as its chapters (「新增 12 话」 on 最近添加 instead of 12 tiles). */
 export function ShelfTile({ item, width }: { item: ShelfItem; width: number }) {
   if (item.series) return <SeriesTile series={item.series} width={width} note={newBooksLabel(item)} />;
   if (item.book) return <BookTile book={item.book} width={width} />;

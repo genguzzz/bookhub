@@ -5,7 +5,7 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Switch, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { Chip, ChipRow, EmptyState, ErrorBox, ErrorState, FadeIn, MoreFooter, PillButton, Press, Pull, Screen, Segmented, Sheet, Skeleton, TopBar, styles, toast, toastError } from "@/components/ui";
+import { Chip, ChipRow, EmptyState, ErrorBox, ErrorState, FadeIn, MoreFooter, PillButton, Press, Pull, Screen, Segmented, Sheet, TopBar, styles, toast, toastError } from "@/components/ui"
 import { SourceItemGrid, SourceItemRow, StatusDot, runErrorAction, stateColor } from "@/components/SourceParts";
 import { api, type SourceInfoWithSettings, type SourceSetting } from "@/lib/api";
 import { invalidate, mutate, useAutoMore, useQuery } from "@/lib/query";
@@ -13,6 +13,7 @@ import { usePages } from "@/lib/sourcePages";
 import { useSettings } from "@/lib/settings";
 import { colors, radius } from "@/lib/theme";
 import { ago } from "@/lib/format";
+import { Bone } from "@/components/Skeletons";
 function SettingsForm({ src }: { src: SourceInfoWithSettings }) {
   const [vals, setVals] = useState<Record<string, string | null>>({});
   const [busy, setBusy] = useState(false);
@@ -139,7 +140,7 @@ export default function SourceScreen() {
       />
       <ScrollView {...auto} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 60 }} refreshControl={<Pull onRefresh={() => Promise.all([src.refresh(), list.refresh()])} />}>
         {src.error && !s ? <ErrorState back code={src.errorCode} text={src.error} onRetry={() => void src.refresh()} /> : null}
-        {!s && !src.error ? <Skeleton width="100%" height={110} /> : null}
+        {!s && !src.error ? <Bone width="100%" height={110} /> : null}
         {s ? (
           <FadeIn>
             {!s.enabled || s.status.state !== "ok" ? (

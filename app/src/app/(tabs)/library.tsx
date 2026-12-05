@@ -1,15 +1,17 @@
 // 书库: one index over every library. 图书 / 漫画 / 作者; books and comics filter by 分类 (genres derived from the
-// books' tags, GET /api/genres), 状态 and 排序; 书单 sit above the grid. ?kind=&genre= (a genre on a book page)
+// books' tags, GET /api/genres), 状态 and 排序; 书单 sit above the grid. 漫画 lists works (GET /api/works): each
+// comic once as its series, its chapters only inside the series page. ?kind=&genre= (a genre on a book page)
 // opens a filtered view. Library folders are managed behind the gear (admin).
 import { useState } from "react";
-import { FlatList, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { FlatList, ScrollView, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { BookList } from "@/components/BookList";
+import { BookList, WorkList } from "@/components/BookList";
+import { CollectionChipsSkeleton, PersonRowsSkeleton } from "@/components/Skeletons";
 import { Cover } from "@/components/Cover";
 import { PersonAvatar } from "@/components/PersonAvatar";
-import { SeriesTile, gridColumns } from "@/components/BookCards";
-import { Chip, ChipRow, EmptyState, ErrorState, IconButton, MoreFooter, Press, Pull, Segmented, Skeleton, TAB_BAR_SPACE, TabHeader, styles } from "@/components/ui";
+import { workKey } from "@/components/BookCards";
+import { Chip, ChipRow, EmptyState, ErrorState, IconButton, MoreFooter, Press, Pull, Segmented, TAB_BAR_SPACE, TabHeader, styles } from "@/components/ui";
 import { api, type BookQuery, type Collection, type Kind, type PersonSummary } from "@/lib/api";
 import { usePaged, useQuery } from "@/lib/query";
 import { useSettings } from "@/lib/settings";
@@ -25,6 +27,7 @@ const SORT: { value: Sort; label: string }[] = [{ value: "added", label: "最近
 function Collections() {
   const router = useRouter();
   const cols = useQuery("collections", () => api.collections());
+  if (!cols.data && !cols.error) return <CollectionChipsSkeleton />;
   if (!cols.data?.length) return null;
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: 18, paddingTop: 12 }}>
@@ -41,7 +44,7 @@ function Collections() {
   );
 }
 
-/** 分类 chips (genres with books of this kind) and, for books, 状态 / 排序. */
+/** 分类 chips (genres with books of this kind), 状态 and 排序. */
 function Filters({ kind, genre, setGenre, status, setStatus, sort, setSort }: {
   kind: Kind; genre: string | null; setGenre: (g: string | null) => void; status: Status; setStatus: (s: Status) => void; sort: Sort; setSort: (s: Sort) => void;
 }) {
@@ -52,43 +55,12 @@ function Filters({ kind, genre, setGenre, status, setStatus, sort, setSort }: {
         <Chip label="全部分类" active={!genre} onPress={() => setGenre(null)} />
         {genres.data?.map((g) => <Chip key={g.name} label={g.name} count={g.bookCount} active={genre === g.name} onPress={() => setGenre(genre === g.name ? null : g.name)} />)}
       </ChipRow>
-      {kind === "ebook" ? (
-        <ChipRow>
-          {STATUS.map((s) => <Chip key={s.value} label={s.label} active={status === s.value} onPress={() => setStatus(s.value)} />)}
-          <View style={{ width: 1, height: 20, alignSelf: "center", backgroundColor: colors.border, marginHorizontal: 4 }} />
-          {SORT.map((s) => <Chip key={s.value} label={s.label} active={sort === s.value} icon={sort === s.value ? "swap-vertical" : undefined} onPress={() => setSort(s.value)} />)}
-        </ChipRow>
-      ) : null}
+      <ChipRow>
+        {STATUS.map((s) => <Chip key={s.value} label={s.label} active={status === s.value} onPress={() => setStatus(s.value)} />)}
+        <View style={{ width: 1, height: 20, alignSelf: "center", backgroundColor: colors.border, marginHorizontal: 4 }} />
+        {SORT.map((s) => <Chip key={s.value} label={s.label} active={sort === s.value} icon={sort === s.value ? "swap-vertical" : undefined} onPress={() => setSort(s.value)} />)}
+      </ChipRow>
     </View>
-  );
-}
-
-function SeriesGrid({ header, genre }: { header: React.ReactElement; genre: string | null }) {
-  const { width } = useWindowDimensions();
-  const { cols, gap, tile } = gridColumns(width - 36);
-  const q = usePaged(`seriesList:index:${genre ?? ""}`, (offset, limit) => api.seriesList({ kind: "comic", genre: genre ?? undefined, sort: "updated", offset, limit }));
-  return (
-    <FlatList
-      key={`s${cols}`}
-      data={q.items}
-      keyExtractor={(s) => String(s.id)}
-      numColumns={cols}
-      columnWrapperStyle={{ gap, paddingHorizontal: 18 }}
-      contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE, gap: 18 }}
-      ListHeaderComponent={
-        <>
-          {header}
-          {q.error && !q.hasData ? <ErrorState text={q.error} onRetry={() => void q.refresh()} style={{ paddingTop: 40 }} /> : null}
-          {!q.hasData && !q.error ? <View style={{ flexDirection: "row", gap, paddingHorizontal: 18 }}>{[0, 1, 2].map((i) => <Skeleton key={i} width={tile} height={tile * 1.5} />)}</View> : null}
-          {q.hasData && q.items.length === 0 ? <EmptyState icon="albums-outline" text={genre ? `没有「${genre}」类的漫画` : "还没有漫画，到发现里找找"} /> : null}
-        </>
-      }
-      renderItem={({ item }) => <SeriesTile series={item} width={tile} />}
-      onEndReachedThreshold={0.6}
-      onEndReached={() => void q.more()}
-      ListFooterComponent={<MoreFooter show={q.hasMore || !!q.moreError} error={q.moreError} onRetry={q.retryMore} />}
-      refreshControl={<Pull onRefresh={() => q.refresh()} />}
-    />
   );
 }
 
@@ -117,7 +89,7 @@ function People({ header }: { header: React.ReactElement }) {
         <>
           {header}
           {q.error && !q.hasData ? <ErrorState text={q.error} onRetry={() => void q.refresh()} style={{ paddingTop: 40 }} /> : null}
-          {!q.hasData && !q.error ? <View style={{ gap: 14, padding: 18 }}>{[0, 1, 2, 3].map((i) => <Skeleton key={i} width="80%" height={40} />)}</View> : null}
+          {!q.hasData && !q.error ? <PersonRowsSkeleton n={8} /> : null}
           {q.hasData && q.items.length === 0 ? <EmptyState icon="person-outline" text="书库里还没有作者" /> : null}
         </>
       }
@@ -149,8 +121,10 @@ function LibraryTab() {
     setView(v);
     setGenre(null);
   };
-  const books = usePaged(view === "ebook" ? `books:index:${genre ?? ""}:${status}:${sort}` : null, (offset, limit) =>
-    api.books({ kind: "ebook", genre: genre ?? undefined, status: status === "all" ? undefined : status, sort, order: sort === "title" ? "asc" : "desc", offset, limit }));
+  const filter = { genre: genre ?? undefined, status: status === "all" ? undefined : status, sort, order: sort === "title" ? "asc" : "desc" } as const;
+  const books = usePaged(view === "ebook" ? `books:index:${genre ?? ""}:${status}:${sort}` : null, (offset, limit) => api.books({ kind: "ebook", ...filter, offset, limit }));
+  // comics by work: each comic once as its series, never as its chapters
+  const works = usePaged(view === "comic" ? `works:index:comic:${genre ?? ""}:${status}:${sort}` : null, (offset, limit) => api.works({ kind: "comic", ...filter, offset, limit }), 60, workKey);
 
   const header = (
     <View>
@@ -170,7 +144,9 @@ function LibraryTab() {
   );
 
   if (view === "person") return <People header={header} />;
-  if (view === "comic") return <SeriesGrid header={header} genre={genre} />;
+  if (view === "comic") {
+    return <WorkList q={works} header={header} emptyIcon="albums-outline" empty={genre ? `没有「${genre}」类的漫画` : status !== "all" ? "没有符合条件的漫画" : "还没有漫画，到发现里找找"} bottom={TAB_BAR_SPACE} />;
+  }
   return <BookList q={books} header={header} empty={genre ? `没有「${genre}」类的书` : status !== "all" ? "没有符合条件的书" : "书库里还没有书，到发现里找找"} bottom={TAB_BAR_SPACE} />;
 }
 

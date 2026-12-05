@@ -10,9 +10,10 @@ import type { AiCard } from "@shared/api-types";
 import type { CardMap } from "@/lib/ai";
 import { imgSource } from "@/lib/api";
 import { colors, radius } from "@/lib/theme";
-import { Press, Skeleton } from "@/components/ui";
+import { Press } from "@/components/ui"
 import { Cover } from "@/components/Cover";
 import { appRoute, goFromAi } from "./Markdown";
+import { Bone } from "@/components/Skeletons";
 
 const W = 96;
 
@@ -84,7 +85,7 @@ export function AiCards({ refs, cards, open: streaming }: { refs: { ref: string;
       if (lastRun.shape === "wait" && c) lastRun.shape = c.shape;
     } else runs.push({ shape, items: [{ c: c ?? undefined, ref: r.ref, note: r.note }] });
   }
-  if (!runs.length) return streaming ? <Skeleton width={W} height={W * 1.5} style={{ marginVertical: 8 }} /> : null;
+  if (!runs.length) return streaming ? <Bone width={W} height={W * 1.5} style={{ marginVertical: 8 }} /> : null;
   return (
     <View style={{ marginVertical: 8, gap: 10 }}>
       {runs.map((run, i) =>
@@ -96,7 +97,7 @@ export function AiCards({ refs, cards, open: streaming }: { refs: { ref: string;
           <ScrollView key={i} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: 8 }}>
             {run.items.map((x) =>
               !x.c ? (
-                <Skeleton key={x.ref} width={W} height={W * 1.5} />
+                <Bone key={x.ref} width={W} height={W * 1.5} />
               ) : x.c.shape === "avatar" ? (
                 <AvatarCard key={x.ref} c={x.c} note={x.note} />
               ) : (

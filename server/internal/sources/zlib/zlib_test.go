@@ -141,14 +141,15 @@ func TestItemIDs(t *testing.T) {
 
 func TestCredentialsNotConfigured(t *testing.T) {
 	s := testSource(t)
-	if _, _, err := s.credentials(); err == nil {
+	if _, err := s.creds(); err == nil {
 		t.Fatal("expected error without ZLIB_ENV_FILE")
 	}
 	env := filepath.Join(t.TempDir(), "zlib")
 	os.WriteFile(env, []byte("ZLIB_EMAIL=a@example.com\nZLIB_PASSWORD='x y'\n"), 0o600)
 	s.d.Config.ZlibEnvFile = env
-	if e, p, err := s.credentials(); err != nil || e != "a@example.com" || p != "x y" {
-		t.Fatalf("credentials: %v", err)
+	cs, err := s.creds()
+	if err != nil || len(cs) != 1 || cs[0].email != "a@example.com" || cs[0].password != "x y" || !cs[0].legacy {
+		t.Fatalf("credentials: %v %+v", err, cs)
 	}
 }
 
@@ -199,14 +200,15 @@ func TestBackendCookieDroppedOn429(t *testing.T) {
 	}))
 	defer srv.Close()
 	s := testSource(t)
-	if err := s.jar.Merge([]cookiestore.Cookie{{Name: "bsrv", Value: "broken", Domain: "127.0.0.1", Path: "/"}}); err != nil {
+	a := s.anon
+	if err := a.jar.Merge([]cookiestore.Cookie{{Name: "bsrv", Value: "broken", Domain: "127.0.0.1", Path: "/"}}); err != nil {
 		t.Fatal(err)
 	}
 	var out struct{ Success int }
-	if err := s.call(context.Background(), srv.URL, http.MethodGet, "/eapi/book/most-popular", nil, &out); err != nil || out.Success != 1 {
+	if err := s.call(context.Background(), a, srv.URL, http.MethodGet, "/eapi/book/most-popular", nil, &out); err != nil || out.Success != 1 {
 		t.Fatalf("call: %v %+v", err, out)
 	}
-	if _, ok := s.jar.Get("bsrv"); ok {
+	if _, ok := a.jar.Get("bsrv"); ok {
 		t.Fatal("bsrv still in the jar")
 	}
 	if s.cooling(srv.URL) != 0 {
@@ -214,18 +216,25 @@ func TestBackendCookieDroppedOn429(t *testing.T) {
 	}
 }
 
+// The single-account jar (data/sources/zlib/cookies.json) stays the one of ZLIB_ENV_FILE's account across restarts.
 func TestBackendCookieDroppedOnStart(t *testing.T) {
 	dir := t.TempDir()
 	jar, _ := cookiestore.Open(filepath.Join(dir, "cookies.json"))
 	jar.Merge([]cookiestore.Cookie{{Name: "bsrv", Value: "x", Domain: "zh.z-library.sk", Path: "/"}, {Name: "remix_userid", Value: "1", Domain: ".z-library.sk", Path: "/", Expires: time.Now().Add(time.Hour)}})
-	s, err := New(Deps{Config: &config.Config{}, Dir: dir, Log: logx.Logger("zlib")})
+	env := filepath.Join(t.TempDir(), "zlib")
+	os.WriteFile(env, []byte("ZLIB_EMAIL=a@example.com\nZLIB_PASSWORD=x\n"), 0o600)
+	s, err := New(Deps{Config: &config.Config{ZlibEnvFile: env}, Dir: dir, Log: logx.Logger("zlib")})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := s.jar.Get("bsrv"); ok {
+	accs, err := s.accounts()
+	if err != nil || len(accs) != 1 {
+		t.Fatalf("accounts: %v %d", err, len(accs))
+	}
+	if _, ok := accs[0].jar.Get("bsrv"); ok {
 		t.Fatal("bsrv survived a restart")
 	}
-	if _, ok := s.jar.Get("remix_userid"); !ok {
+	if _, ok := accs[0].jar.Get("remix_userid"); !ok {
 		t.Fatal("login cookie lost")
 	}
 }

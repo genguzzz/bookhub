@@ -62,6 +62,7 @@ real environment wins). Full list in `server/internal/config/config.go` (single 
 | `FLARESOLVERR_URL` | empty | optional challenge solver, used only by sources that need one (e.g. Anna's Archive behind DDoS-Guard, if that path is enabled); no source needs it today — Z-Library uses its EAPI |
 | `BOOKHUB_SOLVER_COMMAND` | empty | optional, same use as `FLARESOLVERR_URL`: local-development solver command instead of FlareSolverr (`{url}` is replaced; prints JSON cookies + UA); config picks one solver, never both (docs/SOURCES.md) |
 | `ZLIB_ENV_FILE` | empty | env file holding `ZLIB_EMAIL`/`ZLIB_PASSWORD` (never copied into the repo or DB) |
+| `ZLIB_POOL_FILE` | empty | JSON `{"accounts":[{"email","password"}]}`: more Z-Library accounts; downloads rotate over their daily quotas (docs/SOURCES.md "zlib") |
 | `ZLIB_MIRRORS`, `ANNAS_MIRRORS`, `LIBGEN_MIRRORS` | built-in lists | ordered mirror lists, comma-separated |
 | `ANNAS_ARCHIVE_KEY` | empty | members key for `fast_download.json` |
 | `BOOKHUB_LOG_LEVEL` | `info` | `debug` / `info` / `warn` |

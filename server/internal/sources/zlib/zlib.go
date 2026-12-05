@@ -11,7 +11,8 @@
 //	GET  /eapi/book/{id}/{hash}/file → file.downloadLink (CDN, fetched with a plain proxy-aware client)
 //	GET  /eapi/user/profile      → downloads_today / downloads_limit (status)
 //
-// Credentials (ZLIB_EMAIL/ZLIB_PASSWORD) are read from ZLIB_ENV_FILE at login time, never stored or logged.
+// Credentials (ZLIB_EMAIL/ZLIB_PASSWORD from ZLIB_ENV_FILE, more accounts from ZLIB_POOL_FILE) are read at
+// login time, never stored or logged. Downloads rotate over the accounts' daily quotas (pool.go).
 // A challenge page (513/517/DiamWall) is reported as source_needs_verification with no retry loop.
 package zlib
 
@@ -24,7 +25,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -60,7 +60,7 @@ var defaultMirrors = []string{"https://z-library.sk", "https://zh.z-library.sk"}
 type Deps struct {
 	Config   *config.Config
 	Store    model.SourceStore
-	Dir      string // data/sources/zlib (cookies.json, 0600)
+	Dir      string // data/sources/zlib (cookies.json for ZLIB_ENV_FILE's account, accounts/<key>.json for the pool; 0600)
 	OnStatus func(model.SourceStatus)
 	Log      *slog.Logger
 	// Solver is an optional hook kept for registry compatibility. The EAPI path never calls it:
@@ -72,13 +72,14 @@ type Source struct {
 	d        Deps
 	settings *srcutil.Settings
 	mirrors  *srcutil.Mirrors
-	jar      *cookiestore.Jar
 	cdn      *http.Client
 
 	mu      sync.Mutex
-	browser *httpx.Browser
-	profile *profile
 	lastErr string
+
+	accMu sync.Mutex
+	accs  map[string]*account // by accountKey; see pool.go
+	anon  *account            // in-memory session for the mirror check when no account is configured
 
 	// pacing (docs/SOURCES.md "zlib": every call leaves from the server, one IP and one account)
 	paceMu   sync.Mutex
@@ -112,21 +113,23 @@ type profile struct {
 }
 
 func New(d Deps) (*Source, error) {
-	jar, err := cookiestore.Open(filepath.Join(d.Dir, "cookies.json"))
-	if err != nil {
-		return nil, fmt.Errorf("zlib cookies: %w", err)
-	}
-	// bsrv pins a session to one Z-Library backend. It is a session cookie: a browser drops it on restart, and a
-	// jar that kept it stayed on a broken backend that answered every call with 429 "Oops! Something went wrong".
-	if err := jar.Delete(backendCookie); err != nil {
-		return nil, fmt.Errorf("zlib cookies: %w", err)
-	}
 	st := srcutil.LoadSettings(context.Background(), d.Store, ID)
-	return &Source{d: d, settings: st, jar: jar,
+	s := &Source{d: d, settings: st,
 		lists: srcutil.NewMemo[*model.SourcePage](30*time.Minute, 64), details: srcutil.NewMemo[*model.SourceDetail](6*time.Hour, 500),
 		results: srcutil.NewMemo[*model.SourcePage](10*time.Minute, 200),
 		mirrors: srcutil.NewMirrors(d.Config.ZlibMirrors, defaultMirrors, st),
-		cdn:     httpx.Plain(d.Config, ID, 0)}, nil
+		cdn:     httpx.Plain(d.Config, ID, 0)}
+	anon, err := s.openAccount("anon", "")
+	if err != nil {
+		return nil, err
+	}
+	anon.label, anon.masked = "未登录", "-"
+	s.anon = anon
+	// open the configured accounts' jars now (drops bsrv at start); a config error shows in Status
+	if _, err := s.accounts(); err != nil {
+		d.Log.Info("zlib accounts not configured", "err", err)
+	}
+	return s, nil
 }
 
 func (s *Source) Info() model.SourceInfo {
@@ -175,51 +178,57 @@ func hostOf(base string) string {
 
 // ---------- status, settings, actions ----------
 
-func (s *Source) credentials() (email, password string, err error) {
-	path := s.d.Config.ZlibEnvFile
-	if path == "" {
-		return "", "", errors.New("ZLIB_ENV_FILE not set")
-	}
-	vals, err := config.ReadEnvFile(path)
-	if err != nil {
-		return "", "", fmt.Errorf("read ZLIB_ENV_FILE: %w", err)
-	}
-	if vals["ZLIB_EMAIL"] == "" || vals["ZLIB_PASSWORD"] == "" {
-		return "", "", errors.New("ZLIB_EMAIL / ZLIB_PASSWORD missing in ZLIB_ENV_FILE")
-	}
-	return vals["ZLIB_EMAIL"], vals["ZLIB_PASSWORD"], nil
-}
-
 func (s *Source) Status(ctx context.Context) model.SourceStatus {
 	s.mu.Lock()
-	lastErr, prof := s.lastErr, s.profile
+	lastErr := s.lastErr
 	s.mu.Unlock()
 	details := s.mirrors.Details()
-	key, loggedIn := s.jar.Get(userKeyCookie)
-	if loggedIn {
-		v := "已登录"
-		if !key.Expires.IsZero() {
-			v += "（有效至 " + key.Expires.Local().Format("2006-01-02") + "）"
+	accs, credErr := s.accounts()
+	now := time.Now()
+	loggedIn := false
+	for _, a := range accs {
+		loggedIn = loggedIn || a.loggedIn()
+	}
+	switch {
+	case len(accs) == 1:
+		a := accs[0]
+		if key, ok := a.jar.Get(userKeyCookie); ok {
+			v := "已登录"
+			if !key.Expires.IsZero() {
+				v += "（有效至 " + key.Expires.Local().Format("2006-01-02") + "）"
+			}
+			details = append(details, model.LabelValue{Label: "登录状态", Value: v})
+		} else {
+			details = append(details, model.LabelValue{Label: "登录状态", Value: "未登录"})
 		}
-		details = append(details, model.LabelValue{Label: "登录状态", Value: v})
-	} else {
-		details = append(details, model.LabelValue{Label: "登录状态", Value: "未登录"})
+		if p, _ := a.snapshot(); p != nil && p.Limit > 0 && now.Sub(p.At) < 24*time.Hour {
+			details = append(details, model.LabelValue{Label: "今日下载", Value: fmt.Sprintf("%d/%d", p.Today, p.Limit)})
+		}
+	case len(accs) > 1:
+		details = append(details, model.LabelValue{Label: "账号池", Value: poolSummary(accs, now)})
+		for _, a := range accs {
+			details = append(details, model.LabelValue{Label: a.label, Value: accountLine(a, now)})
+		}
 	}
-	if prof != nil && prof.Limit > 0 && time.Since(prof.At) < 24*time.Hour {
-		details = append(details, model.LabelValue{Label: "今日下载", Value: fmt.Sprintf("%d/%d", prof.Today, prof.Limit)})
-	}
-	_, _, credErr := s.credentials()
 	var st model.SourceStatus
 	switch {
 	case credErr != nil:
-		st = srcutil.Status(model.SourceNeedsSetup, "未配置 Z-Library 账号（ZLIB_ENV_FILE）", details, srcutil.ActCheck)
+		st = srcutil.Status(model.SourceNeedsSetup, "未配置 Z-Library 账号（ZLIB_ENV_FILE / ZLIB_POOL_FILE）", details, srcutil.ActCheck)
 	case lastErr != "":
 		st = srcutil.Status(model.SourceError, lastErr, details, srcutil.ActCheck, srcutil.ActLogin)
 	case !loggedIn:
 		// credentials are configured and the first use logs in: nothing for the user to do, so the state is ok
 		st = srcutil.Status(model.SourceOK, "还未登录，第一次使用时自动登录", details, srcutil.ActLogin, srcutil.ActCheck)
 	default:
-		st = srcutil.Status(model.SourceOK, "", details, srcutil.ActCheck, srcutil.ActLogout)
+		// 登录 stays offered while a pool account is logged out (it logs in every account)
+		acts := []model.SourceAction{srcutil.ActCheck}
+		for _, a := range accs {
+			if !a.loggedIn() {
+				acts = append(acts, srcutil.ActLogin)
+				break
+			}
+		}
+		st = srcutil.Status(model.SourceOK, "", details, append(acts, srcutil.ActLogout)...)
 	}
 	st.CheckedAt = s.mirrors.CheckedAt()
 	return st
@@ -227,12 +236,15 @@ func (s *Source) Status(ctx context.Context) model.SourceStatus {
 
 func (s *Source) Settings() []model.SourceSetting {
 	state := "未设置"
-	if _, _, err := s.credentials(); err == nil {
+	if cs, err := s.creds(); err == nil {
 		state = "已设置"
+		if len(cs) > 1 {
+			state = fmt.Sprintf("已设置（%d 个账号）", len(cs))
+		}
 	}
 	return []model.SourceSetting{
 		s.mirrors.Setting(),
-		{Key: "account", Label: "账号", Type: "text", Value: &state, Help: "账号从服务器的 ZLIB_ENV_FILE 读取，不保存在书库里"},
+		{Key: "account", Label: "账号", Type: "text", Value: &state, Help: "账号从服务器的 ZLIB_ENV_FILE / ZLIB_POOL_FILE 读取，不保存在书库里；有多个账号时下载轮流使用各账号的每日额度"},
 	}
 }
 
@@ -258,29 +270,53 @@ func (s *Source) publish() {
 func (s *Source) RunAction(ctx context.Context, action string) (model.SourceStatus, error) {
 	var err error
 	switch action {
-	case "login":
-		err = s.login(ctx)
-		if err == nil {
-			err = s.refreshProfile(ctx)
+	case "login": // every account of the pool; the first failure is reported after the others were tried
+		var accs []*account
+		if accs, err = s.accounts(); err != nil {
+			err = model.Errorf(model.CodeSourceLogin, "未配置 Z-Library 账号（ZLIB_ENV_FILE / ZLIB_POOL_FILE）").WithAction(model.ActionSettings, "打开设置").Wrap(err)
+			break
+		}
+		for _, a := range accs {
+			e := s.login(ctx, a)
+			if e == nil {
+				e = s.refreshProfile(ctx, a)
+			}
+			if e != nil && err == nil {
+				err = e
+			}
 		}
 	case "logout":
-		err = s.jar.Delete(userIDCookie, userKeyCookie)
-		s.mu.Lock()
-		s.profile = nil
-		s.mu.Unlock()
+		accs, _ := s.accounts()
+		for _, a := range accs {
+			if e := a.jar.Delete(userIDCookie, userKeyCookie); e != nil && err == nil {
+				err = e
+			}
+			a.mu.Lock()
+			a.prof, a.spent = nil, time.Time{}
+			a.mu.Unlock()
+		}
 	case "check", "verify": // verify = the action attached to challenge errors; a check is the honest re-test
 		// Probe every mirror through the Chrome-fingerprinted client: a JSON answer from the eapi
 		// means DiamWall let us through.
+		probe := s.anon
+		accs, _ := s.accounts()
+		if len(accs) > 0 {
+			probe = accs[0]
+		}
 		err = s.mirrors.Check(ctx, func(ctx context.Context, base string) error {
 			var out struct {
 				Success int `json:"success"`
 			}
-			return s.call(ctx, base, http.MethodGet, "/eapi/info/languages", nil, &out)
+			return s.call(ctx, probe, base, http.MethodGet, "/eapi/info/languages", nil, &out)
 		})
 		if err == nil {
 			s.setErr("")
-			if _, ok := s.jar.Get(userKeyCookie); ok {
-				err = s.refreshProfile(ctx)
+			for _, a := range accs {
+				if a.loggedIn() {
+					if e := s.refreshProfile(ctx, a); e != nil && err == nil {
+						err = e
+					}
+				}
 			}
 		}
 	default:
@@ -308,17 +344,18 @@ func (s *Source) fail(op string, err error) error {
 
 // ---------- transport ----------
 
-func (s *Source) client() (*httpx.Browser, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.browser != nil {
-		return s.browser, nil
+// client is the account's Chrome-fingerprinted client (bound to its cookie jar).
+func (s *Source) client(a *account) (*httpx.Browser, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.browser != nil {
+		return a.browser, nil
 	}
-	b, err := httpx.NewBrowser(s.d.Config.ProxyURL(ID), map[string]string{"User-Agent": userAgent}, s.jar, 60*time.Second)
+	b, err := httpx.NewBrowser(s.d.Config.ProxyURL(ID), map[string]string{"User-Agent": userAgent}, a.jar, 60*time.Second)
 	if err != nil {
 		return nil, err
 	}
-	s.browser = b
+	a.browser = b
 	return b, nil
 }
 
@@ -361,14 +398,14 @@ func rateLimited(left time.Duration) error {
 	return model.Errorf(model.CodeRateLimited, "Z-Library 请求太频繁，请 %d 秒后再试", secs).WithAction(model.ActionRetry, "重试")
 }
 
-// call sends one eapi request. A 429 pauses that mirror host (coolFor) and the request goes to the next mirror
+// call sends one eapi request with account a's session. A 429 pauses that mirror host (coolFor) and the request goes to the next mirror
 // of the list that is not paused; only when every candidate is paused does it fail with rate_limited. A base
 // outside the mirror list, or callVia without fallback (a section whose content depends on the host), stays put.
-func (s *Source) call(ctx context.Context, base, method, path string, form url.Values, out any) error {
-	return s.callVia(ctx, base, true, method, path, form, out)
+func (s *Source) call(ctx context.Context, a *account, base, method, path string, form url.Values, out any) error {
+	return s.callVia(ctx, a, base, true, method, path, form, out)
 }
 
-func (s *Source) callVia(ctx context.Context, base string, fallback bool, method, path string, form url.Values, out any) error {
+func (s *Source) callVia(ctx context.Context, a *account, base string, fallback bool, method, path string, form url.Values, out any) error {
 	cands := []string{base}
 	mirrors := s.mirrors.List()
 	if fallback && slices.Contains(mirrors, base) {
@@ -386,7 +423,7 @@ func (s *Source) callVia(ctx context.Context, base string, fallback bool, method
 			}
 			continue
 		}
-		err := s.callOnce(ctx, c, method, path, form, out)
+		err := s.callOnce(ctx, a, c, method, path, form, out)
 		var lim *limitedError
 		if !errors.As(err, &lim) {
 			return err
@@ -440,11 +477,11 @@ func (s *Source) coolFor(base string, retryAfter string) (time.Duration, bool) {
 }
 
 // dropBackend forgets the backend pin (bsrv) so the next request is balanced anew; false if there was none.
-func (s *Source) dropBackend(base string) bool {
-	if _, ok := s.jar.Get(backendCookie); !ok {
+func (s *Source) dropBackend(a *account, base string) bool {
+	if _, ok := a.jar.Get(backendCookie); !ok {
 		return false
 	}
-	if err := s.jar.Delete(backendCookie); err != nil {
+	if err := a.jar.Delete(backendCookie); err != nil {
 		s.d.Log.Warn("zlib: cannot drop backend cookie", "err", err)
 		return false
 	}
@@ -458,11 +495,11 @@ func (s *Source) hostOK(base string) {
 	delete(s.cool, hostOf(base))
 }
 
-func (s *Source) callOnce(ctx context.Context, base, method, path string, form url.Values, out any) error {
+func (s *Source) callOnce(ctx context.Context, a *account, base, method, path string, form url.Values, out any) error {
 	if err := s.pace(ctx); err != nil {
 		return err
 	}
-	b, err := s.client()
+	b, err := s.client(a)
 	if err != nil {
 		return err
 	}
@@ -474,8 +511,8 @@ func (s *Source) callOnce(ctx context.Context, base, method, path string, form u
 			body = strings.NewReader(form.Encode())
 			extra["Content-Type"] = "application/x-www-form-urlencoded"
 		}
-		if id, ok := s.jar.Get(userIDCookie); ok {
-			if key, ok := s.jar.Get(userKeyCookie); ok {
+		if id, ok := a.jar.Get(userIDCookie); ok {
+			if key, ok := a.jar.Get(userKeyCookie); ok {
 				extra["remix-userid"], extra["remix-userkey"] = id.Value, key.Value
 			}
 		}
@@ -496,7 +533,7 @@ func (s *Source) callOnce(ctx context.Context, base, method, path string, form u
 			return err
 		}
 	}
-	if resp.Status == http.StatusTooManyRequests && s.dropBackend(base) {
+	if resp.Status == http.StatusTooManyRequests && s.dropBackend(a, base) {
 		// a fresh session lands on another backend: the 429 may come from the one bsrv pinned
 		if resp, data, err = send(); err != nil {
 			return err
@@ -578,12 +615,12 @@ func (r apiResult) message() string {
 
 var loginMu sync.Mutex
 
-func (s *Source) login(ctx context.Context) error {
+func (s *Source) login(ctx context.Context, a *account) error {
 	loginMu.Lock()
 	defer loginMu.Unlock()
-	email, password, err := s.credentials()
+	password, err := s.password(a)
 	if err != nil {
-		return model.Errorf(model.CodeSourceLogin, "未配置 Z-Library 账号（ZLIB_ENV_FILE）").WithAction(model.ActionSettings, "打开设置").Wrap(err)
+		return model.Errorf(model.CodeSourceLogin, "未配置 Z-Library 账号（ZLIB_ENV_FILE / ZLIB_POOL_FILE）").WithAction(model.ActionSettings, "打开设置").Wrap(err)
 	}
 	var out struct {
 		apiResult
@@ -594,7 +631,7 @@ func (s *Source) login(ctx context.Context) error {
 			DownloadsLimit int         `json:"downloads_limit"`
 		} `json:"user"`
 	}
-	if err := s.call(ctx, s.base(), http.MethodPost, "/eapi/user/login", url.Values{"email": {email}, "password": {password}}, &out); err != nil {
+	if err := s.call(ctx, a, s.base(), http.MethodPost, "/eapi/user/login", url.Values{"email": {s.email(a)}, "password": {password}}, &out); err != nil {
 		return err
 	}
 	if out.Success != 1 || out.User.ID == "" || out.User.RemixUserkey == "" {
@@ -602,37 +639,68 @@ func (s *Source) login(ctx context.Context) error {
 		if msg == "" {
 			msg = "没有返回会话"
 		}
-		s.setErr("Z-Library 登录失败")
-		return model.Errorf(model.CodeSourceLogin, "Z-Library 登录失败：%s", msg).WithAction(model.ActionLogin, "重新登录")
+		s.setErr("Z-Library 登录失败（" + a.label + "）")
+		s.d.Log.Warn("zlib login refused", "account", a.label, "user", a.masked, "msg", msg)
+		return model.Errorf(model.CodeSourceLogin, "Z-Library 登录失败（%s）：%s", a.label, msg).WithAction(model.ActionLogin, "重新登录")
 	}
 	exp := time.Now().Add(42 * 24 * time.Hour)
 	dom := s.cookieDomain()
-	if err := s.jar.Merge([]cookiestore.Cookie{
+	if err := a.jar.Merge([]cookiestore.Cookie{
 		{Name: userIDCookie, Value: out.User.ID.String(), Domain: dom, Path: "/", Expires: exp, Secure: true},
 		{Name: userKeyCookie, Value: out.User.RemixUserkey, Domain: dom, Path: "/", Expires: exp, Secure: true},
 	}); err != nil {
 		return err
 	}
-	s.mu.Lock()
-	s.profile = &profile{Today: out.User.DownloadsToday, Limit: out.User.DownloadsLimit, At: time.Now()}
-	s.lastErr = ""
-	s.mu.Unlock()
-	s.d.Log.Info("zlib logged in", "mirror", s.base())
+	a.setProfile(profile{Today: out.User.DownloadsToday, Limit: out.User.DownloadsLimit, At: time.Now()})
+	s.setErr("")
+	s.d.Log.Info("zlib logged in", "account", a.label, "user", a.masked, "mirror", s.base(),
+		"quota", fmt.Sprintf("%d/%d", out.User.DownloadsToday, out.User.DownloadsLimit))
 	return nil
 }
 
-// ensureLogin logs in when no session cookie exists (an explicit, logged precondition of every call).
-func (s *Source) ensureLogin(ctx context.Context) error {
-	if _, ok := s.jar.Get(userKeyCookie); ok {
+// ensureLogin logs a in when it has no session cookie (an explicit, logged precondition of every call).
+func (s *Source) ensureLogin(ctx context.Context, a *account) error {
+	if a.loggedIn() {
 		return nil
 	}
-	s.d.Log.Info("zlib logging in", "reason", "no session")
-	err := s.login(ctx)
+	s.d.Log.Info("zlib logging in", "account", a.label, "reason", "no session")
+	err := s.login(ctx, a)
 	s.publish()
 	return err
 }
 
-func (s *Source) refreshProfile(ctx context.Context) error {
+// main is the session for search, details and lists: the first account of the pool that is logged in or can
+// log in now. An account whose login fails is passed over; other failures (network, rate limit) stop.
+func (s *Source) main(ctx context.Context) (*account, error) {
+	accs, err := s.accounts()
+	if err != nil {
+		return nil, model.Errorf(model.CodeSourceLogin, "未配置 Z-Library 账号（ZLIB_ENV_FILE / ZLIB_POOL_FILE）").WithAction(model.ActionSettings, "打开设置").Wrap(err)
+	}
+	var first error
+	for _, a := range accs {
+		err := s.ensureLogin(ctx, a)
+		if err == nil {
+			return a, nil
+		}
+		if codeOf(err) != model.CodeSourceLogin {
+			return nil, err
+		}
+		if first == nil {
+			first = err
+		}
+	}
+	return nil, first
+}
+
+func codeOf(err error) string {
+	var ue *model.UserError
+	if errors.As(err, &ue) {
+		return ue.Code
+	}
+	return ""
+}
+
+func (s *Source) refreshProfile(ctx context.Context, a *account) error {
 	var out struct {
 		apiResult
 		User struct {
@@ -640,23 +708,22 @@ func (s *Source) refreshProfile(ctx context.Context) error {
 			DownloadsLimit int `json:"downloads_limit"`
 		} `json:"user"`
 	}
-	if err := s.call(ctx, s.base(), http.MethodGet, "/eapi/user/profile", nil, &out); err != nil {
+	if err := s.call(ctx, a, s.base(), http.MethodGet, "/eapi/user/profile", nil, &out); err != nil {
 		return err
 	}
 	if out.Success != 1 {
-		return s.loggedOut(out.message())
+		return s.loggedOut(a, out.message())
 	}
-	s.mu.Lock()
-	s.profile = &profile{Today: out.User.DownloadsToday, Limit: out.User.DownloadsLimit, At: time.Now()}
-	s.mu.Unlock()
+	a.setProfile(profile{Today: out.User.DownloadsToday, Limit: out.User.DownloadsLimit, At: time.Now()})
 	return nil
 }
 
-// loggedOut drops the session after the API reported it invalid.
-func (s *Source) loggedOut(msg string) error {
-	_ = s.jar.Delete(userIDCookie, userKeyCookie)
+// loggedOut drops a's session after the API reported it invalid.
+func (s *Source) loggedOut(a *account, msg string) error {
+	_ = a.jar.Delete(userIDCookie, userKeyCookie)
+	s.d.Log.Warn("zlib session invalid, dropped", "account", a.label, "msg", msg)
 	s.publish()
-	return model.Errorf(model.CodeSourceLogin, "Z-Library 登录已失效").WithAction(model.ActionLogin, "重新登录").Wrap(errors.New(msg))
+	return model.Errorf(model.CodeSourceLogin, "Z-Library 登录已失效（%s）", a.label).WithAction(model.ActionLogin, "重新登录").Wrap(errors.New(msg))
 }
 
 // ---------- search / detail / fetch ----------
@@ -818,7 +885,8 @@ func (s *Source) search(ctx context.Context, q model.Query) (*model.SourcePage, 
 	if page < 1 {
 		page = 1
 	}
-	if err := s.ensureLogin(ctx); err != nil {
+	a, err := s.main(ctx)
+	if err != nil {
 		return nil, s.fail("login", err)
 	}
 	form := url.Values{"message": {strings.TrimSpace(q.Q)}, "page": {strconv.Itoa(page)}, "limit": {strconv.Itoa(pageSize)}}
@@ -833,7 +901,7 @@ func (s *Source) search(ctx context.Context, q model.Query) (*model.SourcePage, 
 		}
 	}
 	var out searchResp
-	if err := s.call(ctx, s.base(), http.MethodPost, "/eapi/book/search", form, &out); err != nil {
+	if err := s.call(ctx, a, s.base(), http.MethodPost, "/eapi/book/search", form, &out); err != nil {
 		return nil, s.fail("search", err)
 	}
 	if out.Success != 1 {
@@ -849,11 +917,12 @@ func (s *Source) detail(ctx context.Context, id string) (*model.SourceDetail, er
 	if !ok {
 		return nil, srcutil.BadID()
 	}
-	if err := s.ensureLogin(ctx); err != nil {
+	a, err := s.main(ctx)
+	if err != nil {
 		return nil, s.fail("login", err)
 	}
 	var out bookResp
-	if err := s.call(ctx, s.base(), http.MethodGet, "/eapi/book/"+bid+"/"+hash, nil, &out); err != nil {
+	if err := s.call(ctx, a, s.base(), http.MethodGet, "/eapi/book/"+bid+"/"+hash, nil, &out); err != nil {
 		return nil, s.fail("detail", err)
 	}
 	if out.Success != 1 || out.Book.ID.String() == "" {
@@ -889,41 +958,114 @@ func detailFrom(it model.SourceItem, b book) *model.SourceDetail {
 	return d
 }
 
+// downloadAccounts returns the pool in order with the accounts whose quota is known to be used up left out;
+// quotas that are missing or stale are read first (one profile call per account, paced like any other call).
+func (s *Source) downloadAccounts(ctx context.Context) ([]*account, error) {
+	accs, err := s.accounts()
+	if err != nil {
+		return nil, model.Errorf(model.CodeSourceLogin, "未配置 Z-Library 账号（ZLIB_ENV_FILE / ZLIB_POOL_FILE）").WithAction(model.ActionSettings, "打开设置").Wrap(err)
+	}
+	var out []*account
+	var loginErr error
+	for _, a := range accs {
+		now := time.Now()
+		if a.isSpent(now) {
+			continue
+		}
+		if err := s.ensureLogin(ctx, a); err != nil {
+			if codeOf(err) != model.CodeSourceLogin {
+				return nil, err
+			}
+			if loginErr == nil {
+				loginErr = err
+			}
+			continue
+		}
+		if a.needsProfile(time.Now()) {
+			if err := s.refreshProfile(ctx, a); err != nil {
+				if codeOf(err) != model.CodeSourceLogin {
+					return nil, err
+				}
+				if loginErr == nil {
+					loginErr = err
+				}
+				continue
+			}
+			if a.isSpent(time.Now()) {
+				s.d.Log.Info("zlib account out of quota", "account", a.label, "user", a.masked)
+				continue
+			}
+		}
+		if a.left() == 0 {
+			continue
+		}
+		out = append(out, a)
+	}
+	if len(out) == 0 {
+		if loginErr != nil {
+			return nil, loginErr
+		}
+		return nil, s.allSpent(accs)
+	}
+	return out, nil
+}
+
+// allSpent is the error when no account has quota left.
+func (s *Source) allSpent(accs []*account) error {
+	msg := "Z-Library 今日下载额度已用完，" + resetHint(time.Now()) + "恢复"
+	if len(accs) > 1 {
+		msg = fmt.Sprintf("Z-Library 今日下载额度已用完，%d 个账号都用完了，%s恢复", len(accs), resetHint(time.Now()))
+	}
+	s.publish()
+	return model.Errorf(model.CodeSourceLimit, "%s", msg)
+}
+
+// isLimit reports whether the eapi's error message is "daily download limit reached".
+func isLimit(msg string) bool {
+	low := strings.ToLower(msg)
+	return strings.Contains(low, "limit") || strings.Contains(low, "exceed") || strings.Contains(msg, "限制") || strings.Contains(msg, "额度") || strings.Contains(msg, "次数")
+}
+
+// Fetch resolves the download link with the first pool account that still has quota; an account that answers
+// with the daily-limit error is marked as used up and the next one is tried (docs/SOURCES.md "zlib").
 func (s *Source) Fetch(ctx context.Context, id, variantID string) (*model.Download, error) {
 	bid, hash, ok := splitItemID(id)
 	if !ok {
 		return nil, srcutil.BadID()
 	}
-	if err := s.ensureLogin(ctx); err != nil {
-		return nil, s.fail("login", err)
+	accs, err := s.downloadAccounts(ctx)
+	if err != nil {
+		return nil, s.fail("download accounts", err)
 	}
-	var out fileResp
-	if err := s.call(ctx, s.base(), http.MethodGet, "/eapi/book/"+bid+"/"+hash+"/file", nil, &out); err != nil {
-		return nil, s.fail("download link", err)
-	}
-	s.lists.Forget("downloaded|") // 下载记录 gains this book
-	if out.Success != 1 || out.File.DownloadLink == "" {
+	for _, a := range accs {
+		var out fileResp
+		if err := s.call(ctx, a, s.base(), http.MethodGet, "/eapi/book/"+bid+"/"+hash+"/file", nil, &out); err != nil {
+			return nil, s.fail("download link", err)
+		}
+		s.lists.Forget("downloaded|") // 下载记录 gains this book
+		if out.Success == 1 && out.File.DownloadLink != "" {
+			return s.downloadFrom(ctx, a, id, bid, out)
+		}
 		msg := out.message()
-		low := strings.ToLower(msg)
 		switch {
-		case strings.Contains(low, "limit") || strings.Contains(msg, "限制"):
-			_ = s.refreshProfile(ctx)
-			m := "Z-Library 今日下载次数已用完"
-			s.mu.Lock()
-			if s.profile != nil && s.profile.Limit > 0 {
-				m += fmt.Sprintf("（%d/%d）", s.profile.Today, s.profile.Limit)
-			}
-			s.mu.Unlock()
-			s.publish()
-			return nil, s.fail("download link", model.Errorf(model.CodeSourceLimit, "%s", m).Wrap(errors.New(msg)))
-		case strings.Contains(low, "log in") || strings.Contains(low, "login") || strings.Contains(low, "auth"):
-			return nil, s.fail("download link", s.loggedOut(msg))
+		case isLimit(msg):
+			a.markSpent(time.Now())
+			s.d.Log.Info("zlib account out of quota, switching", "account", a.label, "user", a.masked)
+			go func(a *account) { _ = s.refreshProfile(context.Background(), a); s.publish() }(a)
+			continue
+		case strings.Contains(strings.ToLower(msg), "log in"), strings.Contains(strings.ToLower(msg), "login"), strings.Contains(strings.ToLower(msg), "auth"):
+			return nil, s.fail("download link", s.loggedOut(a, msg))
 		}
 		if msg == "" {
 			msg = "没有下载链接"
 		}
 		return nil, s.fail("download link", model.Errorf(model.CodeSourceError, "Z-Library 未能给出下载链接：%s", msg).WithAction(model.ActionRetry, "重试"))
 	}
+	all, _ := s.accounts()
+	return nil, s.fail("download link", s.allSpent(all))
+}
+
+func (s *Source) downloadFrom(ctx context.Context, a *account, id, bid string, out fileResp) (*model.Download, error) {
 	ext := strings.ToLower(out.File.Extension)
 	fn := strings.TrimSpace(out.File.Description)
 	if fn == "" {
@@ -935,8 +1077,9 @@ func (s *Source) Fetch(ctx context.Context, id, variantID string) (*model.Downlo
 	if ext != "" {
 		fn += "." + ext
 	}
-	s.d.Log.Info("zlib download link resolved", "item", id, "cdn", hostOf(out.File.DownloadLink))
-	go func() { _ = s.refreshProfile(context.Background()); s.publish() }()
+	a.used(time.Now())
+	s.d.Log.Info("zlib download link resolved", "item", id, "account", a.label, "left", a.left(), "cdn", hostOf(out.File.DownloadLink))
+	go func() { _ = s.refreshProfile(context.Background(), a); s.publish() }()
 	return s.cdnDownload(ctx, out.File.DownloadLink, sanitize(fn), ext)
 }
 
@@ -1022,7 +1165,8 @@ func (s *Source) explore(ctx context.Context, sectionID string, page int) (*mode
 	if page > 1 && !paged {
 		return &model.SourcePage{Items: []model.SourceItem{}, Page: page}, nil
 	}
-	if err := s.ensureLogin(ctx); err != nil {
+	a, err := s.main(ctx)
+	if err != nil {
 		return nil, s.fail("login", err)
 	}
 	domain := strings.TrimPrefix(s.cookieDomain(), ".") // z-library.sk: the session cookies cover every subdomain
@@ -1038,7 +1182,7 @@ func (s *Source) explore(ctx context.Context, sectionID string, page int) (*mode
 	}
 	var out searchResp
 	// 中文热门 is what the zh. host ranks; another mirror would answer with the global list under this title
-	if err := s.callVia(ctx, base, sectionID != "popular-zh", http.MethodGet, path, nil, &out); err != nil {
+	if err := s.callVia(ctx, a, base, sectionID != "popular-zh", http.MethodGet, path, nil, &out); err != nil {
 		return nil, s.fail("explore", err)
 	}
 	if out.Success != 1 {

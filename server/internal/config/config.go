@@ -31,8 +31,9 @@ type Config struct {
 	// prints cookies + User-Agent as JSON (docs/SOURCES.md "Shared infrastructure"). Added by the sources builder.
 	SolverCommand string // BOOKHUB_SOLVER_COMMAND
 
-	// Sources. Credentials are read from ZLIB_ENV_FILE at use time by the zlib source; never stored here.
+	// Sources. Credentials are read from ZLIB_ENV_FILE / ZLIB_POOL_FILE at use time by the zlib source; never stored here.
 	ZlibEnvFile     string   // ZLIB_ENV_FILE
+	ZlibPoolFile    string   // ZLIB_POOL_FILE: JSON {"accounts":[{"email","password"}]}, download quota rotates over them
 	ZlibMirrors     []string // ZLIB_MIRRORS
 	AnnasMirrors    []string // ANNAS_MIRRORS
 	LibgenMirrors   []string // LIBGEN_MIRRORS
@@ -85,6 +86,7 @@ func Load() (*Config, error) {
 		FlareSolverrURL: strings.TrimRight(get("FLARESOLVERR_URL", ""), "/"),
 		SolverCommand:   get("BOOKHUB_SOLVER_COMMAND", ""),
 		ZlibEnvFile:     get("ZLIB_ENV_FILE", ""),
+		ZlibPoolFile:    get("ZLIB_POOL_FILE", ""),
 		ZlibMirrors:     splitList(get("ZLIB_MIRRORS", ""), ","),
 		AnnasMirrors:    splitList(get("ANNAS_MIRRORS", ""), ","),
 		LibgenMirrors:   splitList(get("LIBGEN_MIRRORS", ""), ","),

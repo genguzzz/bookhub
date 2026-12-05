@@ -94,8 +94,26 @@ reworked onto the JSON **eapi** the official apps use (reference: the owner's `e
 - **Login.** `ZLIB_EMAIL`/`ZLIB_PASSWORD` read from `ZLIB_ENV_FILE` at login time only (dev:
   the ebook-search-download skill's `scripts/.env/zlib`); never stored in the DB or logged. Login happens
   automatically (logged) when no `remix_userkey` cookie exists; a logged-out answer drops the cookies →
-  `source_needs_login`. Daily limit → `source_limit` "今日下载次数已用完（n/m）".
-- **Status / actions.** States: `needs_setup` (no credentials), `ok` (logged in, or credentials set and not logged in yet: the first use logs in, message 「还未登录，第一次使用时自动登录」), `error` (last failure).
+  `source_needs_login`.
+- **Account pool** (`zlib/pool.go`). Every account has its own daily download quota, so the source can hold
+  several: `ZLIB_ENV_FILE` gives the first (main) account, `ZLIB_POOL_FILE` the rest, as JSON
+  `{"accounts":[{"email":"…","password":"…"},…]}` (file outside the repo, mode 600, read at use time; an account
+  already named by `ZLIB_ENV_FILE` is not added twice, and a file that cannot be read or parsed is an error, not
+  a silent fallback). With no pool file the behaviour is exactly the single-account one.
+  Per account: its own cookie jar (`data/sources/zlib/accounts/<sha256(email)[:12]>.json`; the main account keeps
+  `cookies.json`), its own fingerprinted client, lazy login and its own profile (`downloads_today`/`downloads_limit`
+  + when it was read). Logs and status carry 「账号 N」 and a masked email only, never the address or the password.
+  - *Search, details, explore* use the first account that is logged in or can log in (the main one in practice);
+    login failures skip to the next. 下载记录 and 为你推荐 are that account's lists.
+  - *Downloads* take the first account whose known remaining quota is > 0; a quota that was never read or is older
+    than 30 min is read first. `{"success":0,"error":"Daily download limit reached"}` on `/file` marks that account
+    used up and the next one is tried in the same request. A used-up account is left alone until the daily reset
+    (00:00 UTC) or 3 h, whichever comes first, then its profile is read again. When no account has quota:
+    `source_limit` 「Z-Library 今日下载额度已用完，N 个账号都用完了，明天 08:00（北京时间）恢复」 and no call to the site.
+- **Status / 账号池.** With more than one account the status details show 「账号池：N 个，可下载 M 个，今日剩余 K 次」 and one
+  row per account (masked email · 今日 n/m · 已用完 / 未登录); with a single account the old 登录状态 / 今日下载 rows. The
+  `login` action logs in every account of the pool, `logout` drops every session.
+- **Actions.** States: `needs_setup` (no credentials), `ok` (logged in, or credentials set and not logged in yet: the first use logs in, message 「还未登录，第一次使用时自动登录」), `error` (last failure).
   Actions `check` (probes every mirror's `/eapi/info/languages` through the fingerprinted client, switches away from a
   dead current mirror), `login`, `logout`. Settings: `mirror` (`ZLIB_MIRRORS`, default `zh.z-library.sk`,
   `z-library.sk`); the account row is read-only.
@@ -103,9 +121,11 @@ reworked onto the JSON **eapi** the official apps use (reference: the owner's `e
   synthetic `login.json`/`file.json`, DiamWall 307/517 pages). Live:
   `ZLIB_ENV_FILE=… go test -tags live -run Live -v ./internal/sources/zlib/` (search + detail; add
   `ZLIB_LIVE_DOWNLOAD=1` to fetch the smallest result and test Range resume — uses one download of the quota).
+  `pool_test.go` drives the pool (选择/轮换/用完/重置) against a fake eapi server, with no network and no real quota.
 - **Live result 2026-12-04, dev machine via a local HTTP proxy:** login OK, search 三体 → 25 items / 167 pages, detail OK,
   file link → `cdl.ncdn.ec`, 382 KB EPUB downloaded (ZIP magic), resume from offset OK, status 今日下载 2/10.
   Not yet run from the server host (expected to work the same; no solver involved).
+- **Production 2026-12-05:** 5-account pool on the server (`ZLIB_POOL_FILE=/opt/bookhub/zlib-pool.json`), all logged in.
 
 ## annas — Anna's Archive
 

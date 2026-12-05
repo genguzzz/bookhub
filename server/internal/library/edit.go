@@ -523,6 +523,7 @@ func (m *Manager) UpdateSeries(ctx context.Context, userID, id int64, p SeriesPa
 				tx.ExecContext(ctx, `INSERT OR IGNORE INTO series_tag (series_id, tag_id) SELECT ?, id FROM tag WHERE name = ?`, id, t)
 			}
 		}
+		setSeriesGenres(ctx, tx, id)
 		lock("tags")
 	}
 	if has("lockedFields") {

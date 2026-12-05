@@ -33,6 +33,9 @@ type Importer interface {
 	// FillFromSource fills empty, unlocked book fields (description, publisher, tags, cover, …) from
 	// the source item the user picked (the download task's 元数据 step).
 	FillFromSource(ctx context.Context, bookIDs []int64, item *model.SourceDetail) error
+	// Enrich matches the books against the metadata providers and fills what is empty (元数据 step; failures
+	// are logged, never fail the task).
+	Enrich(ctx context.Context, bookIDs []int64)
 	// Reindex rebuilds the search rows of the books and publishes library.changed (索引 step).
 	Reindex(ctx context.Context, bookIDs []int64) error
 }

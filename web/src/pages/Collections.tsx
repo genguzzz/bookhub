@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import type { Collection, RuleTerm, SmartRule } from "@shared/api-types";
 import { api } from "@/api";
-import { useLoad, usePaged, useSentinel } from "@/lib/hooks";
+import { useLoad, usePaged, useSentinel, useBack } from "@/lib/hooks";
 import { BookCard, Cover } from "@/ui/covers";
 import { Icon } from "@/ui/icons";
 import { Button, confirm, Empty, ErrorState, Field, GridSkeleton, MenuButton, Modal, Segmented, Toggle } from "@/ui/kit";
@@ -48,6 +48,7 @@ export function CollectionPage() {
   const { id } = useParams();
   const cid = Number(id);
   const nav = useNavigate();
+  const back = useBack("/collections");
   const cols = useLoad(() => api.collections(), [cid]);
   const c = cols.data?.find((x) => x.id === cid);
   const books = usePaged((offset, limit) => api.books({ collection: cid, offset, limit }), [cid]);
@@ -61,7 +62,7 @@ export function CollectionPage() {
   };
   return (
     <>
-      <button className="back" onClick={() => nav(-1)}>
+      <button className="back" onClick={() => back()}>
         <Icon name="back" size="sm" />
         返回
       </button>

@@ -4,7 +4,8 @@ import type { Annotation, HighlightColor } from "@shared/api-types";
 import type { Locator, ReaderSettings, TapAction, TocItem, TurnMode } from "@shared/reader-protocol";
 import type { Relocation, SearchHit, SelectionInfo } from "../engine";
 import { FONT_NAMES, fontInstalled, HIGHLIGHT_COLORS, THEME_ORDER, THEMES, type ThemeColors } from "../themes";
-import { clamp, h, icon, pct } from "./dom";
+import { chips, clamp, h, icon, line, pct, section, stepper, toggle } from "./dom";
+import { ComicPanel, openComicSettings, type ComicHost } from "./comic";
 import "./style.css";
 
 export interface ReaderApi {
@@ -30,6 +31,8 @@ export interface ReaderApi {
   deleteAnnotation(id: number): void;
   clearSelection(): void;
   haptic(style: "light" | "selection" | "success"): void;
+  /** Comics: a small image of page i for the page grid. */
+  thumbnail(i: number): Promise<string> | null;
   next(): { bookId: number; title: string } | null;
   openNext(): void;
   reopen(): void;
@@ -46,6 +49,7 @@ export class Chrome {
   private top: HTMLElement;
   private bottom: HTMLElement;
   private titleEl: HTMLElement;
+  private comic: ComicPanel;
   private bmBtn: HTMLButtonElement;
   private slider: HTMLInputElement;
   private valEl: HTMLElement;
@@ -85,11 +89,11 @@ export class Chrome {
     const stage = h("div", { class: "stage" }, this.page, this.fx, this.dim);
 
     this.titleEl = h("div", { class: "title" });
-    this.bmBtn = h("button", { class: "ib", title: "书签", "aria-label": "书签", on: { click: () => this.api.toggleBookmark() } }, icon("bookmark"));
+    this.bmBtn = h("button", { class: "ib bm", title: "书签", "aria-label": "书签", on: { click: () => this.api.toggleBookmark() } }, icon("bookmark"));
     this.top = h(
       "div",
       { class: "bar top" },
-      h("button", { class: "ib", title: "返回", "aria-label": "返回", on: { click: () => this.api.close() } }, icon("back")),
+      h("button", { class: "ib", title: "关闭", "aria-label": "关闭", on: { click: () => this.api.close() } }, icon("close")),
       this.titleEl,
       this.bmBtn,
       h("button", { class: "ib", title: "更多", "aria-label": "更多", on: { click: (e) => this.openMore(e.currentTarget as HTMLElement) } }, icon("more")),
@@ -107,12 +111,11 @@ export class Chrome {
       this.sliding = false;
       this.bubble.classList.remove("show");
       this.api.goto({ fraction: Number(this.slider.value) / 1000 });
-      this.api.haptic("selection");
     });
     const tab = (name: string, label: string, fn: () => void) => h("button", { class: "tb", on: { click: fn } }, icon(name), label);
     this.bottom = h(
       "div",
-      { class: "bar bottom" },
+      { class: "bar bottom tbottom" },
       h("div", { class: "prog" }, this.prevCh, progWrap, this.valEl, this.nextCh),
       h(
         "div",
@@ -120,12 +123,13 @@ export class Chrome {
         tab("toc", "目录", () => this.openToc("toc")),
         tab("note", "笔记", () => this.openToc("notes")),
         tab("search", "搜索", () => this.openSearch()),
-        tab("settings", "设置", () => this.openSettings()),
+        tab("settings", "主题与设置", () => this.openSettings()),
       ),
     );
     this.cover = h("div", { class: "cover" });
     this.toastEl = h("div", { class: "toast", role: "status" });
-    this.root.append(stage, this.top, this.bottom, this.cover, this.toastEl);
+    this.comic = new ComicPanel(this.comicHost());
+    this.root.append(stage, this.top, this.bottom, this.comic.el, this.comic.pill, this.cover, this.toastEl);
     this.clockTimer = setInterval(() => this.renderFooter(), 30_000);
   }
 
@@ -134,6 +138,7 @@ export class Chrome {
     this.colors = c;
     const st = document.documentElement.style;
     st.setProperty("--page-bg", c.bg);
+    st.background = c.bg; // reader.html's boot script set it before the first paint
     st.setProperty("--page-fg", c.fg);
     st.setProperty("--bh-page-bg", c.bg);
     st.setProperty("--ui-bar", c.ui.bar);
@@ -145,6 +150,8 @@ export class Chrome {
     st.setProperty("--ui-chip", c.ui.chip);
     st.setProperty("--mx", `${this.api.kind() === "comic" ? 12 : s.marginX}px`);
     document.documentElement.dataset.turn = s.turnMode;
+    this.root.classList.toggle("no-pgnum", !s.comic.pageNumber);
+    if (this.api.kind() === "comic") this.comic.refresh(s);
     document.documentElement.style.colorScheme = c.dark ? "dark" : "light";
     // brightness: the web dims the book itself; the app sets the screen brightness
     this.dim.style.opacity = platform === "web" && s.brightness !== null ? String((1 - s.brightness) * 0.75) : "0";
@@ -157,6 +164,25 @@ export class Chrome {
     st.setProperty("--safe-bottom", `${a.bottom}px`);
     st.setProperty("--safe-left", `${a.left}px`);
     st.setProperty("--safe-right", `${a.right}px`);
+  }
+
+  /** Text and comics have different chrome (ui/comic.ts): bottom panel, tap layouts, settings sheet. */
+  setKind(kind: "text" | "comic") {
+    this.root.classList.toggle("comic-ui", kind === "comic");
+  }
+
+  private comicHost(): ComicHost {
+    return {
+      settings: () => this.api.settings(),
+      setSettings: (s, auto) => this.api.setSettings(s, auto),
+      goto: (t) => this.api.goto(t),
+      next: () => this.api.next(),
+      openNext: () => this.api.openNext(),
+      thumbnail: (i) => this.api.thumbnail(i),
+      openSheet: (title, body, extra, onClose) => this.openSheet(title, body, extra, onClose),
+      closeSheet: () => this.closeSheet(),
+      toast: (title, body) => this.toast(title, body),
+    };
   }
 
   setTitle(t: string) {
@@ -221,7 +247,6 @@ export class Chrome {
     this.root.classList.toggle("menu-on", on);
     this.closePop();
     this.onMenu(on);
-    this.api.haptic("selection");
   }
 
   /** Close the topmost layer. Returns false if nothing was open. */
@@ -241,6 +266,7 @@ export class Chrome {
   // ---------- progress ----------
   relocate(r: Relocation, bookmarked: boolean) {
     this.rel = r;
+    if (this.api.kind() === "comic") this.comic.update(r, this.api.settings());
     if (!this.sliding) {
       this.slider.value = String(Math.round(r.percentage * 1000));
       this.slider.style.setProperty("--fill", `${r.percentage * 100}%`);
@@ -559,10 +585,11 @@ export class Chrome {
 
   // Settings
   openSettings() {
+    if (this.api.kind() === "comic") return openComicSettings(this.comicHost(), "display");
     const body = h("div", { class: "sheet-body" });
     const render = () => body.replaceChildren(...this.settingsRows());
     this.rerenderSettings = render;
-    this.openSheet("阅读设置", body, [], () => (this.rerenderSettings = null));
+    this.openSheet("主题与设置", body, [], () => (this.rerenderSettings = null));
     render();
   }
 
@@ -578,42 +605,45 @@ export class Chrome {
     const s = api.settings();
     const set = (patch: Partial<ReaderSettings>) => {
       api.setSettings({ ...s, ...patch });
-      api.haptic("selection");
       this.rerenderSettings?.();
     };
-    const setComic = (patch: Partial<ReaderSettings["comic"]>, auto = false) => {
-      api.setSettings({ ...s, comic: { ...s.comic, ...patch } }, auto);
-      api.haptic("selection");
-      this.rerenderSettings?.();
-    };
-    const chips = <T extends string>(opts: [T, string][], cur: T, fn: (v: T) => void) =>
-      h("div", { class: "chips" }, ...opts.map(([v, label]) => h("button", { class: `chip${v === cur ? " on" : ""}`, on: { click: () => fn(v) } }, label)));
-    const sw = (on: boolean, fn: (v: boolean) => void, label: string) =>
-      h("button", { class: `switch${on ? " on" : ""}`, role: "switch", "aria-checked": String(on), "aria-label": label, on: { click: () => fn(!on) } });
-    const stepper = (val: number, step: number, lo: number, hi: number, fmt: (v: number) => string, fn: (v: number) => void) =>
-      h(
-        "div",
-        { class: "stepper" },
-        h("button", { "aria-label": "减小", on: { click: () => fn(round(clamp(val - step, lo, hi))) } }, "−"),
-        h("span", null, fmt(val)),
-        h("button", { "aria-label": "增大", on: { click: () => fn(round(clamp(val + step, lo, hi))) } }, "+"),
-      );
-    const line = (name: string, ctl: HTMLElement) => h("div", { class: "line", style: "margin:6px 0" }, h("span", { class: "name" }, name), ctl);
-    const sec = (label: string, ...kids: (HTMLElement | string)[]) => h("div", { class: "set" }, h("div", { class: "lbl" }, label), ...kids);
+    const sw = toggle;
+    const sec = section;
     const rows: HTMLElement[] = [];
 
-    rows.push(h("div", { class: "set" }, line("仅对本书生效", sw(api.bookScope, (v) => { api.bookScope = v; this.toast(v ? "之后的修改只用于这本书" : "之后的修改用于所有书"); this.rerenderSettings?.(); }, "仅对本书生效"))));
+    // Apple Books order: text size, themes, brightness first; the finer settings below
+    if (api.kind() !== "comic") {
+      const size = (d: number) => set({ fontSize: clamp(s.fontSize + d, 12, 40) });
+      rows.push(
+        h(
+          "div",
+          { class: "set" },
+          h(
+            "div",
+            { class: "fontsz" },
+            h("button", { "aria-label": "缩小字号", disabled: s.fontSize <= 12, on: { click: () => size(-1) } }, h("span", { style: "font-size:15px" }, "A")),
+            h("span", { class: "fsv" }, String(s.fontSize)),
+            h("button", { "aria-label": "放大字号", disabled: s.fontSize >= 40, on: { click: () => size(1) } }, h("span", { style: "font-size:24px" }, "A")),
+          ),
+        ),
+      );
+    }
 
     // theme
     const sws = THEME_ORDER.map((t) => {
       const c = THEMES[t];
       const active = s.followSystem ? false : s.theme === t;
-      return h("button", { class: `swatch${active ? " on" : ""}`, style: `background:${c.bg};color:${c.fg};border-color:${active ? "" : c.ui.line}`, on: { click: () => set({ theme: t, followSystem: false }) } }, c.name);
+      return h(
+        "button",
+        { class: `swatch${active ? " on" : ""}`, "aria-label": c.name, on: { click: () => set({ theme: t, followSystem: false }) } },
+        h("span", { class: "aa", style: `background:${c.bg};color:${c.fg}` }, "Aa"),
+        h("span", { class: "nm" }, c.name),
+      );
     });
     rows.push(
       sec(
         "主题",
-        h("div", { class: "chips", style: "gap:10px" }, ...sws),
+        h("div", { class: "swatches" }, ...sws),
         line("跟随系统深浅色", sw(s.followSystem, (v) => set({ followSystem: v }), "跟随系统")),
         s.followSystem
           ? h(
@@ -637,21 +667,7 @@ export class Chrome {
     });
     rows.push(sec("亮度", h("div", { class: "line" }, icon("sun"), bright), line("跟随系统", sw(s.brightness === null, (v) => set({ brightness: v ? null : 0.8 }), "亮度跟随系统"))));
 
-    if (api.kind() === "comic") {
-      const c = s.comic;
-      rows.push(
-        sec(
-          "漫画",
-          line("模式", chips([["single", "单页"], ["double", "双页"], ["webtoon", "条漫"]], c.mode, (v) => setComic({ mode: v }, true))),
-          line("方向", chips([["ltr", "从左到右"], ["rtl", "从右到左"]], c.direction, (v) => setComic({ direction: v }, true))),
-          line("适应", chips([["screen", "整页"], ["width", "宽度"], ["height", "高度"], ["original", "原始"]], c.fit, (v) => setComic({ fit: v }))),
-          line("翻页", chips([["curl", "仿真"], ["slide", "滑动"], ["none", "无动画"]], c.turnMode, (v) => setComic({ turnMode: v }))),
-          line("双页时封面单独", sw(c.coverAlone, (v) => setComic({ coverAlone: v }), "封面单独")),
-          line("预加载页数", stepper(c.preload, 1, 1, 10, (v) => `${v}`, (v) => setComic({ preload: v }))),
-          line("条漫页间距", stepper(c.webtoonGap, 4, 0, 40, (v) => `${v}px`, (v) => setComic({ webtoonGap: v }))),
-        ),
-      );
-    } else {
+    {
       rows.push(
         sec(
           "文字",
@@ -659,7 +675,6 @@ export class Chrome {
             h("button", { class: `chip${s.fontFamily === f ? " on" : ""}${fontInstalled(f) ? "" : " missing"}`, on: { click: () => set({ fontFamily: f }) } }, FONT_NAMES[f]),
           )),
           fontInstalled(s.fontFamily) ? "" : h("div", { class: "hint", style: "margin:-4px 0 10px" }, `这台设备没有安装${FONT_NAMES[s.fontFamily]}字体，正文用默认字体显示`),
-          line("字号", stepper(s.fontSize, 1, 12, 40, (v) => `${v}`, (v) => set({ fontSize: v }))),
           line("行距", stepper(s.lineHeight, 0.1, 1.2, 2.6, (v) => v.toFixed(1), (v) => set({ lineHeight: v }))),
           line("段距", stepper(s.paragraphSpacing, 0.2, 0, 2, (v) => v.toFixed(1), (v) => set({ paragraphSpacing: v }))),
           line("字距", stepper(s.letterSpacing, 0.02, 0, 0.2, (v) => v.toFixed(2), (v) => set({ letterSpacing: v }))),
@@ -700,6 +715,7 @@ export class Chrome {
         line("时间", sw(s.footer.clock, (v) => set({ footer: { ...s.footer, clock: v } }), "时间")),
       ),
     );
+    rows.push(h("div", { class: "set" }, line("仅对本书生效", sw(api.bookScope, (v) => { api.bookScope = v; this.toast(v ? "之后的修改只用于这本书" : "之后的修改用于所有书"); this.rerenderSettings?.(); }, "仅对本书生效"))));
     return rows;
   }
 
@@ -890,9 +906,6 @@ export class Chrome {
   }
 }
 
-function round(v: number) {
-  return Math.round(v * 100) / 100;
-}
 
 function sameHref(a: string, b: string) {
   const strip = (x: string) => x.split("#")[0];

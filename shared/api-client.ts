@@ -130,15 +130,17 @@ export function createApi(opts: ClientOptions) {
     metadataApply: (id: T.Id, b: { provider: string; candidateId: string; fields: T.MetadataField[] }) => post<T.Book>(`/api/books/${id}/metadata/apply`, b),
     refreshBook: (id: T.Id) => post<T.Task>(`/api/books/${id}/refresh`),
     metadataProviders: () => get<T.MetadataProviderInfo[]>("/api/metadata/providers"),
-    seriesList: (q: { library?: T.Id; kind?: T.Kind; person?: T.Id; tag?: string; sort?: "name" | "added" | "updated"; order?: "asc" | "desc"; offset?: number; limit?: number } = {}) =>
+    seriesList: (q: { library?: T.Id; kind?: T.Kind; person?: T.Id; tag?: string; genre?: string; sort?: "name" | "added" | "updated"; order?: "asc" | "desc"; offset?: number; limit?: number } = {}) =>
       get<T.Paged<T.SeriesSummary>>("/api/series", q),
     series: (id: T.Id) => get<T.Series>(`/api/series/${id}`),
     updateSeries: (id: T.Id, b: Partial<Pick<T.Series, "name" | "sortName" | "originalName" | "description" | "status" | "totalCount" | "tags" | "lockedFields">>) =>
       patch<T.Series>(`/api/series/${id}`, b),
     checkSeriesUpdates: (id: T.Id) => post<T.Task>(`/api/series/${id}/check-updates`),
     persons: (q: { role?: T.PersonRole; q?: string; offset?: number; limit?: number } = {}) => get<T.Paged<T.PersonSummary>>("/api/persons", q),
-    person: (id: T.Id) => get<T.Person>(`/api/persons/${id}`),
+    person: (id: T.Id) => get<T.PersonProfile>(`/api/persons/${id}`),
+    personPhotoUrl: (id: T.Id) => url(`/api/persons/${id}/photo`),
     tags: () => get<T.TagCount[]>("/api/tags"),
+    genres: (kind?: T.Kind) => get<T.GenreCount[]>("/api/genres", { kind }),
 
     // 4. collections
     collections: () => get<T.Collection[]>("/api/collections"),

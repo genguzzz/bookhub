@@ -29,7 +29,6 @@ export interface LayerTurnOptions {
   update: () => Promise<boolean>;
   /** Go back to where the turn started (cancelled drag). */
   revert: () => Promise<void>;
-  onThreshold?: () => void;
 }
 
 /** Device-pixel rounding: a layer moved by whole device pixels keeps its text on the pixel grid. */
@@ -58,7 +57,6 @@ export class LayerTurn implements TurnRenderer {
     this.motion = new TurnMotion(
       { style: o.style, forward: o.forward, fromRight: o.fromRight, page: this.page, grab: o.grab, tap: o.tap },
       (f) => this.draw(f),
-      o.onThreshold,
     );
   }
 
@@ -119,6 +117,11 @@ export class LayerTurn implements TurnRenderer {
       await this.o.revert();
     }
     this.cleanup();
+  }
+
+  /** Finish the running animation now. */
+  hurry() {
+    this.motion.hurry();
   }
 
   async play() {

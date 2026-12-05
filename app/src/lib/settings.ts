@@ -15,13 +15,14 @@ export interface Settings {
   userRole: "admin" | "user" | "";
   theme: "system" | "light" | "dark";
   layout: "grid" | "list"; // book lists
+  discoverLayout: "shelf" | "grid"; // 发现: cover shelves per list, or one list as a two-column feed
 }
 
 const store = Platform.OS === "web"
   ? { get: async (k: string) => globalThis.localStorage?.getItem(k) ?? null, set: async (k: string, v: string) => globalThis.localStorage?.setItem(k, v) }
   : { get: (k: string) => SecureStore.getItemAsync(k), set: (k: string, v: string) => SecureStore.setItemAsync(k, v) };
 
-let state: Settings = { server: DEFAULT_SERVER, token: "", userName: "", userRole: "", theme: "system", layout: "grid" };
+let state: Settings = { server: DEFAULT_SERVER, token: "", userName: "", userRole: "", theme: "system", layout: "grid", discoverLayout: "shelf" };
 let loaded = false;
 const listeners = new Set<() => void>();
 

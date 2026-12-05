@@ -1,8 +1,8 @@
 /* Theme tokens, light and dark. data-theme on <html> is set by theme.ts (system or manual). */
 :root {
   --radius-sm: 8px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --spring: cubic-bezier(0.34, 1.4, 0.64, 1);
   --dur: 180ms;
@@ -13,22 +13,22 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 :root[data-theme="light"] {
-  --bg: #f6f3ec; --card: #ffffff; --card-muted: #eee9de; --border: #e3dccd; --hover: rgba(27, 24, 19, 0.05);
-  --text: #1b1813; --text-soft: #6b6455; --text-faint: #a39c8c;
-  --primary: #a8761a; --primary-soft: #f3e6c8; --on-primary: #ffffff;
-  --success: #2e8b57; --success-soft: #dff0e5; --warning: #b7791f; --warning-soft: #f7ead2; --danger: #c8483a; --danger-soft: #f8e0dc;
-  --backdrop: rgba(27, 24, 19, 0.4); --glass: rgba(246, 243, 236, 0.82);
-  --shadow: 0 4px 12px rgba(0, 0, 0, 0.08); --shadow-lg: 0 18px 50px rgba(40, 30, 10, 0.18);
-  --cover-shadow: 0 6px 16px rgba(60, 40, 10, 0.18), 0 1px 3px rgba(0, 0, 0, 0.12);
+  --bg: #ffffff; --card: #f2f2f7; --card-muted: #e9e9ee; --border: #d8d8dc; --hover: rgba(0, 0, 0, 0.04);
+  --text: #000000; --text-soft: #6c6c70; --text-faint: #aeaeb2;
+  --primary: #ff8a00; --primary-soft: #fff0db; --on-primary: #ffffff;
+  --success: #34c759; --success-soft: #e3f7e8; --warning: #ff9500; --warning-soft: #fff0db; --danger: #ff3b30; --danger-soft: #ffe5e3;
+  --backdrop: rgba(0, 0, 0, 0.32); --glass: rgba(255, 255, 255, 0.82);
+  --shadow: 0 2px 10px rgba(0, 0, 0, 0.06); --shadow-lg: 0 18px 50px rgba(0, 0, 0, 0.16);
+  --cover-shadow: 0 4px 12px rgba(0, 0, 0, 0.16), 0 1px 2px rgba(0, 0, 0, 0.1);
 }
 :root[data-theme="dark"] {
-  --bg: #0b0b0d; --card: #16161b; --card-muted: #1e1e25; --border: #2a2a33; --hover: rgba(255, 255, 255, 0.05);
-  --text: #f4f1ea; --text-soft: #aba698; --text-faint: #6e6a61;
-  --primary: #e8b04b; --primary-soft: #3a2e17; --on-primary: #1a1306;
-  --success: #5bc08a; --success-soft: #16301f; --warning: #e8b04b; --warning-soft: #33280f; --danger: #ef6a5b; --danger-soft: #3a1a16;
-  --backdrop: rgba(0, 0, 0, 0.6); --glass: rgba(11, 11, 13, 0.8);
+  --bg: #000000; --card: #1c1c1e; --card-muted: #2c2c2e; --border: #38383a; --hover: rgba(255, 255, 255, 0.06);
+  --text: #ffffff; --text-soft: #98989f; --text-faint: #636366;
+  --primary: #ff9f0a; --primary-soft: #3a2810; --on-primary: #ffffff;
+  --success: #30d158; --success-soft: #10301a; --warning: #ff9f0a; --warning-soft: #3a2810; --danger: #ff453a; --danger-soft: #3a1512;
+  --backdrop: rgba(0, 0, 0, 0.55); --glass: rgba(0, 0, 0, 0.8);
   --shadow: none; --shadow-lg: 0 18px 50px rgba(0, 0, 0, 0.5);
-  --cover-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  --cover-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
 }
 html, body, #root { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; transition: background var(--dur) var(--ease), color var(--dur) var(--ease); }

@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { CopyText, Sheet, confirm as ask, styles, tap, toastError } from "./ui";
+import { CopyText, Sheet, confirm as ask, styles, toastError } from "./ui";
 import { colors, radius } from "@/lib/theme";
 
 export interface SheetAction {
@@ -40,11 +40,10 @@ export function ActionSheet({ visible, onClose, title, message, actions }: { vis
               key={a.label}
               disabled={!!busy}
               onPress={() => {
-                tap();
                 if (a.confirm) ask(a.confirm.title, a.confirm.message, a.confirm.ok, () => void exec(a), a.destructive);
                 else void exec(a);
               }}
-              style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, opacity: pressed || (busy && busy !== a.label) ? 0.6 : 1 })}
+              style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: radius.md, backgroundColor: colors.card, opacity: pressed || (busy && busy !== a.label) ? 0.6 : 1 })}
             >
               {busy === a.label ? <ActivityIndicator color={color} /> : <Ionicons name={a.icon ?? "ellipse-outline"} size={20} color={color} />}
               <View style={{ flex: 1 }}>

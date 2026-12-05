@@ -1,5 +1,5 @@
 // 书库: the list of libraries (mobile tab) and one library's books or series, with filters, sort and paging.
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import type { BookQuery, Library } from "@shared/api-types";
 import { api } from "@/api";
 import { isAdmin, useMe } from "@/lib/auth";
@@ -70,6 +70,7 @@ const SORTS: [NonNullable<BookQuery["sort"]>, string][] = [
 ];
 
 export function LibraryPage() {
+  const nav = useNavigate();
   const { id } = useParams();
   const libId = Number(id);
   const me = useMe();
@@ -122,7 +123,7 @@ export function LibraryPage() {
               <MenuButton
                 items={[
                   { label: "完整重新扫描", icon: "refresh", onClick: () => scan(true) },
-                  { label: "书库设置", icon: "settings", onClick: () => (location.href = "/settings/libraries") },
+                  { label: "书库设置", icon: "settings", onClick: () => nav("/settings/libraries") },
                 ]}
               />
             </>

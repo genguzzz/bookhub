@@ -12,6 +12,7 @@ import (
 
 	"bookhub/internal/covers"
 	"bookhub/internal/formats"
+	"bookhub/internal/metadata"
 	"bookhub/internal/model"
 )
 
@@ -106,7 +107,7 @@ func (m *Manager) Summaries(ctx context.Context, userID int64, ids []int64) ([]m
 // ---- book list ----
 
 type BookQuery struct {
-	Library, Kind, Series, Person, Tag, Collection, Status, Format, Sort, Order string
+	Library, Kind, Series, Person, Tag, Genre, Collection, Status, Format, Sort, Order string
 	Offset, Limit                                                               int
 }
 
@@ -183,6 +184,9 @@ func (m *Manager) Books(ctx context.Context, userID int64, q BookQuery) (*model.
 	if q.Tag != "" {
 		c, a := tagCond(q.Tag)
 		w.add(c, a...)
+	}
+	if q.Genre != "" {
+		w.add(`EXISTS (SELECT 1 FROM book_genre g WHERE g.book_id = b.id AND g.genre = ?)`, q.Genre)
 	}
 	if q.Format != "" {
 		w.add(`EXISTS (SELECT 1 FROM book_file f WHERE f.book_id = b.id AND f.format = ?)`, q.Format)
@@ -267,12 +271,13 @@ var providerURL = map[string]string{
 
 func (m *Manager) Book(ctx context.Context, userID, id int64) (*model.Book, error) {
 	var b model.Book
-	var desc, lang, pub, pubDate, isbn, errMsg sql.NullString
+	var desc, lang, pub, pubDate, isbn, errMsg, ratingSrc sql.NullString
 	var pages, deleted sql.NullInt64
+	var rating sql.NullFloat64
 	var locked, root string
 	err := m.db.QueryRowContext(ctx, `SELECT b.sort_title, b.description, b.language, b.publisher, b.published_date, b.isbn, b.page_count,
-		b.reading_direction, b.locked_fields, b.error_message, b.deleted_at, l.root_path FROM book b JOIN library l ON l.id = b.library_id WHERE b.id = ?`, id).
-		Scan(&b.SortTitle, &desc, &lang, &pub, &pubDate, &isbn, &pages, &b.ReadingDirection, &locked, &errMsg, &deleted, &root)
+		b.reading_direction, b.locked_fields, b.error_message, b.deleted_at, l.root_path, b.rating, b.rating_source FROM book b JOIN library l ON l.id = b.library_id WHERE b.id = ?`, id).
+		Scan(&b.SortTitle, &desc, &lang, &pub, &pubDate, &isbn, &pages, &b.ReadingDirection, &locked, &errMsg, &deleted, &root, &rating, &ratingSrc)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, model.Errorf(model.CodeNotFound, "未找到这本书")
 	}
@@ -286,6 +291,25 @@ func (m *Manager) Book(ctx context.Context, userID, id int64) (*model.Book, erro
 	b.BookSummary = sums[0]
 	b.Description, b.Language, b.Publisher, b.PublishedDate, b.ISBN = strp(desc), strp(lang), strp(pub), strp(pubDate), strp(isbn)
 	b.PageCount = intp(pages)
+	if rating.Valid {
+		b.Rating = &rating.Float64
+	}
+	b.RatingSource = strp(ratingSrc)
+	b.Genres = []string{}
+	if rows, err := m.db.QueryContext(ctx, `SELECT genre FROM book_genre WHERE book_id = ?`, id); err == nil {
+		have := map[string]bool{}
+		for rows.Next() {
+			var g string
+			rows.Scan(&g)
+			have[g] = true
+		}
+		rows.Close()
+		for _, g := range metadata.GenreNames("") { // list order
+			if have[g] {
+				b.Genres = append(b.Genres, g)
+			}
+		}
+	}
 	b.LockedFields = jsonList(locked)
 	b.ErrorMessage = strp(errMsg)
 	b.DeletedAt = timep(deleted)
@@ -425,7 +449,7 @@ func (m *Manager) File(ctx context.Context, id int64) (*FileRow, error) {
 // ---- series ----
 
 type SeriesQuery struct {
-	Library, Kind, Person, Tag, Sort, Order string
+	Library, Kind, Person, Tag, Genre, Sort, Order string
 	Offset, Limit                           int
 }
 
@@ -509,6 +533,9 @@ func (m *Manager) SeriesList(ctx context.Context, userID int64, q SeriesQuery) (
 	if q.Tag != "" {
 		c, a := tagCond(q.Tag)
 		w.add(`(EXISTS (SELECT 1 FROM series_tag st JOIN tag t ON t.id = st.tag_id WHERE st.series_id = s.id AND t.name = ?) OR EXISTS (SELECT 1 FROM book b WHERE b.series_id = s.id AND `+c+`))`, append([]any{q.Tag}, a...)...)
+	}
+	if q.Genre != "" {
+		w.add(`EXISTS (SELECT 1 FROM book b JOIN book_genre g ON g.book_id = b.id WHERE b.series_id = s.id AND b.deleted_at IS NULL AND g.genre = ?)`, q.Genre)
 	}
 	desc := q.Order == "desc" || (q.Order == "" && (q.Sort == "added" || q.Sort == "updated"))
 	dir := "ASC"
@@ -595,7 +622,7 @@ func (m *Manager) Persons(ctx context.Context, role, q string, offset, limit int
 	if err := m.db.QueryRowContext(ctx, `SELECT COUNT(DISTINCT p.id) `+base, w.args...).Scan(&total); err != nil {
 		return nil, err
 	}
-	rows, err := m.db.QueryContext(ctx, `SELECT p.id, p.name, COUNT(DISTINCT b.id) `+base+` GROUP BY p.id ORDER BY p.sort_name LIMIT ? OFFSET ?`, append(w.args, limit, offset)...)
+	rows, err := m.db.QueryContext(ctx, `SELECT p.id, p.name, COUNT(DISTINCT b.id), COALESCE(p.photo, '') != '', p.description `+base+` GROUP BY p.id ORDER BY p.sort_name LIMIT ? OFFSET ?`, append(w.args, limit, offset)...)
 	if err != nil {
 		return nil, err
 	}
@@ -603,7 +630,9 @@ func (m *Manager) Persons(ctx context.Context, role, q string, offset, limit int
 	items := []model.PersonSummary{}
 	for rows.Next() {
 		var p model.PersonSummary
-		rows.Scan(&p.ID, &p.Name, &p.BookCount)
+		var desc sql.NullString
+		rows.Scan(&p.ID, &p.Name, &p.BookCount, &p.Photo, &desc)
+		p.Description = strp(desc)
 		items = append(items, p)
 	}
 	return &model.Paged[model.PersonSummary]{Items: items, Total: total, Offset: offset, Limit: limit}, nil
@@ -752,7 +781,9 @@ func (m *Manager) Search(ctx context.Context, userID int64, q, library, kind str
 	defer rows.Close()
 	for rows.Next() {
 		var p model.PersonSummary
-		rows.Scan(&p.ID, &p.Name, &p.BookCount)
+		var desc sql.NullString
+		rows.Scan(&p.ID, &p.Name, &p.BookCount, &p.Photo, &desc)
+		p.Description = strp(desc)
 		res.Persons = append(res.Persons, p)
 	}
 	return res, nil

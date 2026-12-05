@@ -22,6 +22,13 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props | 
 
 const PATHS: Record<string, string> = {
   back: '<path d="M15 5l-7 7 7 7"/>',
+  grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"/>',
+  fit: '<rect x="6" y="3" width="12" height="18" rx="1.5"/><path d="M3 9v6M21 9v6"/>',
+  next: '<path d="M6 6l6 6-6 6M13 6l6 6-6 6"/>',
+  mode: '<rect x="3" y="5" width="8" height="14" rx="1"/><rect x="13" y="5" width="8" height="14" rx="1"/>',
+  webtoon: '<rect x="7" y="2" width="10" height="20" rx="1.5"/><path d="M7 8.5h10M7 15h10"/>',
+  pageLtr: '<rect x="4" y="3" width="11" height="18" rx="1.2"/><path d="M17 12h4M19 10l2 2-2 2"/>',
+  pageRtl: '<rect x="9" y="3" width="11" height="18" rx="1.2"/><path d="M7 12H3M5 10l-2 2 2 2"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   bookmark: '<path d="M7 4h10v16l-5-4-5 4z"/>',
   bookmarkOn: '<path d="M7 4h10v16l-5-4-5 4z" fill="currentColor"/>',
@@ -58,3 +65,26 @@ export function leave(el: HTMLElement, cls = "show", ms = 320) {
   el.classList.remove(cls);
   setTimeout(() => el.remove(), ms);
 }
+
+// ---- settings form controls (text and comic settings sheets) ----
+
+export const chips = <T extends string>(opts: [T, string][], cur: T, fn: (v: T) => void) =>
+  h("div", { class: "chips" }, ...opts.map(([v, label]) => h("button", { class: `chip${v === cur ? " on" : ""}`, on: { click: () => fn(v) } }, label)));
+
+export const toggle = (on: boolean, fn: (v: boolean) => void, label: string) =>
+  h("button", { class: `switch${on ? " on" : ""}`, role: "switch", "aria-checked": String(on), "aria-label": label, on: { click: () => fn(!on) } });
+
+const round2 = (v: number) => Math.round(v * 100) / 100;
+
+export const stepper = (val: number, step: number, lo: number, hi: number, fmt: (v: number) => string, fn: (v: number) => void) =>
+  h(
+    "div",
+    { class: "stepper" },
+    h("button", { "aria-label": "减小", on: { click: () => fn(round2(clamp(val - step, lo, hi))) } }, "−"),
+    h("span", null, fmt(val)),
+    h("button", { "aria-label": "增大", on: { click: () => fn(round2(clamp(val + step, lo, hi))) } }, "+"),
+  );
+
+export const line = (name: string, ctl: HTMLElement) => h("div", { class: "line", style: "margin:6px 0" }, h("span", { class: "name" }, name), ctl);
+
+export const section = (label: string, ...kids: (HTMLElement | string)[]) => h("div", { class: "set" }, h("div", { class: "lbl" }, label), ...kids);

@@ -11,17 +11,18 @@ type Palette = {
   sheet: string; backdrop: string; skeleton: string;
 };
 
-// One look (书房: warm paper / ink), light and dark. Same tokens as web/src/theme/tokens.css.
+// Apple Books look: system backgrounds (white / pure black), grouped cards in the secondary grouped colour,
+// orange accent. Same tokens as web/src/theme/tokens.css.
 export const PALETTES: Record<Scheme, Palette> = {
   light: {
-    bg: "#F6F3EC", card: "#FFFFFF", cardMuted: "#EEE9DE", border: "#E3DCCD", text: "#1B1813", textSoft: "#6B6455",
-    textFaint: "#A39C8C", primary: "#A8761A", primarySoft: "#F3E6C8", onPrimary: "#FFFFFF", success: "#2E8B57",
-    warning: "#B7791F", danger: "#C8483A", sheet: "#FFFFFF", backdrop: "rgba(27,24,19,0.4)", skeleton: "#E9E3D6",
+    bg: "#FFFFFF", card: "#F2F2F7", cardMuted: "#E9E9EE", border: "#D8D8DC", text: "#000000", textSoft: "#6C6C70",
+    textFaint: "#AEAEB2", primary: "#FF8A00", primarySoft: "#FFF0DB", onPrimary: "#FFFFFF", success: "#34C759",
+    warning: "#FF9500", danger: "#FF3B30", sheet: "#FFFFFF", backdrop: "rgba(0,0,0,0.32)", skeleton: "#EFEFF4",
   },
   dark: {
-    bg: "#0B0B0D", card: "#16161B", cardMuted: "#1E1E25", border: "#2A2A33", text: "#F4F1EA", textSoft: "#ABA698",
-    textFaint: "#6E6A61", primary: "#E8B04B", primarySoft: "#3A2E17", onPrimary: "#1A1306", success: "#5BC08A",
-    warning: "#E8B04B", danger: "#EF6A5B", sheet: "#16161B", backdrop: "rgba(0,0,0,0.6)", skeleton: "#1E1E25",
+    bg: "#000000", card: "#1C1C1E", cardMuted: "#2C2C2E", border: "#38383A", text: "#FFFFFF", textSoft: "#98989F",
+    textFaint: "#636366", primary: "#FF9F0A", primarySoft: "#3A2810", onPrimary: "#FFFFFF", success: "#30D158",
+    warning: "#FF9F0A", danger: "#FF453A", sheet: "#1C1C1E", backdrop: "rgba(0,0,0,0.55)", skeleton: "#1C1C1E",
   },
 };
 
@@ -52,7 +53,13 @@ export const useReaderOpen = () =>
     () => readerOpen,
   );
 
-export const radius = { sm: 8, md: 14, lg: 20, pill: 999 };
+// Type: the system font (SF Pro + PingFang SC) everywhere; large titles and section headings in Apple's serif
+// (New York, as in Apple Books; Chinese falls back to PingFang). iOS resolves "ui-serif" to the system serif design.
+export const fonts = {
+  display: Platform.select({ ios: "ui-serif", android: "serif", default: '"New York", "Iowan Old Style", "Songti SC", Georgia, serif' }),
+};
+
+export const radius = { sm: 8, md: 12, lg: 16, pill: 999 };
 
 export function shadow() {
   if (scheme === "dark") return {};

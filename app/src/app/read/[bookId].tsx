@@ -1,27 +1,22 @@
 // Reader for a library book. A copy on this phone (lib/bookCache.ts) opens at once from the cached book, settings,
 // progress and notes, and the server is asked afterwards (`sync`: newer progress from another device, notes,
-// settings, a changed file). Without a copy the book's data is fetched, the file is downloaded once (with
-// progress) and opened from the phone. Comic page sets that stay on the server use cached pages. `?fileId=` picks
-// a format. Web (automated testing) reads straight from the server.
+// settings, a changed file). Without a copy the book opens from the server right away — the reader reads the file
+// in byte ranges, so a large book does not wait for its download — and once the first page shows the file
+// downloads to the phone in the background for the next open. Files on cloud storage (`direct` links) download
+// first (the CDN is fast). Comic page sets that stay on the server use cached pages. `?fileId=` picks a format.
+// Web reads straight from the server (also in ranges).
 import { useCallback } from "react";
 import { useLocalSearchParams } from "expo-router";
 import { DEFAULT_READER_SETTINGS, type Locator, type OpenBook, type ReaderSettings } from "@shared/reader-protocol";
 import { ReaderHost, type PrepareCtx, type Prepared, type SyncResult } from "@/components/reader/ReaderHost";
-import { api, deviceName, type Annotation, type Book, type BookFile, type Progress } from "@/lib/api";
+import { api, deviceName, type Annotation, type Book, type Progress } from "@/lib/api";
 import { getCached, mutate } from "@/lib/query";
+import { logger } from "@/lib/log";
 import {
-  bookMeta, cacheSupported, cachePages, canCache, cachedFor, coverUri, download, fileUri, pendingFor, revalidate, touch, type CachedFile,
+  bookMeta, cacheSupported, cachePages, canCache, cachedFor, coverUri, download, fileUri, pendingFor, pickFile, revalidate, touch, type CachedFile,
 } from "@/lib/bookCache";
 
-// Which file opens when a book has several formats (text first, PDF last).
-const PREFERRED = ["epub", "azw3", "mobi", "fb2", "fbz", "txt", "cbz", "cbr", "cb7", "pdf"];
-function pickFile(files: BookFile[], fileId?: number): BookFile {
-  const ok = files.filter((f) => f.status === "ok");
-  const byId = fileId ? ok.find((f) => f.id === fileId) : undefined;
-  const best = byId ?? [...ok].sort((a, b) => (PREFERRED.indexOf(a.format) + 99) % 99 - (PREFERRED.indexOf(b.format) + 99) % 99)[0];
-  if (!best) throw new Error(files.length ? "这本书的文件缺失或损坏" : "这本书没有可读的文件");
-  return best;
-}
+const log = logger("reader");
 
 async function nextInSeries(book: Book): Promise<OpenBook["next"]> {
   if (!book.series || book.kind !== "comic") return null;
@@ -77,8 +72,9 @@ export default function ReadBook() {
     let engine = file.engine;
     let format = file.format;
     const link = cacheSupported && canCache(file) ? await api.fileLink(file.id) : null;
+    let afterOpen: (() => void) | undefined;
     // a CBZ from a far server opens sooner page by page; from cloud storage the whole file is quick
-    if (link && (file.engine !== "comic" || link.direct)) {
+    if (link && link.direct) {
       ctx.onProgress({ done: 0, total: link.size || file.size });
       const e = await download(bookMeta(d.book), file, { link, onProgress: ctx.onProgress });
       if (ctx.cancelled()) throw new Error("已取消");
@@ -86,6 +82,13 @@ export default function ReadBook() {
       url = fileUri(e);
       engine = e.engine;
       format = e.format;
+    } else if (link && file.engine !== "comic") {
+      url = api.fileContentUrl(file.id);
+      const meta = bookMeta(d.book);
+      afterOpen = () => void download(meta, file, { link }).then(
+        () => log.info("cached after opening from the server", { bookId, fileId: file.id }),
+        (e: unknown) => log.warn("background download failed", { bookId, fileId: file.id, e }),
+      );
     } else if (file.engine === "comic") {
       const fp = await api.filePages(file.id);
       const tpl = api.pageUrlTemplate(file.id);
@@ -103,6 +106,7 @@ export default function ReadBook() {
       annotations: d.annotations,
       cover: d.book.cover,
       local: false,
+      afterOpen,
     };
   }, [bookId, fileParam]);
 

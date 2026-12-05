@@ -1,5 +1,5 @@
 // Routes. The reader route hosts /reader/reader.html in an iframe (docs/READER.md §2) outside the shell.
-import { createBrowserRouter, Link, RouterProvider, useNavigate } from "react-router";
+import { createBrowserRouter, Link, Outlet, RouterProvider, useNavigate } from "react-router";
 import { useEffect } from "react";
 import { AuthGate } from "./lib/auth";
 import { Shell } from "./layout/Shell";
@@ -51,13 +51,18 @@ function ErrorActions() {
   return null;
 }
 
+// One sign-in gate around every page, mounted once: moving between the shell and the full-screen reader never
+// unmounts it, so opening a book or coming back does not start over with a blank check and a reloaded shell.
 const router = createBrowserRouter([
   { path: "/login", element: <Login /> },
-  { path: "/read/:bookId", element: <Gate><ReaderPage /></Gate> },
-  { path: "/read-online/:sourceId/:itemId/:chapterId", element: <Gate><OnlineReaderPage /></Gate> },
+  {
+    element: <Gate><Outlet /></Gate>,
+    children: [
+  { path: "/read/:bookId", element: <ReaderPage /> },
+  { path: "/read-online/:sourceId/:itemId/:chapterId", element: <OnlineReaderPage /> },
   {
     path: "/",
-    element: <Gate><Shell /></Gate>,
+    element: <Shell />,
     children: [
       { index: true, element: <Home /> },
       { path: "libraries", element: <Libraries /> },
@@ -75,6 +80,8 @@ const router = createBrowserRouter([
       { path: "settings", element: <SettingsPage /> },
       { path: "settings/:section", element: <SettingsPage /> },
       { path: "*", element: <Empty icon="info" title="没有这个页面" body="链接可能已经失效。" action={<Link className="btn primary" to="/">回到首页</Link>} /> },
+    ],
+  },
     ],
   },
 ]);

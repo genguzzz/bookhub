@@ -1,13 +1,17 @@
 package zlib
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"bookhub/internal/config"
 	"bookhub/internal/logx"
+	"bookhub/internal/model"
 	"bookhub/internal/sources/srcutil"
 )
 
@@ -144,5 +148,23 @@ func TestCredentialsNotConfigured(t *testing.T) {
 	s.d.Config.ZlibEnvFile = env
 	if e, p, err := s.credentials(); err != nil || e != "a@example.com" || p != "x y" {
 		t.Fatalf("credentials: %v", err)
+	}
+}
+
+func TestPaceCoolDown(t *testing.T) {
+	s := &Source{}
+	if err := s.pace(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	t0 := time.Now()
+	if err := s.pace(context.Background()); err != nil || time.Since(t0) < callGap-50*time.Millisecond {
+		t.Fatalf("second call not spaced: %v after %v", err, time.Since(t0))
+	}
+	s.coolUntil = time.Now().Add(30 * time.Second)
+	t0 = time.Now()
+	err := s.pace(context.Background())
+	var ue *model.UserError
+	if !errors.As(err, &ue) || ue.Code != model.CodeRateLimited || time.Since(t0) > 100*time.Millisecond {
+		t.Fatalf("cool-down: %v", err)
 	}
 }

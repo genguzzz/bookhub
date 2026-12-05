@@ -161,6 +161,11 @@ export interface Book extends BookSummary {
   readingDirection: "ltr" | "rtl";
   people: PersonRef[];
   tags: string[];
+  /** Derived from the tags (server/internal/metadata/genres.go); filter with `genre=`. */
+  genres: string[];
+  /** 0..10 from `ratingSource` (豆瓣评分). */
+  rating: number | null;
+  ratingSource: string | null;
   files: BookFile[];
   externalIds: { provider: string; value: string; url: string | null }[];
   sourceLinks: SourceLink[];
@@ -193,6 +198,7 @@ export interface BookQuery {
   series?: Id;
   person?: Id;
   tag?: string;
+  genre?: string;
   collection?: Id;
   status?: "unread" | "reading" | "finished";
   format?: string;
@@ -269,11 +275,28 @@ export interface PersonSummary {
   id: Id;
   name: string;
   bookCount: number;
+  photo: boolean; // GET /api/persons/{id}/photo
+  description: string | null; // from the profile, once looked up
 }
 export interface Person extends PersonSummary {
   sortName: string;
   originalName: string | null;
   roles: PersonRole[];
+}
+/** A person's page: the library's view plus the Wikidata / Wikipedia profile (looked up on the first visit). */
+export interface PersonProfile extends Person {
+  description: string | null;
+  bio: string | null;
+  born: string | null; // YYYY[-MM[-DD]]
+  died: string | null;
+  photo: boolean; // GET /api/persons/{id}/photo
+  wikidata: string | null;
+  works: { title: string; year?: number; alt?: string }[]; // oldest first; alt = English title when title is not
+  lookedUp: boolean;
+}
+export interface GenreCount {
+  name: string;
+  bookCount: number;
 }
 export interface TagCount {
   name: string;

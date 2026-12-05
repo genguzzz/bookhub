@@ -4,6 +4,23 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>书库阅读器</title>
+    <script>
+      // Before the first paint: the page colour the last book was read in (src/main.ts stores it), so a reload
+      // does not flash white before the reader's script sets the theme. First run: night or day by the web app's
+      // 日/夜 choice or the system (the THEMES night / day colours).
+      (function () {
+        try {
+          var bg = localStorage.getItem("bookhub.reader.lastBg");
+          if (!bg) {
+            var p = localStorage.getItem("bookhub.theme");
+            var dark = p === "dark" || (p !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+            bg = dark ? "#1C1C1E" : "#FFFFFF";
+          }
+          document.documentElement.style.setProperty("--page-bg", bg);
+          document.documentElement.style.background = bg;
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="reader"></div>

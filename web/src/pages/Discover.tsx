@@ -1,14 +1,15 @@
 // 找书: pick a source, search or browse it; the item page downloads a variant (ebook) or chapters (comic) into the
 // library through the one pipeline (download → 校验 → 入库 → 元数据 → 索引), with live progress from SSE.
-import { Fragment, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import type { Chapter, Kind, SourceDetail, SourceInfo, Task } from "@shared/api-types";
 import { api } from "@/api";
 import { isAdmin, useMe } from "@/lib/auth";
 import { bytes, date } from "@/lib/format";
-import { useLoad, useReloadOn } from "@/lib/hooks";
+import { useLoad, useReloadOn, useBack } from "@/lib/hooks";
+import { lastChapter } from "@/lib/readMarks";
 import { Icon } from "@/ui/icons";
-import { Button, Empty, ErrorState, ListSkeleton, Segmented, Toggle } from "@/ui/kit";
+import { Button, Empty, ErrorState, ListSkeleton, Modal, Segmented, Toggle } from "@/ui/kit";
 import { toast } from "@/ui/toast";
 import { SourceChip, SourceCover, SourceError, SourceItemCard, SourceResults, TaskProgress, useSourceSearch, useTask } from "@/sources/parts";
 
@@ -120,16 +121,32 @@ function Explore({ s }: { s: SourceInfo }) {
 }
 
 // ---------- item ----------
+// Same interaction as the app (docs/DESIGN.md §7 "Source item page"): comics read first — 开始阅读 / 继续阅读 and a
+// click on a chapter reads it; 下载 opens a dialog (全部未下载 / 选择章节, the library, 直接入库). Ebooks list their
+// versions to download.
+const readHref = (d: SourceDetail, c: Chapter) =>
+  c.downloaded
+    ? `/books/${c.downloaded.bookId}`
+    : `/read-online/${encodeURIComponent(d.sourceId)}/${encodeURIComponent(d.id)}/${encodeURIComponent(c.id)}?title=${encodeURIComponent(`${d.title} ${c.title}`)}`;
+
 export function SourceItemPage() {
   const { sourceId = "", itemId = "" } = useParams();
-  const nav = useNavigate();
+  const back = useBack("/discover");
   const item = useLoad(() => api.sourceItem(sourceId, itemId), [sourceId, itemId]);
   const source = useLoad(() => api.source(sourceId), [sourceId]);
   useReloadOn(item.reload, (ev) => ev.type === "library.changed" && ev.change === "added");
+  const [dlg, setDlg] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [target, setTarget] = useState<{ libraryId: number | undefined; auto: boolean }>({ libraryId: undefined, auto: true });
   const d = item.data;
+  const canRead = !!source.data?.caps.pages;
+  const lastId = lastChapter(sourceId, itemId);
+  const last = d?.chapters.find((c) => c.id === lastId);
+  const next = last ?? d?.chapters[0];
+  const status = d?.extra.find((x) => x.label === "状态")?.value;
   return (
     <>
-      <button className="back" onClick={() => nav(-1)}>
+      <button className="back" onClick={() => back()}>
         <Icon name="back" size="sm" />
         返回
       </button>
@@ -142,53 +159,91 @@ export function SourceItemPage() {
             <div style={{ minWidth: 0 }}>
               <h1>{d.title}</h1>
               <div className="people">{d.authors.join("、")}</div>
-              <div className="chips" style={{ marginTop: 12 }}>
-                <span className="chip">{source.data?.name ?? sourceId}</span>
-                {d.year ? <span className="chip">{d.year}</span> : null}
-                {d.language ? <span className="chip">{d.language}</span> : null}
-                {d.publisher ? <span className="chip">{d.publisher}</span> : null}
-                {d.tags.slice(0, 6).map((t) => (
-                  <span key={t} className="chip">
-                    {t}
-                  </span>
-                ))}
+              <div className="small muted" style={{ marginTop: 6 }}>
+                {[status, d.year, d.language?.toUpperCase(), source.data?.name ?? sourceId].filter(Boolean).join(" · ")}
               </div>
               <div className="actions">
+                {d.kind === "comic" && next && (canRead || next.downloaded) ? (
+                  <Link className="btn primary lg" to={readHref(d, next)}>
+                    <Icon name="read" size="sm" />
+                    {last ? "继续阅读" : "开始阅读"} · {next.title}
+                  </Link>
+                ) : null}
+                {d.kind === "comic" ? (
+                  <button className="btn lg" onClick={() => setDlg(true)}>
+                    <Icon name="download" size="sm" />
+                    下载
+                  </button>
+                ) : null}
                 {d.inLibrary?.bookId ? (
-                  <Link className="btn primary lg" to={`/books/${d.inLibrary.bookId}`}>
+                  <Link className="btn lg" to={`/books/${d.inLibrary.bookId}`}>
                     <Icon name="books" size="sm" />
-                    已在书库，去查看
+                    书库中
                   </Link>
                 ) : d.inLibrary?.seriesId ? (
-                  <Link className="btn primary lg" to={`/series/${d.inLibrary.seriesId}`}>
+                  <Link className="btn lg" to={`/series/${d.inLibrary.seriesId}`}>
                     <Icon name="comic" size="sm" />
-                    已在书库，去查看
+                    书库中
                   </Link>
                 ) : null}
                 {d.url ? (
-                  <a className="btn lg" href={d.url} target="_blank" rel="noreferrer">
+                  <a className="btn ghost lg" href={d.url} target="_blank" rel="noreferrer">
                     <Icon name="link" size="sm" />
                     来源网页
                   </a>
                 ) : null}
               </div>
               {d.description ? <p className="desc clamp" style={{ marginTop: 14 }}>{d.description}</p> : null}
-              {d.extra.length ? (
-                <dl className="kv" style={{ marginTop: 14 }}>
-                  {d.extra.map((x) => (
-                    <Fragment key={x.label}>
-                      <dt>{x.label}</dt>
-                      <dd>{x.value}</dd>
-                    </Fragment>
-                  ))}
-                </dl>
+              {d.tags.length ? (
+                <div className="chips" style={{ marginTop: 12 }}>
+                  {d.tags.slice(0, 12).map((t) => <span key={t} className="chip">{t}</span>)}
+                </div>
               ) : null}
             </div>
           </div>
-          {d.kind === "ebook" ? <Variants d={d} /> : <Chapters d={d} pages={!!source.data?.caps.pages} />}
+          {d.kind === "ebook" ? (
+            <Variants d={d} target={target} setTarget={setTarget} />
+          ) : (
+            <Chapters d={d} canRead={canRead} lastId={lastId} selecting={selecting} setSelecting={setSelecting} target={target} openSettings={() => setDlg(true)} />
+          )}
+          {dlg ? (
+            <DownloadDialog d={d} selecting={selecting} target={target} setTarget={setTarget} onClose={() => setDlg(false)} onSelect={() => { setDlg(false); setSelecting(true); }} />
+          ) : null}
         </>
       ) : null}
     </>
+  );
+}
+
+type Target = { libraryId: number | undefined; auto: boolean };
+
+function DownloadDialog({ d, selecting, target, setTarget, onClose, onSelect }: { d: SourceDetail; selecting: boolean; target: Target; setTarget: (t: Target) => void; onClose: () => void; onSelect: () => void }) {
+  const nav = useNavigate();
+  const todo = d.chapters.filter((c) => !c.downloaded);
+  const all = async () => {
+    await api.download({ sourceId: d.sourceId, itemId: d.id, chapterIds: todo.map((c) => c.id), libraryId: target.libraryId, autoImport: target.auto, title: `${d.title}（${todo.length} 话）` });
+    toast(`已开始下载 ${todo.length} 话`, d.title, { label: "查看任务", onClick: () => nav("/tasks") });
+    onClose();
+  };
+  return (
+    <Modal
+      title={selecting ? "下载设置" : "下载到书库"}
+      onClose={onClose}
+      footer={
+        selecting ? (
+          <button className="btn primary" onClick={onClose}>完成</button>
+        ) : (
+          <>
+            <button className="btn" onClick={onSelect}>选择章节下载</button>
+            <Button kind="primary" icon="download" disabled={!todo.length} onClick={all} errorTitle="未能开始下载">
+              {todo.length ? `下载全部未下载的 ${todo.length} 话` : "已全部下载"}
+            </Button>
+          </>
+        )
+      }
+    >
+      <DownloadOptions kind="comic" libraryId={target.libraryId} setLibraryId={(libraryId) => setTarget({ ...target, libraryId })} auto={target.auto} setAuto={(auto) => setTarget({ ...target, auto })} />
+    </Modal>
   );
 }
 
@@ -216,10 +271,11 @@ function DownloadOptions({ kind, libraryId, setLibraryId, auto, setAuto }: { kin
   );
 }
 
-function Variants({ d }: { d: SourceDetail }) {
+function Variants({ d, target, setTarget }: { d: SourceDetail; target: Target; setTarget: (t: Target) => void }) {
   const nav = useNavigate();
-  const [libraryId, setLibraryId] = useState<number | undefined>();
-  const [auto, setAuto] = useState(true);
+  const { libraryId, auto } = target;
+  const setLibraryId = (libraryId: number | undefined) => setTarget({ ...target, libraryId });
+  const setAuto = (auto: boolean) => setTarget({ ...target, auto });
   const [started, setStarted] = useState<Record<string, Task>>({});
   const download = async (variantId: string, label: string) => {
     const t = await api.download({ sourceId: d.sourceId, itemId: d.id, variantId, libraryId, autoImport: auto, title: `${d.title}（${label}）` });
@@ -277,11 +333,11 @@ function VariantRow({ label, note, task: initial, onDownload }: { label: string;
   );
 }
 
-function Chapters({ d, pages }: { d: SourceDetail; pages: boolean }) {
+function Chapters({ d, canRead, lastId, selecting, setSelecting, target, openSettings }: {
+  d: SourceDetail; canRead: boolean; lastId: string | null; selecting: boolean; setSelecting: (v: boolean) => void; target: Target; openSettings: () => void;
+}) {
   const nav = useNavigate();
   const [sel, setSel] = useState<Set<string>>(new Set());
-  const [libraryId, setLibraryId] = useState<number | undefined>();
-  const [auto, setAuto] = useState(true);
   const [task, setTask] = useState<Task | null>(null);
   const live = useTask(task);
   const [order, setOrder] = useState<"asc" | "desc">("desc");
@@ -294,29 +350,32 @@ function Chapters({ d, pages }: { d: SourceDetail; pages: boolean }) {
     else n.add(c.id);
     setSel(n);
   };
+  const done = () => {
+    setSelecting(false);
+    setSel(new Set());
+  };
   const download = async () => {
     const ids = d.chapters.filter((c) => sel.has(c.id)).map((c) => c.id);
-    const t = await api.download({ sourceId: d.sourceId, itemId: d.id, chapterIds: ids, libraryId, autoImport: auto, title: `${d.title}（${ids.length} 话）` });
+    const t = await api.download({ sourceId: d.sourceId, itemId: d.id, chapterIds: ids, libraryId: target.libraryId, autoImport: target.auto, title: `${d.title}（${ids.length} 话）` });
     setTask(t);
-    setSel(new Set());
+    done();
     toast(`已开始下载 ${ids.length} 话`, d.title, { label: "查看任务", onClick: () => nav("/tasks") });
   };
   return (
     <section className="section">
       <div className="section-h">
-        <h2>章节（{d.chapters.length}）</h2>
-        <Segmented<"asc" | "desc"> value={order} options={[["desc", "最新在前"], ["asc", "最早在前"]]} onChange={setOrder} />
-      </div>
-      <DownloadOptions kind="comic" libraryId={libraryId} setLibraryId={setLibraryId} auto={auto} setAuto={setAuto} />
-      <div className="toolbar">
-        <Button kind="primary" icon="download" disabled={!sel.size} onClick={download} errorTitle="未能开始下载">
-          下载选中的 {sel.size} 话
-        </Button>
-        <button className="btn" onClick={() => setSel(sel.size === notDownloaded.length ? new Set() : new Set(notDownloaded.map((c) => c.id)))} disabled={!notDownloaded.length}>
-          {sel.size === notDownloaded.length && sel.size ? "取消全选" : "全选未下载"}
-        </button>
+        <h2>{d.chapters.length} 话</h2>
         <span className="spacer" />
-        {pages ? <span className="small muted">点章节右侧的眼睛可以在线阅读</span> : null}
+        {selecting ? (
+          <>
+            <button className="btn ghost" onClick={() => setSel(sel.size === notDownloaded.length ? new Set() : new Set(notDownloaded.map((c) => c.id)))} disabled={!notDownloaded.length}>
+              {sel.size === notDownloaded.length && sel.size ? "全不选" : "全选未下载"}
+            </button>
+            <button className="btn" onClick={done}>完成</button>
+          </>
+        ) : (
+          <Segmented<"asc" | "desc"> value={order} options={[["desc", "最新在前"], ["asc", "最早在前"]]} onChange={setOrder} />
+        )}
       </div>
       {live ? (
         <div className="card task" style={{ marginBottom: 14 }}>
@@ -324,26 +383,41 @@ function Chapters({ d, pages }: { d: SourceDetail; pages: boolean }) {
           <TaskProgress task={live} />
         </div>
       ) : null}
+      {!d.chapters.length ? <Empty icon="comic" title="这部漫画在来源上还没有章节" /> : null}
       <div className="chapters">
-        {list.map((c) => (
-          <div key={c.id} className={`chap${sel.has(c.id) ? " sel" : ""}${c.downloaded ? " dl" : ""}`} role="checkbox" aria-checked={sel.has(c.id)} tabIndex={0} onClick={() => toggle(c)} onKeyDown={(e) => e.key === " " && toggle(c)} style={{ cursor: c.downloaded ? "default" : "pointer" }}>
-            <span className="tick">{sel.has(c.id) ? <Icon name="check" size="sm" /> : null}</span>
-            <span className="grow" title={c.title}>
-              {c.title}
-              {c.date ? <span className="faint small"> · {date(c.date).split(" ")[0]}</span> : null}
-            </span>
-            {c.downloaded ? (
-              <Link className="chip ok" to={`/books/${c.downloaded.bookId}`} onClick={(e) => e.stopPropagation()}>
-                已下载
-              </Link>
-            ) : pages ? (
-              <Link className="ibtn" style={{ width: 30, height: 30 }} to={`/read-online/${encodeURIComponent(d.sourceId)}/${encodeURIComponent(d.id)}/${encodeURIComponent(c.id)}?title=${encodeURIComponent(`${d.title} ${c.title}`)}`} onClick={(e) => e.stopPropagation()} title="在线阅读" aria-label="在线阅读">
-                <Icon name="eye" size="sm" />
-              </Link>
-            ) : null}
-          </div>
-        ))}
+        {list.map((c) => {
+          const sub = [c.group, c.pages ? `${c.pages} 页` : null, c.date ? date(c.date).split(" ")[0] : null].filter(Boolean).join(" · ");
+          const isLast = c.id === lastId;
+          const body = (
+            <>
+              {selecting ? <span className="tick">{sel.has(c.id) ? <Icon name="check" size="sm" /> : null}</span> : null}
+              <span className="grow">
+                <span className={`ct${isLast ? " last" : ""}`} title={c.title}>{c.title}</span>
+                {sub || isLast ? <span className="cs">{isLast ? `上次读到${sub ? " · " + sub : ""}` : sub}</span> : null}
+              </span>
+              {c.downloaded ? <span className="chip ok">已下载</span> : null}
+            </>
+          );
+          if (selecting)
+            return (
+              <div key={c.id} className={`chap${sel.has(c.id) ? " sel" : ""}${c.downloaded ? " dl" : ""}`} role="checkbox" aria-checked={sel.has(c.id)} tabIndex={0} onClick={() => toggle(c)} onKeyDown={(e) => e.key === " " && toggle(c)}>
+                {body}
+              </div>
+            );
+          return canRead || c.downloaded ? (
+            <Link key={c.id} className="chap" to={readHref(d, c)}>{body}</Link>
+          ) : (
+            <div key={c.id} className="chap" title="这个来源不能在线阅读，下载后可以阅读">{body}</div>
+          );
+        })}
       </div>
+      {selecting ? (
+        <div className="selbar">
+          <span className="grow">已选 {sel.size} 话</span>
+          <button className="btn" onClick={openSettings}><Icon name="settings" size="sm" />存到</button>
+          <Button kind="primary" icon="download" disabled={!sel.size} onClick={download} errorTitle="未能开始下载">下载</Button>
+        </div>
+      ) : null}
     </section>
   );
 }

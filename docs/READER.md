@@ -41,7 +41,7 @@ comic engines, plus `reader/dist/pdf/` (PDF.js + worker, loaded the first time a
 | container | `<iframe src="/reader/reader.html">` same origin, full screen route `/read/:bookId` (`web/src/pages/Reader.tsx`; online chapters `/read-online/:sourceId/:itemId/:chapterId`) | `react-native-webview` loading a local copy of `reader.html` shipped with the app JS (`file://…/reader/reader.html`, with `pdf/` next to it for PDFs), never the server's page |
 | host → reader | `iframe.contentWindow.postMessage(msg, origin)` | `webview.postMessage(JSON.stringify(msg))` |
 | reader → host | `window.parent.postMessage(msg, origin)` | `window.ReactNativeWebView.postMessage(JSON.stringify(msg))` |
-| book file (`book.url`) | `/api/files/{id}/content`, cookie (same origin) | `file://` path of the app's cached copy (normal case), or the server/direct link while it is not cached |
+| book file (`book.url`) | `/api/files/{id}/content`, cookie (same origin), read in ranges | `file://` path of the app's cached copy, else `/api/files/{id}/content` read in ranges while the file downloads to the phone in the background (`Prepared.afterOpen`); direct cloud links download first |
 | file requests | cookie (same origin) | `Authorization: <open.auth.header>` when the host gives `open.auth` (server URLs); none for `file:`, `blob:` and direct links |
 | WebView file access | — | `allowFileAccess`, `allowFileAccessFromFileURLs`, `allowingReadAccessToURL` = a directory that holds both the reader copy and the book cache (props of the existing `react-native-webview`, no native change) |
 | brightness | reader dims itself (overlay on the book only) | host sets screen brightness (`expo-brightness`) |
@@ -52,9 +52,15 @@ The reader detects the channel (`window.ReactNativeWebView` present → app) and
 `window` and `document`. Every message is a JSON object `{ v: 1, type, … }`; requests that expect an answer
 carry `id`, answers carry `replyTo`. Unknown types are logged and ignored.
 
-Book bytes (`book.url`, a CBZ, a PDF): `file:` URLs are read with `XMLHttpRequest` (WKWebView allows it for a
-`file:` page with file access; `fetch()` does not take `file:`), PDF.js gets the bytes as `data`; `blob:`, `data:`
-and `https:` use `fetch` (PDF.js streams http(s) with range requests). Cookies go only to the reader's own origin, so a
+Book bytes (`book.url`, a CBZ, a PDF, cached comic pages): `file:` URLs are read with `XMLHttpRequest` (WKWebView
+allows it for a `file:` page with file access; `fetch()` does not take `file:` and reports status 0), PDF.js gets the
+bytes as `data`; `blob:` and `data:` use `fetch`. **http(s) book files are read in byte ranges** (`src/remote.ts`):
+one `Range` request for the first 256 KB gives the size; a file up to 3 MB is then fetched whole, a larger one stays
+remote as a `RemoteFile` (`name`, `type`, `size`, `slice().arrayBuffer()` — all that zip.js and foliate's
+EPUB/MOBI/CBZ readers call), so opening a 50 MB EPUB reads its central directory and the chapter on screen, not the
+whole file. Missing 256 KB chunks of one read are fetched in one request and kept; `timing.rangeRequests/rangeBytes`
+log what an open cost. PDF.js streams http(s) itself with range requests. The app's `file:` page reads the server
+cross-origin, which the API allows for bearer requests (API.md "CORS"). Cookies go only to the reader's own origin, so a
 direct link on another origin (OpenList `/d/…`, which redirects to the storage CDN) needs no CORS credentials.
 
 Security: the server serves the page with a CSP that only allows `'self'` scripts (EPUB scripts never run), `blob:`
@@ -164,8 +170,12 @@ Themes (colours defined once in `reader/src/themes.ts`): 白天 `#FFFFFF/#1F1F1F
 | 上下滚动 `scroll` | paginator `flow=scrolled`, continuous across chapters | webtoon list (comic mode) |
 
 All drag modes follow the finger, commit past 22 % of the width or on a fling (> 0.3 px/ms), cancel otherwise
-(a fling back cancels), with a light haptic at the commit threshold. A drag starts when the finger moves mostly
-sideways; in 仿真 a drag that starts in a page corner (outer 30 % of the width, top/bottom 25 %) may also pull
+(a fling back cancels); the settle takes at most 240 ms (curl 340 ms), shorter after a fling, and a touch that
+starts while a turn still animates finishes it at once, so quick successive swipes each turn one page. No haptic on
+turns. A setting changed in the sheet updates the sheet at once and reaches the book after the next paint; the text
+engine re-lays out a book only when a layout input changed (switching between 仿真/滑动/覆盖 does not). A drag starts anywhere on the page when the finger
+moves up to about 65° off horizontal (a slanted swipe turns too; only a mostly vertical move is ignored); in 仿真 a
+drag that starts in a page corner (outer 30 % of the width, top/bottom 25 %) may also pull
 diagonally, up to about 70° off horizontal, like lifting a paper corner. Touch drags start anywhere; mouse drags
 turn only when they start in the outer 16 % of the page and off the text (a drag that starts on text selects it); a
 long press never turns. The reader chrome (bars, brightness dim) stays above the turning page during a turn.
@@ -197,7 +207,18 @@ starts before it is ready waits for it. If it cannot be created (logged), turns 
   pages (width > height) are shown alone.
 - **webtoon** — virtualised vertical list, only ±N pages mounted, `webtoonGap` between pages, zoom keeps the
   scroll position.
-- Zoom: pinch and double-tap (2×), pan while zoomed; page turns are disabled while zoomed.
+- Zoom: pinch and double-tap (2×, setting `doubleTapZoom`), pan while zoomed; page turns are disabled while zoomed.
+- **Chrome** (`src/ui/comic.ts`, modelled on Mihon/Tachiyomi and Kavita; the root gets `comic-ui`): its own bottom
+  panel — page slider with the page numbers (running right-to-left for RTL paged comics), 阅读模式 / 页面 (thumbnail
+  grid, `Engine.thumbnail`) / 适应 (cycles `fit`) / 下一话 (`open.book.next`) / 设置; no bookmark, footer or
+  ribbon; a page-number pill (`pageNumber`) while the menu is hidden. The settings sheet has three tabs: 模式 (cards:
+  从左到右, 从右到左·日漫, 双页, 条漫 — mode and direction, saved for the book; 双页 direction and 封面单独; 翻页动画),
+  显示 (页面适应 or 条漫页间距, `background` 跟随主题/黑/灰/白, 显示页码, 亮度), 操作 (点击区域, 反转左右, 双击放大, 预加载,
+  常亮).
+- **Comic taps** replace the 3×3 `tapZones` of text books: `tapLayout` l (L-shape: left column and top centre back,
+  right column and bottom centre forward), lr (left / right thirds), kindle (left column back, the rest forward), off;
+  the centre always opens the menu (a zoomed page's taps arrive as the centre); `tapInvert` swaps back and forward;
+  RTL mirrors the columns first.
 - Preload: `preload` pages ahead and two behind are fetched and decoded; decoded pages far from the position
   are released (webtoon keeps the boxes' heights). At the end the reader shows an end page with the next book in
   the series from `open.book.next` (「继续阅读下一本」 → `openBook`), if any.

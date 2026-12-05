@@ -37,12 +37,12 @@ export class TurnMotion {
   private s: number; // +1 when the turning edge is on the right
   private edge: number;
   private raf = 0;
-  crossedThreshold = false;
+  /** A new touch arrived while this turn animates: finish on the next frame. */
+  private rush = false;
 
   constructor(
     private o: MotionOptions,
     private draw: (f: TurnFrame) => void,
-    private onThreshold?: () => void,
   ) {
     const { page, grab } = o;
     this.s = o.fromRight ? 1 : -1;
@@ -65,11 +65,6 @@ export class TurnMotion {
     this.u = this.o.forward ? along / span : -along / span;
     this.u = Math.min(1, Math.max(0, this.u));
     this.yoff = this.flatDrag ? 0 : dy;
-    const travelled = Math.abs(dx) / W;
-    if (!this.crossedThreshold && travelled > COMMIT_DISTANCE) {
-      this.crossedThreshold = true;
-      this.onThreshold?.();
-    } else if (this.crossedThreshold && travelled < COMMIT_DISTANCE * 0.8) this.crossedThreshold = false;
     this.render();
   }
 
@@ -111,12 +106,12 @@ export class TurnMotion {
     const yFrom = this.yoff;
     const dist = Math.abs(to - from);
     const speed = Math.abs(velocity) / this.width; // u per ms (roughly)
-    const base = this.o.style === "curl" ? 420 : 300;
-    const duration = Math.max(120, Math.min(base, dist * base * (speed > 0.0005 ? 0.7 : 1)));
+    const base = this.o.style === "curl" ? 340 : 240;
+    const duration = Math.max(90, Math.min(base, dist * base * (speed > 0.0005 ? 0.55 : 1)));
     return new Promise((resolve) => {
       const t0 = performance.now();
       const step = (now: number) => {
-        const t = Math.min(1, (now - t0) / duration);
+        const t = this.rush ? 1 : Math.min(1, (now - t0) / duration);
         const e = easeOut(t);
         this.u = from + (to - from) * e;
         this.yoff = yFrom * (1 - e);
@@ -131,11 +126,11 @@ export class TurnMotion {
   /** A complete turn without a finger (tap zones, keys). */
   play(): Promise<void> {
     this.u = 0;
-    const duration = this.o.style === "curl" ? 520 : 320;
+    const duration = this.o.style === "curl" ? 420 : 260;
     return new Promise((resolve) => {
       const t0 = performance.now();
       const step = (now: number) => {
-        const t = Math.min(1, (now - t0) / duration);
+        const t = this.rush ? 1 : Math.min(1, (now - t0) / duration);
         this.u = this.o.style === "curl" ? 0.5 - Math.cos(Math.PI * t) / 2 : easeOut(t);
         this.render();
         if (t < 1) this.raf = requestAnimationFrame(step);
@@ -143,6 +138,11 @@ export class TurnMotion {
       };
       this.raf = requestAnimationFrame(step);
     });
+  }
+
+  /** Jump to the end of the running animation (the reader is touched again mid-turn). */
+  hurry() {
+    this.rush = true;
   }
 
   stop() {

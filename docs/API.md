@@ -11,6 +11,9 @@ Anything not written here does not exist.
 - Auth: `Authorization: Bearer <token>` or the `bookhub_token` cookie. All endpoints need auth except
   `GET /api/health`, `GET /api/auth/state`, `POST /api/auth/setup`, `POST /api/auth/login`.
   🔒 = admin only.
+- CORS: any origin may call with a bearer token (`Access-Control-Allow-Origin: *`, no credentials; preflights
+  answered; `Content-Range`, `Content-Length`, `Accept-Ranges`, `ETag` exposed). The app's reader page is a `file://`
+  page and reads book files from `/api/files/{id}/content` in byte ranges. Cookies never go cross-origin.
 - Ids: entity ids are integers (`number`). Source item / variant / chapter ids are opaque URL-safe strings.
 - Times: RFC 3339 UTC strings (`"2026-12-04T08:00:00Z"`). Sizes in bytes.
 - `DELETE` requests may carry a JSON body where noted (`/collections/{id}/items`, `/trash`).
@@ -201,9 +204,14 @@ Series = SeriesSummary & { sortName: string, originalName: string | null, descri
 `POST /api/series/{id}/check-updates` → `Task` (kind `update_check`; finds new chapters at the linked source)
 
 People and tags:
-`GET /api/persons?role=author&q=&offset&limit` → `Paged<{ id, name, bookCount }>`
-`GET /api/persons/{id}` → `{ id, name, sortName, originalName, roles: string[], bookCount }` (books via `GET /api/books?person=`)
+`GET /api/persons?role=author&q=&offset&limit` → `Paged<PersonSummary>` (`{ id, name, bookCount, photo, description }`)
+`GET /api/persons/{id}` → `PersonProfile`: `{ id, name, sortName, originalName, roles, bookCount, description, bio, born, died,
+photo, wikidata, works: { title, year? }[], lookedUp }` — the first request looks the person up (Wikidata / Wikipedia, up to
+~25 s; DESIGN.md §8 "Index"); books via `GET /api/books?person=`
+`GET /api/persons/{id}/photo` → image (404 without one)
 `GET /api/tags` → `{ name: string, bookCount: number }[]`
+`GET /api/genres?kind=` → `{ name, bookCount }[]` (genres with books, in the genre list's order); filter books and series
+with `genre=`. A `Book` carries `genres`, `rating` (0..10) and `ratingSource`.
 
 Home and search:
 
@@ -323,7 +331,7 @@ SourceInfo = {
   id: string,                    // "zlib", "annas", "libgen", "mangadex", "opds:1", "venera:copymanga", "sample"
   name: string, kind: "ebook" | "comic", version: string,
   hosts: string[],
-  caps: { search: boolean, explore: boolean, login: boolean, download: boolean, pages: boolean },
+  caps: { search: boolean, explore: boolean, login: boolean, download: boolean, pages: boolean },  // explore = the source has 浏览 sections (set by the registry)
   filters: SourceFilter[],       // extra search filters this source understands
   enabled: boolean,
   status: SourceStatus

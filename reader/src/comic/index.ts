@@ -25,6 +25,7 @@ export class ComicEngine implements Engine {
   private src!: PageSource;
   private cache = new Map<number, Promise<LoadedPage>>();
   private done = new Map<number, LoadedPage>();
+  private thumbs = new Map<number, Promise<string>>();
   private views: number[][] = [];
   private vi = 0; // current view
   private endCard = false;
@@ -35,6 +36,8 @@ export class ComicEngine implements Engine {
   private io: IntersectionObserver | null = null;
   private controller: TurnController;
   private turning = false;
+  /** The animated turn on screen, hurried when the page is touched again. */
+  private active: CanvasTurn | null = null;
   private zoom = { s: 1, x: 0, y: 0 };
   private pointers = new Map<number, Point>();
   private pinch: { d0: number; s0: number; mid: Point; x0: number; y0: number } | null = null;
@@ -63,6 +66,7 @@ export class ComicEngine implements Engine {
       rtl: () => this.rtl(),
       selecting: () => false,
       cornerGrab: (p) => this.ctx.settings.comic.turnMode === "curl" && inCorner(this.root.getBoundingClientRect(), p),
+      hurry: () => this.active?.hurry(),
     });
     this.controller.attach(this.root);
     this.root.addEventListener("pointerdown", (e) => this.zoomDown(e));
@@ -127,7 +131,7 @@ export class ComicEngine implements Engine {
     this.ctx.settings = s;
     this.ctx.colors = colors;
     if (!this.src) return;
-    this.root.style.background = colors.bg;
+    this.root.style.background = comicBackground(s.comic.background, colors.bg);
     this.root.dataset.dir = this.rtl() ? "rtl" : "ltr";
     this.relayout(page);
   }
@@ -265,6 +269,31 @@ export class ComicEngine implements Engine {
     this.report();
   }
 
+  /** A small image of page i for the page grid (object URL, kept until the engine closes). */
+  thumbnail(i: number): Promise<string> {
+    let t = this.thumbs.get(i);
+    if (!t) {
+      t = (async () => {
+        const held = this.done.get(i);
+        const lp = held ?? (await this.src.load(i));
+        const w = 180;
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = Math.max(1, Math.round((lp.bitmap.height * w) / lp.bitmap.width));
+        c.getContext("2d")!.drawImage(lp.bitmap, 0, 0, c.width, c.height);
+        if (!held) {
+          lp.bitmap.close();
+          URL.revokeObjectURL(lp.url);
+        }
+        const blob: Blob = await new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("toBlob"))), "image/jpeg", 0.8));
+        return URL.createObjectURL(blob);
+      })();
+      t.catch(() => this.thumbs.delete(i));
+      this.thumbs.set(i, t);
+    }
+    return t;
+  }
+
   private page(i: number): Promise<LoadedPage> {
     let p = this.cache.get(i);
     if (!p) {
@@ -361,11 +390,13 @@ export class ComicEngine implements Engine {
       const r = this.root.getBoundingClientRect();
       const fromRight = !this.rtl();
       const t = await this.makeTurn(forward, target, { x: fromRight ? r.right - 2 : r.left + 2, y: r.bottom - 2 }, true);
+      this.active = t;
       await t.play();
       await this.go(target);
       await nextFrame();
       t.close();
     } finally {
+      this.active = null;
       this.turning = false;
     }
   }
@@ -394,7 +425,6 @@ export class ComicEngine implements Engine {
       dark: this.ctx.colors.dark,
       current,
       target: next,
-      onThreshold: () => this.ctx.events.haptic("light"),
     });
   }
 
@@ -432,6 +462,7 @@ export class ComicEngine implements Engine {
     return {
       move: (p) => t.move(p),
       release: async (dx, v) => {
+        this.active = t;
         try {
           const commit = t.shouldCommit(dx, v);
           await t.finish(commit, v);
@@ -439,6 +470,7 @@ export class ComicEngine implements Engine {
           await nextFrame();
           t.close();
         } finally {
+          this.active = null;
           this.turning = false;
         }
       },
@@ -482,7 +514,7 @@ export class ComicEngine implements Engine {
   private onTap(p: Point) {
     const now = performance.now();
     const near = Math.hypot(p.x - this.lastTap.x, p.y - this.lastTap.y) < 40;
-    if (now - this.lastTap.t < DOUBLE_TAP && near) {
+    if (now - this.lastTap.t < DOUBLE_TAP && near && this.ctx.settings.comic.doubleTapZoom) {
       clearTimeout(this.tapTimer);
       this.lastTap.t = 0;
       this.toggleZoom(p);
@@ -826,6 +858,8 @@ export class ComicEngine implements Engine {
     }
     this.done.clear();
     this.cache.clear();
+    for (const t of this.thumbs.values()) t.then((u) => URL.revokeObjectURL(u), () => undefined);
+    this.thumbs.clear();
     this.src?.destroy();
     this.root.replaceChildren();
     this.root.classList.remove("comic");
@@ -850,3 +884,8 @@ function stageCanvas(w: number, h: number, bg: string) {
 }
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+
+/** The colour behind comic pages (settings 显示 → 背景). */
+export function comicBackground(b: ReaderSettings["comic"]["background"], themeBg: string): string {
+  return b === "black" ? "#000000" : b === "gray" ? "#2B2B2E" : b === "white" ? "#FFFFFF" : themeBg;
+}

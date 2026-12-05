@@ -5,8 +5,8 @@
 import { useState } from "react";
 import { ScrollView, Switch, Text, TextInput, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { Card, Chip, ChipRow, EmptyState, ErrorBox, Group, ListItem, PillButton, Screen, Tag, TopBar, styles, tap, toast, toastError } from "@/components/ui";
-import { api, type Feedback } from "@/lib/api";
+import { Card, Chip, ChipRow, EmptyState, ErrorBox, Group, ListItem, PillButton, Screen, Tag, TopBar, styles, toast, toastError } from "@/components/ui";
+import { api } from "@/lib/api";
 import { uploadLogs } from "@/lib/feedback";
 import { useQuery } from "@/lib/query";
 import { useSettings } from "@/lib/settings";
@@ -26,7 +26,7 @@ export default function FeedbackScreen() {
   const [uploadedId, setUploadedId] = useState<string | null>(null);
   const list = useQuery(signedIn ? "feedback:mine" : null, () => api.feedbackList(), { staleMs: 15_000 });
 
-  const toggle = (k: string) => { tap(); setKinds((ks) => (ks.includes(k) ? ks.filter((x) => x !== k) : [...ks, k])); };
+  const toggle = (k: string) => { setKinds((ks) => (ks.includes(k) ? ks.filter((x) => x !== k) : [...ks, k])); };
 
   const uploadOnly = async () => {
     setBusy(true);
@@ -85,7 +85,7 @@ export default function FeedbackScreen() {
         />
 
         <Group style={{ marginTop: 14 }}>
-          <ListItem icon="document-text-outline" title="附带这台手机的日志" detail="最近 3 天，不含密码和令牌" right={<Switch value={withLog || !!params.logId} disabled={!!params.logId} onValueChange={(v) => { tap(); setWithLog(v); }} />} last />
+          <ListItem icon="document-text-outline" title="附带这台手机的日志" detail="最近 3 天，不含密码和令牌" right={<Switch value={withLog || !!params.logId} disabled={!!params.logId} onValueChange={(v) => { setWithLog(v); }} />} last />
         </Group>
 
         <Text style={[styles.title, { marginTop: 24, marginBottom: 10 }]}>我的反馈</Text>

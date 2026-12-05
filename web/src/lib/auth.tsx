@@ -6,11 +6,16 @@ import { connectEvents } from "@/api/events";
 
 const Ctx = createContext<{ me: User; setMe: (u: User | null) => void } | null>(null);
 
+// The signed-in user for this page session: the gate wraps every route once (App.tsx), and a remount (none is
+// expected) starts from it instead of a blank check.
+let known: User | undefined;
+
 export function AuthGate({ children, fallback }: { children: ReactNode; fallback: ReactNode }) {
-  const [me, setMe] = useState<User | null | undefined>(undefined);
+  const [me, setMe] = useState<User | null | undefined>(known);
   useEffect(() => {
     api.me().then(
       (u) => {
+        known = u;
         setMe(u);
         connectEvents();
       },

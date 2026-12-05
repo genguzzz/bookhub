@@ -19,7 +19,6 @@ export interface CanvasTurnOptions {
   /** What is on screen now, and what the turn reveals; both rendered at stage size. */
   current: CanvasImageSource;
   target: CanvasImageSource;
-  onThreshold?: () => void;
 }
 
 export class CanvasTurn implements TurnRenderer {
@@ -34,7 +33,6 @@ export class CanvasTurn implements TurnRenderer {
     this.motion = new TurnMotion(
       { style: o.style, forward: o.forward, fromRight: o.fromRight, page: o.style === "curl" ? o.page : o.stage, grab: o.grab, tap: o.tap },
       (f) => this.draw(f),
-      o.onThreshold,
     );
     this.motion.render();
   }
@@ -49,6 +47,11 @@ export class CanvasTurn implements TurnRenderer {
 
   async finish(commit: boolean, velocity: number) {
     await this.motion.settle(commit, velocity);
+  }
+
+  /** Finish the running animation now. */
+  hurry() {
+    this.motion.hurry();
   }
 
   play() {

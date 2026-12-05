@@ -5,7 +5,8 @@ import { useNavigate, useParams, useSearchParams } from "react-router";
 import type { Book, BookFile, Progress } from "@shared/api-types";
 import { DEFAULT_READER_SETTINGS, isReaderMessage, PROTOCOL_VERSION, type HostToReader, type OpenBook, type ReaderSettings, type ReaderToHost } from "@shared/reader-protocol";
 import { api } from "@/api";
-import { useServerEvent } from "@/lib/hooks";
+import { useServerEvent, useBack } from "@/lib/hooks";
+import { markChapter } from "@/lib/readMarks";
 import { isDark, onThemeChange } from "@/theme/theme";
 import { ErrorState } from "@/ui/kit";
 import { toastError } from "@/ui/toast";
@@ -56,6 +57,7 @@ export function ReaderPage() {
   const bookId = Number(idParam);
   const [params] = useSearchParams();
   const nav = useNavigate();
+  const back = useBack(`/books/${bookId}`);
   const [error, setError] = useState<unknown>(null);
   const ctx = useRef<{
     book: Book;
@@ -103,8 +105,7 @@ export function ReaderPage() {
         break;
       case "closed":
         await save(post);
-        if (history.length > 1) nav(-1);
-        else nav(`/books/${bookId}`, { replace: true });
+        back();
         break;
       case "settingsChanged":
         if (!c) return;
@@ -259,7 +260,7 @@ export function ReaderPage() {
     return (
       <div className="page" style={{ maxWidth: 560, margin: "15vh auto" }}>
         <ErrorState error={error} retry={() => location.reload()} />
-        <button className="btn" style={{ marginTop: 14 }} onClick={() => nav(-1)}>
+        <button className="btn" style={{ marginTop: 14 }} onClick={() => back()}>
           返回
         </button>
       </div>
@@ -280,16 +281,17 @@ export function ReaderPage() {
 export function OnlineReaderPage() {
   const { sourceId = "", itemId = "", chapterId = "" } = useParams();
   const [params] = useSearchParams();
-  const nav = useNavigate();
+  const back = useBack(`/discover/${encodeURIComponent(sourceId)}/${itemId}`);
   const [error, setError] = useState<unknown>(null);
   const open = useRef<Record<string, unknown> | null>(null);
   const { frame, loaded, post } = useReaderFrame((m, post) => {
     if (m.type === "ready" && open.current) post(open.current);
-    if (m.type === "closed") nav(-1);
+    if (m.type === "closed") back();
     if (m.type === "settingsChanged" && m.scope === "global")
       api.readerSettings().then((s) => api.saveReaderSettings({ ...DEFAULT_READER_SETTINGS, ...s.global, ...m.changed })).catch((e) => toastError("未能保存阅读设置", e));
   });
   useEffect(() => {
+    markChapter(sourceId, itemId, chapterId); // 继续阅读 on the item page
     (async () => {
       try {
         const [pages, settings] = await Promise.all([api.chapterPages(sourceId, itemId, chapterId), api.readerSettings()]);
@@ -315,7 +317,7 @@ export function OnlineReaderPage() {
     return (
       <div className="page" style={{ maxWidth: 560, margin: "15vh auto" }}>
         <ErrorState error={error} retry={() => location.reload()} />
-        <button className="btn" style={{ marginTop: 14 }} onClick={() => nav(-1)}>
+        <button className="btn" style={{ marginTop: 14 }} onClick={() => back()}>
           返回
         </button>
       </div>

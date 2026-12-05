@@ -8,6 +8,7 @@ import type { Locator, ReaderSettings, TocItem } from "@shared/reader-protocol";
 import { makeBook } from "foliate/view.js";
 import { Overlayer } from "foliate/overlayer.js";
 import * as CFI from "foliate/epubcfi.js";
+import { openRemote, RemoteFile } from "../remote";
 import { loadBytes, ReaderError, type Engine, type EngineContext, type OpenTiming, type Relocation, type SearchHit } from "../engine";
 import { HIGHLIGHT_COLORS, FONT_STACKS } from "../themes";
 import { inCorner, TurnController, topPoint, type Drag } from "../turn/controller";
@@ -51,6 +52,11 @@ export class TextEngine implements Engine {
   private mirrorSync: Promise<void> = Promise.resolve();
   private mirrorNotes = new Set<string>();
   private mirrorFailed = false;
+  /** The animated turn on screen, hurried when the page is touched again. */
+  private active: LayerTurn | null = null;
+  /** What each renderer was last laid out with: settings that do not change the layout (turn mode between the
+   * animated modes, brightness, footer items) must not re-render the book. */
+  private laidOut = new WeakMap<object, string>();
   timing: OpenTiming | null = null;
 
   constructor(private ctx: EngineContext) {
@@ -62,6 +68,7 @@ export class TextEngine implements Engine {
       rtl: () => this.rtl(),
       selecting: () => this.hasSelection(),
       cornerGrab: (p) => this.ctx.settings.turnMode === "curl" && inCorner(this.ctx.pageEl.getBoundingClientRect(), p),
+      hurry: () => this.active?.hurry(),
     });
     this.controller.attach(this.host);
     this.host.addEventListener("wheel", this.onWheel, { passive: false });
@@ -72,10 +79,13 @@ export class TextEngine implements Engine {
     const { book } = this.ctx;
     if (!book.url) throw new ReaderError("bad_open", "没有书籍文件地址");
     const t0 = performance.now();
-    const blob = await loadBytes(book.url, this.ctx.auth);
-    const t1 = performance.now();
     const ext = book.format === "txt" ? "epub" : book.format.toLowerCase();
-    const file = new File([blob], `book.${ext}`, { type: blob.type });
+    const name = `book.${ext}`;
+    // the phone's copy is read whole; a server file in ranges, so a large book opens before it has downloaded
+    const src = /^(file|blob|data):/.test(book.url) ? await loadBytes(book.url, this.ctx.auth) : await openRemote(book.url, this.ctx.auth, name);
+    const t1 = performance.now();
+    const file = src instanceof RemoteFile ? src : new File([src], name, { type: src.type });
+    const blob = { size: src.size };
     let fbook: any;
     try {
       fbook = await makeBook(file);
@@ -117,7 +127,8 @@ export class TextEngine implements Engine {
     await view.init({ lastLocation: last, showTextStart: !locator });
     if (!last && locator && locator.fraction > 0) await view.goToFraction(locator.fraction);
     const t3 = performance.now();
-    this.timing = { firstPageMs: 0, fetchMs: Math.round(t1 - t0), parseMs: Math.round(t2 - t1), layoutMs: Math.round(t3 - t2), bytes: blob.size };
+    this.timing = { firstPageMs: 0, fetchMs: Math.round(t1 - t0), parseMs: Math.round(t2 - t1), layoutMs: Math.round(t3 - t2), bytes: blob.size,
+      ...(src instanceof RemoteFile ? { rangeRequests: src.requests, rangeBytes: src.bytes } : {}) };
     // the TOC (each entry resolved to its section) is needed for the footer and the TOC sheet, not for the page
     this.buildToc(fbook.toc ?? []);
     // the ghost view for animated turns comes after the first page is on screen
@@ -176,20 +187,24 @@ export class TextEngine implements Engine {
 
   private layout(r: any, s: ReaderSettings, colors: EngineContext["colors"]) {
     const scrolled = s.turnMode === "scroll";
-    if (r.getAttribute("flow") !== (scrolled ? "scrolled" : "paginated")) r.setAttribute("flow", scrolled ? "scrolled" : "paginated");
     const footer = s.footer.page || s.footer.progress || s.footer.clock || s.footer.chapter;
+    const w = this.host.clientWidth || window.innerWidth;
+    const css = bookCss(s, colors);
+    const key = [scrolled, footer, s.marginX, s.marginY, w, css].join("\u0000");
+    if (this.laidOut.get(r) === key) return;
+    this.laidOut.set(r, key);
+    if (r.getAttribute("flow") !== (scrolled ? "scrolled" : "paginated")) r.setAttribute("flow", scrolled ? "scrolled" : "paginated");
     r.setAttribute("margin-top", `${s.marginY + (footer ? 8 : 0)}px`);
     r.setAttribute("margin-bottom", `${s.marginY + (footer ? 14 : 0)}px`);
     r.setAttribute("margin-left", `${s.marginX}px`);
     r.setAttribute("margin-right", `${s.marginX}px`);
     // the gap is a percentage of the view width; pick one that comes out at whole pixels, so columns and pages
     // start on whole pixels
-    const w = this.host.clientWidth || window.innerWidth;
     const gapPx = Math.round((Math.max(2, Math.min(10, (s.marginX / Math.max(320, w)) * 200)) / 100) * w);
     r.setAttribute("gap", `${((gapPx / w) * 100).toFixed(4)}%`);
     r.setAttribute("max-inline-size", "760px");
     r.setAttribute("max-column-count", w > 1000 && !scrolled ? "2" : "1");
-    r.setStyles?.(bookCss(s, colors));
+    r.setStyles?.(css);
   }
 
   // ---------- ghost view (animated turns) ----------
@@ -332,8 +347,10 @@ export class TextEngine implements Engine {
       this.cloneChrome();
       const r = this.ctx.pageEl.getBoundingClientRect();
       const t = this.makeTurn(forward, { x: forward !== this.rtl() ? r.right - 2 : r.left + 2, y: r.bottom - 2 }, true);
+      this.active = t;
       if (await t.start()) await t.play();
     } finally {
+      this.active = null;
       this.turning = false;
       this.syncMirror();
     }
@@ -361,7 +378,6 @@ export class TextEngine implements Engine {
       revert: async () => {
         await (forward ? this.view.prev() : this.view.next());
       },
-      onThreshold: () => this.ctx.events.haptic("light"),
     });
   }
 
@@ -426,9 +442,11 @@ export class TextEngine implements Engine {
     return {
       move: (p) => t.move(p),
       release: async (dx, v) => {
+        this.active = t;
         try {
           await t.finish(t.shouldCommit(dx, v), v);
         } finally {
+          this.active = null;
           this.turning = false;
           this.syncMirror();
         }

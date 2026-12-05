@@ -1,6 +1,6 @@
-// Book files on this phone (docs/READER.md §2, app column). Every book the app opens is downloaded once into
-// <documents>/bookhub/books, keyed by file id + etag (GET /api/files/{id}/link), and read from there with no
-// network: OpenList files come straight from the cloud storage CDN (`direct`, no auth header), local-library files
+// Book files on this phone (docs/READER.md §2, app column). Every book the app opens (and every book a download
+// task imports, `cacheImported`) is downloaded once into <documents>/bookhub/books — large files as parallel byte
+// ranges — keyed by file id + etag (GET /api/files/{id}/link), and read from there with no network: OpenList files come straight from the cloud storage CDN (`direct`, no auth header), local-library files
 // from the server (Bearer). 下载到本机 pins a book so it is never evicted; other books are evicted oldest-opened
 // first above CACHE_LIMIT. Comic pages that stay on the server (CBR/CB7/image folders, online chapters) are cached
 // under pages/<key>/. Progress the server did not accept (offline) waits in `pending` and is sent on the next
@@ -9,7 +9,7 @@
 // root (`cacheRoot`) covers both. Native only: the web build reads from the server.
 import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
-import { Directory, File, Paths } from "expo-file-system";
+import { Directory, File, FileMode, Paths } from "expo-file-system";
 import { api, authHeaders, type Book, type BookFile, type FileLink, type ProgressPut } from "./api";
 import { getSettings } from "./settings";
 import { logger } from "./log";
@@ -22,6 +22,11 @@ const booksDir = cacheRoot ? new Directory(cacheRoot, "books") : null;
 const pagesDir = cacheRoot ? new Directory(cacheRoot, "pages") : null;
 const coversDir = cacheRoot ? new Directory(cacheRoot, "covers") : null;
 const indexFile = cacheRoot ? new File(cacheRoot, "index.json") : null;
+
+/** Files from this size download as SEGMENTS parallel byte ranges: one long-distance TCP stream to the server
+ * stays well below the line's speed, several together fill it. */
+const SEGMENT_MIN = 8 * 1024 ** 2;
+const SEGMENTS = 4;
 
 /** Books and pages that are not pinned are evicted (oldest opened first) above this size. */
 export const CACHE_LIMIT = 2 * 1024 ** 3;
@@ -162,6 +167,16 @@ export const bookMeta = (b: Book): BookMeta => ({
   id: b.id, title: b.title, authors: b.authors.map((a) => a.name).join("、"), direction: b.readingDirection, coverUrl: b.cover?.url ?? null,
 });
 
+// Which file opens when a book has several formats (text first, PDF last).
+const PREFERRED = ["epub", "azw3", "mobi", "fb2", "fbz", "txt", "cbz", "cbr", "cb7", "pdf"];
+export function pickFile(files: BookFile[], fileId?: number): BookFile {
+  const ok = files.filter((f) => f.status === "ok");
+  const byId = fileId ? ok.find((f) => f.id === fileId) : undefined;
+  const best = byId ?? [...ok].sort((a, b) => (PREFERRED.indexOf(a.format) + 99) % 99 - (PREFERRED.indexOf(b.format) + 99) % 99)[0];
+  if (!best) throw new Error(files.length ? "这本书的文件缺失或损坏" : "这本书没有可读的文件");
+  return best;
+}
+
 /** Engines the reader can open from a local file. Comic page sets other than CBZ are read page by page. */
 export const canCache = (f: BookFile) => cacheSupported && f.status === "ok" && (f.engine !== "comic" || f.format === "cbz");
 
@@ -204,25 +219,22 @@ export function download(meta: BookMeta, file: BookFile, opts: { pin?: boolean; 
     if (part.exists) part.delete();
     const t0 = Date.now();
     log.info("download start", { bookId: meta.id, fileId: file.id, size: link.size, direct: link.direct });
-    const task = File.createDownloadTask(link.url, part, {
-      headers: link.direct ? {} : authHeaders(),
-      onProgress: (p) => {
-        // iOS reports these as BigInt; Math.min/division on a BigInt throws and takes the screen down
-        const written = Number(p.bytesWritten);
-        const total = Number(p.totalBytes);
-        progress.done = written;
-        progress.total = total > 0 ? total : link.size || file.size;
-        opts.onProgress?.(progress);
-        emitProgress();
-      },
-    });
-    cancelTask = () => {
-      cancelled = true;
-      task.cancel();
+    const total = link.size || file.size;
+    const report = (done: number) => {
+      progress.done = done;
+      progress.total = total;
+      opts.onProgress?.(progress);
+      emitProgress();
     };
+    const segments = !link.direct && total >= SEGMENT_MIN ? SEGMENTS : 1;
     try {
-      const got = await task.downloadAsync();
-      if (!got || cancelled) throw new Error("已取消");
+      await fetchSegments(link.url, link.direct ? {} : authHeaders(), part, total, segments, report, (cancel) => {
+        cancelTask = () => {
+          cancelled = true;
+          cancel();
+        };
+      });
+      if (cancelled) throw new Error("已取消");
     } catch (e) {
       if (part.exists) part.delete();
       throw e;
@@ -231,7 +243,7 @@ export function download(meta: BookMeta, file: BookFile, opts: { pin?: boolean; 
     if (dest.exists) dest.delete();
     part.moveSync(dest);
     const size = Number(dest.size ?? link.size);
-    log.info("download done", { bookId: meta.id, fileId: file.id, size, ms: Date.now() - t0, kbps: Math.round(size / Math.max(1, Date.now() - t0)) });
+    log.info("download done", { bookId: meta.id, fileId: file.id, size, segments, ms: Date.now() - t0, kbps: Math.round(size / Math.max(1, Date.now() - t0)) });
     const now = new Date().toISOString();
     const entry: CachedFile = {
       fileId: file.id, bookId: meta.id, etag: link.etag, name, title: meta.title, authors: meta.authors, format, engine: file.engine,
@@ -254,6 +266,89 @@ export function download(meta: BookMeta, file: BookFile, opts: { pin?: boolean; 
     emit();
   });
   return promise;
+}
+
+/**
+ * Download `url` into `dest`: in one stream, or as `n` byte ranges at once (`<dest>.<i>`) joined in order afterwards.
+ * Every range must come back complete; a server that ignores Range fails the download with that reason.
+ */
+async function fetchSegments(url: string, headers: Record<string, string>, dest: File, size: number, n: number,
+  report: (done: number) => void, onCancel: (cancel: () => void) => void) {
+  const dir = new Directory(dest.parentDirectory.uri);
+  const len = Math.ceil(size / n);
+  const parts = Array.from({ length: n }, (_, i) => {
+    const a = i * len;
+    const b = Math.min(size, a + len) - 1;
+    return { file: new File(dir, `${dest.name}.${i}`), a, b };
+  });
+  const done = parts.map(() => 0);
+  const tasks = parts.map((p, i) => {
+    if (p.file.exists) p.file.delete();
+    return File.createDownloadTask(url, n === 1 ? dest : p.file, {
+      headers: n === 1 ? headers : { ...headers, Range: `bytes=${p.a}-${p.b}` },
+      onProgress: (x) => {
+        // iOS reports these as BigInt; arithmetic on a BigInt throws and takes the screen down
+        done[i] = Number(x.bytesWritten);
+        report(done.reduce((s, v) => s + v, 0));
+      },
+    });
+  });
+  onCancel(() => tasks.forEach((t) => t.cancel()));
+  try {
+    const got = await Promise.all(tasks.map((t) => t.downloadAsync()));
+    if (got.some((g) => !g)) throw new Error("已取消");
+    if (n === 1) return;
+    for (const p of parts) {
+      const want = p.b - p.a + 1;
+      if (Number(p.file.size) !== want) throw new Error(`分段下载不完整（第 ${parts.indexOf(p) + 1} 段 ${Number(p.file.size)} / ${want} 字节）`);
+    }
+    if (dest.exists) dest.delete();
+    dest.create();
+    const out = dest.open(FileMode.WriteOnly);
+    try {
+      for (const p of parts) {
+        const h = p.file.open(FileMode.ReadOnly);
+        try {
+          for (;;) {
+            const chunk = await h.readBytes(4 * 1024 * 1024);
+            if (!chunk.length) break;
+            await out.writeBytes(chunk);
+          }
+        } finally {
+          h.close();
+        }
+        p.file.delete();
+      }
+    } finally {
+      out.close();
+    }
+  } finally {
+    if (n > 1) for (const p of parts) if (p.file.exists) p.file.delete();
+  }
+}
+
+/** Books a finished download task imported are fetched to this phone in the background, one at a time, while the
+ * app runs (the task.updated event), so they open without waiting. Larger files wait until they are opened. */
+const AUTO_MAX = 300 * 1024 ** 2;
+const autoSeen = new Set<number>();
+let autoQueue: Promise<void> = Promise.resolve();
+export function cacheImported(bookIds: number[]) {
+  if (!cacheSupported) return;
+  for (const id of bookIds) {
+    if (autoSeen.has(id)) continue;
+    autoSeen.add(id);
+    autoQueue = autoQueue.then(async () => {
+      try {
+        const b = await api.book(id);
+        const f = pickFile(b.files);
+        if (!canCache(f) || f.size > AUTO_MAX || cachedFor(id, f.id)) return;
+        await download(bookMeta(b), f);
+        log.info("imported book cached", { bookId: id, fileId: f.id, size: f.size });
+      } catch (e) {
+        log.warn("imported book not cached", { bookId: id, e });
+      }
+    });
+  }
 }
 
 async function saveCover(e: CachedFile, url: string) {
@@ -382,7 +477,7 @@ const pageExt = (url: string) => /\.(jpe?g|png|gif|webp|avif|bmp)(?:$|\?)/i.exec
  * book opens from this phone), then fetches the rest of the set in the background for the next open; a newer call
  * stops the previous background fetch.
  */
-export async function cachePages(key: string, pages: { index: number; url: string }[], start = 0, first = 3): Promise<{ index: number; url: string }[]> {
+export async function cachePages(key: string, pages: { index: number; url: string }[], start = 0, first = 1): Promise<{ index: number; url: string }[]> {
   if (!pagesDir) return pages;
   const dir = new Directory(pagesDir, key);
   ensureDir(dir);
@@ -394,10 +489,17 @@ export async function cachePages(key: string, pages: { index: number; url: strin
   const fetchPage = async (p: { index: number; url: string }) => {
     const f = local(p);
     if (f.exists) return;
-    const part = new File(dir, `${p.index}.part`);
-    await File.downloadFileAsync(p.url, part, { headers: p.url.startsWith(server) ? authHeaders() : {}, idempotent: true });
-    part.moveSync(f);
-    set.bytes += Number(f.size ?? 0);
+    // a reopened chapter starts another prefetch of the same pages: each download gets its own temp name, and the
+    // one that finishes second leaves the saved page alone
+    const part = new File(dir, `${p.index}.${Math.random().toString(36).slice(2, 8)}.part`);
+    try {
+      await File.downloadFileAsync(p.url, part, { headers: p.url.startsWith(server) ? authHeaders() : {}, idempotent: true });
+      if (f.exists) return;
+      part.moveSync(f);
+      set.bytes += Number(f.size ?? 0);
+    } finally {
+      if (part.exists) part.delete();
+    }
   };
   const head = pages.slice(Math.max(0, start), Math.max(0, start) + first);
   const t0 = Date.now();

@@ -12,7 +12,12 @@ export function isDark(pref: ThemePref = getThemePref()) {
 }
 
 export function applyTheme(pref: ThemePref = getThemePref()) {
-  document.documentElement.dataset.theme = isDark(pref) ? "dark" : "light";
+  const dark = isDark(pref);
+  const r = document.documentElement;
+  r.dataset.theme = dark ? "dark" : "light";
+  // index.html set these before the first paint; keep them in step (the canvas behind the page, form controls)
+  r.style.colorScheme = dark ? "dark" : "light";
+  r.style.backgroundColor = dark ? "#000000" : "#ffffff";
   subs.forEach((f) => f());
 }
 

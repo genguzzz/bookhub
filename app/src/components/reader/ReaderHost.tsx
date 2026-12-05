@@ -52,6 +52,8 @@ export interface Prepared {
   local: boolean; // opened from this phone without asking the server first
   /** Called once the book is shown: what changed on the server since the data used to open it. */
   sync?: () => Promise<SyncResult>;
+  /** Called once the book is shown (a book read from the server starts its download to the phone here). */
+  afterOpen?: () => void;
 }
 
 export interface SyncResult {
@@ -251,6 +253,7 @@ export function ReaderHost({ bookId, title, prepare }: { bookId: number | null; 
         log.info("opened", { bookId, local: s.prep?.local, ms: Date.now() - s.t0, timing: m.timing });
         Animated.timing(fade, { toValue: 0, duration: 220, useNativeDriver: native }).start(() => setPhase({ kind: "open" }));
         void runSync();
+        s.prep?.afterOpen?.();
         return;
       case "relocate":
         s.relocate = m;

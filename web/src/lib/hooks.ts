@@ -1,5 +1,8 @@
-// Data hooks: load once, reload on demand or when an SSE event names what is shown (no polling).
+// Data hooks: load once, reload on demand or when an SSE event names what is shown (no polling). The last result of
+// each call site and arguments is kept for the session, so going back to a page shows it at once and refreshes it
+// quietly instead of starting over with a skeleton.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import type { ServerEvent } from "@shared/api-types";
 import { onEvent } from "@/api/events";
 
@@ -11,19 +14,34 @@ export interface Loaded<T> {
   set: (fn: (d: T | undefined) => T | undefined) => void;
 }
 
+const kept = new Map<string, unknown>();
+/** Cache key of a hook call: the loader's source (the call site) and its arguments. */
+const keyOf = (fn: unknown, deps: unknown[]) => {
+  try {
+    return String(fn) + "\u0000" + JSON.stringify(deps);
+  } catch {
+    return null;
+  }
+};
+
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): Loaded<T> {
-  const [data, setData] = useState<T | undefined>(undefined);
+  const key = keyOf(fn, deps);
+  const [data, setData] = useState<T | undefined>(() => (key ? (kept.get(key) as T | undefined) : undefined));
   const [error, setError] = useState<unknown>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !(key && kept.has(key)));
   const seq = useRef(0);
   const fnRef = useRef(fn);
   fnRef.current = fn;
+  const keyRef = useRef(key);
+  keyRef.current = key;
   const reload = useCallback(async () => {
     const my = ++seq.current;
-    setLoading(true);
+    const k = keyRef.current;
+    if (!(k && kept.has(k))) setLoading(true); // with kept data the page stays as it is while it refreshes
     try {
       const d = await fnRef.current();
       if (my !== seq.current) return;
+      if (k) kept.set(k, d);
       setData(d);
       setError(null);
     } catch (e) {
@@ -35,11 +53,18 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): Loaded<T> {
     }
   }, []);
   useEffect(() => {
-    setData(undefined);
+    setData(key ? (kept.get(key) as T | undefined) : undefined);
     reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
-  return { data, error, loading, reload, set: (f) => setData((d) => f(d)) };
+  return {
+    data, error, loading, reload,
+    set: (f) => setData((d) => {
+      const n = f(d);
+      if (keyRef.current) kept.set(keyRef.current, n);
+      return n;
+    }),
+  };
 }
 
 /** Subscribe to server events while mounted. */
@@ -90,8 +115,12 @@ export function useLocalState<T>(key: string, initial: T): [T, (v: T) => void] {
 
 /** Offset-paged list with infinite scroll. `reload` refetches the pages loaded so far in one request. */
 export function usePaged<T>(fetch: (offset: number, limit: number) => Promise<{ items: T[]; total: number }>, deps: unknown[], limit = 60) {
-  const [items, setItems] = useState<T[] | undefined>(undefined);
-  const [total, setTotal] = useState(0);
+  const key = keyOf(fetch, deps);
+  const start = key ? (kept.get(key) as { items: T[]; total: number } | undefined) : undefined;
+  const [items, setItems] = useState<T[] | undefined>(start?.items);
+  const [total, setTotal] = useState(start?.total ?? 0);
+  const keyRef = useRef(key);
+  keyRef.current = key;
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const seq = useRef(0);
@@ -103,7 +132,11 @@ export function usePaged<T>(fetch: (offset: number, limit: number) => Promise<{ 
     try {
       const r = await ref.current(offset, count);
       if (my !== seq.current) return;
-      setItems((old) => (replace || !old ? r.items : [...old, ...r.items]));
+      setItems((old) => {
+        const next = replace || !old ? r.items : [...old, ...r.items];
+        if (keyRef.current) kept.set(keyRef.current, { items: next, total: r.total });
+        return next;
+      });
       setTotal(r.total);
       setError(null);
     } catch (e) {
@@ -115,8 +148,12 @@ export function usePaged<T>(fetch: (offset: number, limit: number) => Promise<{ 
     }
   }, []);
   useEffect(() => {
-    setItems(undefined);
-    load(0, limit, true);
+    const k = keyOf(ref.current, deps);
+    const have = k ? (kept.get(k) as { items: T[]; total: number } | undefined) : undefined;
+    setItems(have?.items);
+    setTotal(have?.total ?? 0);
+    // with kept items: refresh what was loaded (as many rows), quietly
+    load(0, have ? Math.max(limit, Math.min(200, have.items.length)) : limit, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   const more = useCallback(() => {
@@ -140,4 +177,18 @@ export function useSentinel(fn: () => void) {
     return () => io.disconnect();
   });
   return ref;
+}
+
+/**
+ * Back from a page: to the previous page when it belongs to this app (react-router gives the first entry of the
+ * session the key "default"), else to `fallback` — a tab opened on a book, or arriving from another site, has no
+ * app page behind it.
+ */
+export function useBack(fallback: string) {
+  const nav = useNavigate();
+  const loc = useLocation();
+  return useCallback(() => {
+    if (loc.key !== "default" && window.history.length > 1) nav(-1);
+    else nav(fallback, { replace: true });
+  }, [nav, loc.key, fallback]);
 }

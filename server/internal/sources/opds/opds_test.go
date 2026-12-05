@@ -16,7 +16,8 @@ import (
 )
 
 func server(t *testing.T) *httptest.Server {
-	files := map[string]string{"/opds": "root.xml", "/opds/osd.xml": "osd.xml", "/opds/new": "new.xml", "/opds/search": "new.xml"}
+	files := map[string]string{"/opds": "root.xml", "/opds/osd.xml": "osd.xml", "/opds/new": "new.xml", "/opds/search": "new.xml",
+		"/opds/books": "books-nav.xml", "/opds/book/24264": "book-24264.xml"}
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if u, p, ok := r.BasicAuth(); !ok || u != "reader" || p != "secret" {
 			w.WriteHeader(http.StatusUnauthorized)
@@ -32,6 +33,9 @@ func server(t *testing.T) *httptest.Server {
 		case strings.HasPrefix(r.URL.Path, "/opds/download/1/epub"):
 			w.Header().Set("Content-Disposition", `attachment; filename="santi.epub"`)
 			http.ServeContent(w, r, "santi.epub", timeZero, strings.NewReader("PK\x03\x04 fake epub body for range tests"))
+		case r.URL.Path == "/opds/cover/24264.jpg":
+			w.Header().Set("Content-Type", "image/jpeg")
+			w.Write([]byte("cover-bytes"))
 		case strings.HasPrefix(r.URL.Path, "/opds/pages/2"):
 			w.Header().Set("Content-Type", "image/jpeg")
 			w.Write([]byte("page " + r.URL.Query().Get("page")))
@@ -127,3 +131,43 @@ func TestOPDS(t *testing.T) {
 }
 
 var timeZero = time.Time{}
+
+// Project Gutenberg style: search results are navigation entries to each book's feed of editions.
+func TestBookFeedEntries(t *testing.T) {
+	srv := server(t)
+	defer srv.Close()
+	s := newSource(t, srv.URL)
+	ctx := context.Background()
+	f, err := s.feed(ctx, srv.URL+"/opds/books")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := s.page(f, 1, true)
+	if len(p.Items) != 1 || p.Items[0].Title != "紅樓夢 (Chinese)" || len(p.Items[0].Authors) != 1 || p.Items[0].Authors[0] != "Xueqin Cao" ||
+		p.Items[0].CoverURL == nil || !strings.HasPrefix(*p.Items[0].CoverURL, bookFeedCover) {
+		t.Fatalf("items = %+v", p.Items)
+	}
+	// the list's cover is read from the book's own feed
+	rc, _, err := s.FetchCover(ctx, *p.Items[0].CoverURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(rc)
+	rc.Close()
+	if string(b) != "cover-bytes" {
+		t.Errorf("cover = %q", b)
+	}
+	if q := s.page(f, 1, false); len(q.Items) != 1 {
+		t.Errorf("explore page: %d items (an entry with an image is a book)", len(q.Items))
+	}
+	d, err := s.Detail(ctx, p.Items[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.ID != p.Items[0].ID || len(d.Variants) != 2 || d.Variants[1].Note == nil || *d.Variants[1].Note != "EPUB (with images)" {
+		t.Fatalf("detail = %+v variants %+v", d.SourceItem, d.Variants)
+	}
+	if _, err := s.Fetch(ctx, d.ID, d.Variants[0].ID); err != nil {
+		t.Fatal(err)
+	}
+}

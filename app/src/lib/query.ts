@@ -72,7 +72,19 @@ function set(key: string, patch: Partial<Entry<unknown>>) {
   emit(key);
 }
 
-export async function load<T>(key: string, fn: () => Promise<T>): Promise<T | undefined> {
+const inflight = new Map<string, Promise<unknown>>();
+
+/** Fetch a key. A load already running for the key is shared (two screens, a quick re-focus). A failure is
+ * remembered like an answer (`at`), so focus does not refetch it at once: the error shows with 重试 until then. */
+export function load<T>(key: string, fn: () => Promise<T>): Promise<T | undefined> {
+  const running = inflight.get(key) as Promise<T | undefined> | undefined;
+  if (running) return running;
+  const p = run(key, fn).finally(() => inflight.delete(key));
+  inflight.set(key, p);
+  return p;
+}
+
+async function run<T>(key: string, fn: () => Promise<T>): Promise<T | undefined> {
   const seq = (entries.get(key)?.seq ?? 0) + 1;
   set(key, { loading: true, seq });
   try {
@@ -82,7 +94,7 @@ export async function load<T>(key: string, fn: () => Promise<T>): Promise<T | un
   } catch (e) {
     const err = e instanceof ApiError ? e : null;
     log.warn(`load ${key} failed`, e);
-    if (entries.get(key)?.seq === seq) set(key, { error: e instanceof Error ? e.message : String(e), errorCode: err?.code, errorAction: err?.action, loading: false });
+    if (entries.get(key)?.seq === seq) set(key, { error: e instanceof Error ? e.message : String(e), errorCode: err?.code, errorAction: err?.action, loading: false, at: Date.now() });
     return undefined;
   }
 }

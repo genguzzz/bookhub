@@ -60,6 +60,9 @@ type Registry struct {
 	cfg       *config.Config
 	db        *sql.DB // metadata_cache
 	providers []Provider
+
+	wikiOnce   sync.Once
+	wikiClient *client // Wikidata / Wikipedia (people.go)
 }
 
 func NewRegistry(cfg *config.Config, db *sql.DB) *Registry {
@@ -212,7 +215,7 @@ func (r *Registry) Get(ctx context.Context, providerID, id string) (*model.Candi
 		return nil, model.Errorf(model.CodeBadRequest, "没有这个元数据来源：%s", providerID)
 	}
 	var c model.Candidate
-	if r.cacheGet(ctx, providerID, "d:"+id, 30*24*time.Hour, &c) {
+	if r.cacheGet(ctx, providerID, "d2:"+id, 30*24*time.Hour, &c) {
 		return &c, nil
 	}
 	got, err := p.Get(ctx, id)
@@ -224,7 +227,7 @@ func (r *Registry) Get(ctx context.Context, providerID, id string) (*model.Candi
 	if r.cacheGet(ctx, providerID, "c:"+id, 30*24*time.Hour, &base) {
 		mergeCandidate(got, &base)
 	}
-	r.cachePut(ctx, providerID, "d:"+id, got)
+	r.cachePut(ctx, providerID, "d2:"+id, got)
 	return got, nil
 }
 
@@ -246,6 +249,9 @@ func mergeCandidate(dst, src *model.Candidate) {
 	}
 	if len(dst.Tags) == 0 {
 		dst.Tags = src.Tags
+	}
+	if dst.Rating == nil {
+		dst.Rating = src.Rating
 	}
 }
 

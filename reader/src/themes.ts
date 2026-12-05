@@ -17,19 +17,19 @@ export interface ThemeColors {
 export const THEMES: Record<ReaderTheme, ThemeColors> = {
   day: {
     name: "白天", bg: "#FFFFFF", fg: "#1F1F1F", link: "#2F6FDB", paper: "#F3F1EC", dark: false,
-    ui: { bar: "rgba(250,250,250,.94)", text: "#1F1F1F", soft: "#6B6B6B", line: "rgba(0,0,0,.08)", accent: "#B07A1C", sheet: "#FFFFFF", chip: "#F0EFEC" },
+    ui: { bar: "rgba(250,250,250,.94)", text: "#1F1F1F", soft: "#6B6B6B", line: "rgba(0,0,0,.08)", accent: "#FF8A00", sheet: "#FFFFFF", chip: "#F2F2F7" },
   },
   sepia: {
     name: "护眼", bg: "#F4ECD8", fg: "#3B3127", link: "#8A5A20", paper: "#EADFC4", dark: false,
-    ui: { bar: "rgba(240,231,208,.95)", text: "#3B3127", soft: "#7A6B58", line: "rgba(59,49,39,.12)", accent: "#9A6A22", sheet: "#F7F0DF", chip: "#EADFC6" },
+    ui: { bar: "rgba(240,231,208,.95)", text: "#3B3127", soft: "#7A6B58", line: "rgba(59,49,39,.12)", accent: "#E07800", sheet: "#F7F0DF", chip: "#EADFC6" },
   },
   night: {
     name: "夜间", bg: "#1C1C1E", fg: "#C8C8C8", link: "#7FA7E8", paper: "#2A2A2D", dark: true,
-    ui: { bar: "rgba(36,36,40,.95)", text: "#E2E2E2", soft: "#9A9AA0", line: "rgba(255,255,255,.08)", accent: "#E0B25A", sheet: "#232326", chip: "#313136" },
+    ui: { bar: "rgba(36,36,40,.95)", text: "#E2E2E2", soft: "#9A9AA0", line: "rgba(255,255,255,.08)", accent: "#FF9F0A", sheet: "#1C1C1E", chip: "#2C2C2E" },
   },
   black: {
     name: "纯黑", bg: "#000000", fg: "#A8A8A8", link: "#6F95D0", paper: "#151515", dark: true,
-    ui: { bar: "rgba(18,18,18,.96)", text: "#D0D0D0", soft: "#8A8A8A", line: "rgba(255,255,255,.08)", accent: "#D7A64E", sheet: "#111111", chip: "#222222" },
+    ui: { bar: "rgba(18,18,18,.96)", text: "#D0D0D0", soft: "#8A8A8A", line: "rgba(255,255,255,.08)", accent: "#FF9F0A", sheet: "#1C1C1E", chip: "#2C2C2E" },
   },
 };
 

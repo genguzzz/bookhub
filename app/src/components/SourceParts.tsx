@@ -63,9 +63,10 @@ export function StatusDot({ status }: { status: SourceStatus }) {
   );
 }
 
-export function SourceCard({ s }: { s: SourceInfo }) {
+/** onOpen: runs before the source page opens (the 来源 sheet closes itself). */
+export function SourceCard({ s, onOpen }: { s: SourceInfo; onOpen?: () => void }) {
   return (
-    <Press onPress={() => router.push(sourceHref(s.id))} label={s.name} scale={0.98} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, opacity: s.enabled ? 1 : 0.6 }}>
+    <Press onPress={() => { onOpen?.(); router.push(sourceHref(s.id)); }} label={s.name} scale={0.98} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: radius.md, backgroundColor: colors.card, opacity: s.enabled ? 1 : 0.6 }}>
       <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }}>
         <Ionicons name={s.kind === "comic" ? "albums-outline" : "book-outline"} size={20} color={colors.primary} />
       </View>

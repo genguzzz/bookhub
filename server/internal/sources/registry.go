@@ -65,7 +65,8 @@ func (d Deps) logger(id string) *slog.Logger {
 	return l.With("source", id)
 }
 
-// Factory builds one source. The registry calls every factory at startup.
+// Factory builds one source. The registry calls every factory at startup; (nil, nil) leaves the source out of
+// this install.
 type Factory func(d Deps) (model.Source, error)
 
 // factories is THE list of native sources, in display order (docs/SOURCES.md has one section each).
@@ -91,8 +92,19 @@ var factories = []Factory{
 	func(d Deps) (model.Source, error) {
 		return opds.New(opds.Deps{Config: d.Config, Store: d.Store, OnStatus: d.onStatus(opds.ID), Log: d.logger(opds.ID)}), nil
 	},
-	func(d Deps) (model.Source, error) { return sample.New(d.Config.Path("sample", "books")), nil },
-	func(d Deps) (model.Source, error) { return sample.NewComic(d.Config.Path("sample", "comics")), nil },
+	// offline test sources: registered only where scripts/sample-library.sh built data/sample (dev machines)
+	func(d Deps) (model.Source, error) {
+		if !sample.Present(d.Config.Path("sample")) {
+			return nil, nil
+		}
+		return sample.New(d.Config.Path("sample", "books")), nil
+	},
+	func(d Deps) (model.Source, error) {
+		if !sample.Present(d.Config.Path("sample")) {
+			return nil, nil
+		}
+		return sample.NewComic(d.Config.Path("sample", "comics")), nil
+	},
 }
 
 const registryStoreID = "_registry"
@@ -132,6 +144,9 @@ func New(d Deps) *Registry {
 		s, err := f(d)
 		if err != nil {
 			log.Error("source init failed", "err", err)
+			continue
+		}
+		if s == nil {
 			continue
 		}
 		id := s.Info().ID
@@ -176,6 +191,7 @@ func (r *Registry) List(ctx context.Context) []model.SourceInfo {
 func (r *Registry) info(ctx context.Context, id string) model.SourceInfo {
 	s := r.sources[id]
 	inf := s.Info()
+	_, inf.Caps.Explore = s.(model.Explorer) // from the interface, so a source cannot claim or forget it
 	inf.Enabled = r.enabled[id]
 	if sr, ok := s.(model.StatusReporter); ok {
 		inf.Status = sr.Status(ctx)

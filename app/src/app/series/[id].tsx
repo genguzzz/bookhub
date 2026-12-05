@@ -6,7 +6,7 @@ import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Cover } from "@/components/Cover";
 import { openBookMenu } from "@/components/BookMenu";
-import { ErrorBox, FadeIn, IconButton, PillButton, Press, ProgressBar, Pull, Screen, Skeleton, Tag, TopBar, styles, tap, toast, toastError } from "@/components/ui";
+import { ErrorState, FadeIn, IconButton, PillButton, Press, ProgressBar, Pull, Screen, Skeleton, Tag, TopBar, styles, toast, toastError } from "@/components/ui";
 import { api, type BookSummary } from "@/lib/api";
 import { useQuery } from "@/lib/query";
 import { authors, pct } from "@/lib/format";
@@ -17,7 +17,7 @@ function VolumeRow({ b, comic }: { b: BookSummary; comic: boolean }) {
   const p = b.progress;
   const label = b.series?.index !== null && b.series?.index !== undefined ? (comic ? `第 ${b.series.index} 话` : `第 ${b.series.index} 卷`) : "";
   return (
-    <Press haptic onPress={() => router.push(`/read/${b.id}`)} onLongPress={() => openBookMenu(b)} scale={0.98} label={b.title}
+    <Press onPress={() => router.push(`/read/${b.id}`)} onLongPress={() => openBookMenu(b)} scale={0.98} label={b.title}
       style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 18, borderBottomWidth: 1, borderBottomColor: colors.border }}>
       <Cover cover={b.cover} title={b.title} width={40} radius={4} />
       <View style={{ flex: 1, gap: 3 }}>
@@ -86,7 +86,7 @@ export default function SeriesPage() {
         ) : null}
       </View>
       {s.description ? (
-        <Text onPress={() => { tap(); setDesc(!desc); }} style={[styles.body, { paddingHorizontal: 18, marginTop: 16 }]} numberOfLines={desc ? undefined : 3}>{s.description}</Text>
+        <Text onPress={() => { setDesc(!desc); }} style={[styles.body, { paddingHorizontal: 18, marginTop: 16 }]} numberOfLines={desc ? undefined : 3}>{s.description}</Text>
       ) : null}
       <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 18, marginTop: 20, marginBottom: 4 }}>
         <Text style={{ flex: 1, fontSize: 17, fontWeight: "700", color: colors.text }}>{comic ? "章节" : "分卷"}</Text>
@@ -104,7 +104,7 @@ export default function SeriesPage() {
   return (
     <Screen>
       <TopBar title="" />
-      {q.error && !s ? <ErrorBox text={q.error} onRetry={() => void q.refresh()} /> : null}
+      {q.error && !s ? <ErrorState back code={q.errorCode} text={q.error} onRetry={() => void q.refresh()} /> : null}
       <FlatList
         data={books}
         keyExtractor={(b) => String(b.id)}

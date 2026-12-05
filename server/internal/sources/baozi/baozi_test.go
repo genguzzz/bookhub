@@ -65,3 +65,19 @@ func TestParseChapter(t *testing.T) {
 		t.Error("allowedImage too loose")
 	}
 }
+
+func TestParseHome(t *testing.T) {
+	secs, err := ParseHome(read(t, "home.html"), "https://www.twmanga.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(secs) < 5 || secs[0].Title != "熱門漫畫" {
+		t.Fatalf("sections = %d, first %q", len(secs), secs[0].Title)
+	}
+	for _, s := range secs {
+		if len(s.Items) == 0 || s.Items[0].ID == "" || s.Items[0].Title == "" {
+			t.Errorf("section %q: %d items, first %+v", s.Title, len(s.Items), s.Items)
+		}
+	}
+	t.Logf("%d sections: %s %d, %s %d", len(secs), secs[0].Title, len(secs[0].Items), secs[len(secs)-1].Title, len(secs[len(secs)-1].Items))
+}

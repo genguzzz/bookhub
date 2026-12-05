@@ -148,7 +148,7 @@ func (s *Server) search(r *http.Request) (any, error) {
 func (s *Server) books(r *http.Request) (any, error) {
 	q := r.URL.Query()
 	return s.Library.Books(r.Context(), uid(r), library.BookQuery{
-		Library: q.Get("library"), Kind: q.Get("kind"), Series: q.Get("series"), Person: q.Get("person"), Tag: q.Get("tag"),
+		Library: q.Get("library"), Kind: q.Get("kind"), Series: q.Get("series"), Person: q.Get("person"), Tag: q.Get("tag"), Genre: q.Get("genre"),
 		Collection: q.Get("collection"), Status: q.Get("status"), Format: q.Get("format"), Sort: q.Get("sort"), Order: q.Get("order"),
 		Offset: qInt(r, "offset", 0), Limit: qInt(r, "limit", 50),
 	})
@@ -262,7 +262,7 @@ func (s *Server) bookRefresh(r *http.Request, id int64) (any, error) {
 func (s *Server) seriesList(r *http.Request) (any, error) {
 	q := r.URL.Query()
 	return s.Library.SeriesList(r.Context(), uid(r), library.SeriesQuery{Library: q.Get("library"), Kind: q.Get("kind"), Person: q.Get("person"),
-		Tag: q.Get("tag"), Sort: q.Get("sort"), Order: q.Get("order"), Offset: qInt(r, "offset", 0), Limit: qInt(r, "limit", 50)})
+		Tag: q.Get("tag"), Genre: q.Get("genre"), Sort: q.Get("sort"), Order: q.Get("order"), Offset: qInt(r, "offset", 0), Limit: qInt(r, "limit", 50)})
 }
 
 func (s *Server) seriesGet(r *http.Request, id int64) (any, error) {
@@ -287,11 +287,29 @@ func (s *Server) persons(r *http.Request) (any, error) {
 	return s.Library.Persons(r.Context(), q.Get("role"), q.Get("q"), qInt(r, "offset", 0), qInt(r, "limit", 50))
 }
 
+// personGet: the library's view of a person plus the Wikidata / Wikipedia profile (looked up on the first visit).
 func (s *Server) personGet(r *http.Request, id int64) (any, error) {
-	return s.Library.Person(r.Context(), id)
+	return s.Library.PersonProfile(r.Context(), id)
+}
+
+func (s *Server) personPhoto(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		writeError(w, r, model.Errorf(model.CodeBadRequest, "无效的编号"))
+		return
+	}
+	p := s.Library.PersonPhotoPath(r.Context(), id)
+	if p == "" {
+		writeError(w, r, model.Errorf(model.CodeNotFound, "没有照片"))
+		return
+	}
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	http.ServeFile(w, r, p)
 }
 
 func (s *Server) tags(r *http.Request) (any, error) { return s.Library.Tags(r.Context()) }
+
+func (s *Server) genres(r *http.Request) (any, error) { return s.Library.Genres(r.Context(), r.URL.Query().Get("kind")) }
 
 // ---- collections, trash ----
 

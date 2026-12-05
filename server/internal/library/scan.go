@@ -852,7 +852,7 @@ func setTags(ctx context.Context, tx queryer, bookID int64, tags []string) error
 			return err
 		}
 	}
-	return nil
+	return setGenres(ctx, tx, bookID) // genres follow the tags
 }
 
 func setExternalID(ctx context.Context, tx queryer, entity string, id int64, provider, value string) {

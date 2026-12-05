@@ -13,9 +13,9 @@ Design and interfaces: [DESIGN.md §7](DESIGN.md), `server/internal/model/source
 | `libgen` | ebook | works — search, detail, download (32 MB PDF) + Range resume verified |
 | `mangadex` | comic | works — search, detail/chapters, at-home pages, explore verified |
 | `baozi` | comic | works via mirror `www.twmanga.com` (`www.baozimh.com` → 403 from this exit); search, chapters, pages verified |
-| `opds` | ebook + comic | works against a local test catalog (httptest); public catalogs were unavailable (Gutenberg 503 maintenance, Standard Ebooks 401) |
-| `sample` | ebook | works — `data/sample/books` (scripts/sample-library.sh), offline pipeline tests |
-| `sample-comic` | comic | works — `data/sample/comics/<title>/<chapter>/` page images |
+| `opds` | ebook + comic | production: Project Gutenberg (`url` https://www.gutenberg.org/ebooks.opds/ + `search` template); Standard Ebooks needs a patron login (401) |
+| `sample` | ebook | dev only — registered when `data/sample` exists (scripts/sample-library.sh), offline pipeline tests |
+| `sample-comic` | comic | dev only — `data/sample/comics/<title>/<chapter>/` page images |
 | `venera:*` | comic | planned (goja sandbox; `InstallScript` returns 501) |
 
 Run all live checks: `go test -tags live -run TestLiveSources -v ./internal/sources/` (`LIVE_SOURCES=annas,libgen`
@@ -70,6 +70,12 @@ reworked onto the JSON **eapi** the official apps use (reference: the owner's `e
   first request gets **307 to the same URL** with a `__diamwall` cookie (5 min); the client follows it once with the
   cookie. Any later 307/513/517 or DiamWall page → `source_needs_verification` (action `verify` = the `check`
   re-test), a log line, no retry loop. Proxy: `Config.ProxyURL("zlib")` (default `HTTPS_PROXY`).
+- **Pacing.** Every call leaves from the server (one IP, one account), and Z-Library answers bursts with HTTP 429.
+  Calls start at least 1.2 s apart; after a 429 none goes out for 60 s (or the site's `Retry-After`), doubled for
+  every further 429 in a row up to 30 min and reset by the first success; meanwhile requests fail at once with
+  「请求太频繁，请 N 秒后再试」/「暂时限制了访问，请 N 分钟后再试」 (`rate_limited`, action 重试), so retries do not extend it.
+  Explore lists are cached 30 min, details 6 h, searches 10 min (`srcutil.Memo`, which also merges identical
+  concurrent calls); a download drops the cached 下载记录.
 - **Solver.** `zlib.Deps.Solver` is an optional hook kept for the registry signature; it is `nil`-safe and the
   eapi path never calls it. FlareSolverr is not needed for Z-Library.
 - **Calls.** `POST /eapi/user/login` (form `email`,`password`) → `user.id`, `user.remix_userkey` → cookies
@@ -155,7 +161,8 @@ Code: `server/internal/sources/mangadex/`. Public API `api.mangadex.org`, honest
 browser UA gets a 302 to an edge challenge).
 
 - Search `GET /manga?title=&order[relevance]=desc&limit=20&offset=&includes[]=cover_art,author,artist&contentRating[]=`
-  (filters `contentRating` default safe+suggestive, `status`). Title prefers the configured languages (alt titles).
+  `&hasAvailableChapters=true&availableTranslatedLanguage[]=<languages>` (only titles with readable chapters; filters
+  `contentRating` default safe+suggestive, `status`). Title prefers the configured languages (alt titles).
 - Detail `GET /manga/{id}` + the whole feed `GET /manga/{id}/feed` (500 per page, `translatedLanguage[]` from the
   `languages` setting, default `zh,zh-hk,en`), one chapter per number (preferred language, then earliest upload),
   external/unavailable chapters dropped, oldest first; title "第N卷 第N话 标题"; group = scanlation group.
@@ -163,6 +170,12 @@ browser UA gets a 302 to an edge challenge).
   `chapter/mode/hash/file`, the base URL is cached 10 min per chapter and resolved again after that. Setting
   `dataSaver` uses the compressed images. Covers: `uploads.mangadex.org/covers/{id}/{file}.512.jpg` (direct).
 - Explore sections 最近更新 / 最受欢迎 / 新作. Ids are UUIDs (validated).
+
+- Explore (one page of ~100 brief `books[]` each — id, hash, title, author, cover; detail fills the rest):
+  `GET /eapi/book/most-popular` answers for the site it is asked on, so 中文热门 asks `zh.<domain>` and 外文热门 the
+  main domain (the session cookies cover both); 为你推荐 `/eapi/user/book/recommended` is personal, built from the
+  account's downloads; 下载记录 `/eapi/user/book/downloaded?page=&limit=` is the account's history (paged).
+  Repeated title + author are dropped. `/eapi/book/recently` answers an empty list, so it is not offered.
 
 ## baozi — 包子漫画
 
@@ -174,6 +187,8 @@ Venera-script candidate).
   403 from the dev machine's exit. Search `GET /search?q=` → `div.comics-card` (one page of results). Detail `GET /comic/{slug}`
   → title, author, tags (first tag = 连载中/已完结 → 状态 row), description, cover, chapter links
   `/user/page_direct?comic_id=&section_slot=&chapter_slot=` (chapter id `{section}_{chapter}`, sorted by slot).
+- Explore: the front page's sections (熱門漫畫, 推薦國漫/韓漫/日漫, 熱血漫畫, 最新上架, 最近更新), split at
+  `h2.catalog-title`, cards parsed like search; section id = index; the parsed page is kept 10 min; one page each.
 - Pages: `page_direct` redirects to the reader host (`www.twbzmg.com/comic/chapter/{slug}/{s}_{c}.html`); images are
   `amp-img#chapter-img-*` `data-src` on `s1.bzcdn.net`; a chapter split over `{s}_{c}_2.html`… is followed (up to 30
   parts) via its 下一页 link. Images need no Referer. Page refs are image URLs restricted to the hosts in
@@ -181,12 +196,19 @@ Venera-script candidate).
 
 ## opds — remote OPDS 1.x catalog
 
-Code: `server/internal/sources/opds/`. One configurable catalog (settings `url`, `title`, `username`, `password` —
+Code: `server/internal/sources/opds/`. One configurable catalog (settings `url`, `search`, `title`, `username`, `password` —
 password never returned). `needs_setup` until a URL is set; action `check` loads the root feed.
 
-- Search via the root feed's `rel="search"` (OpenSearch description → the atom `Url` template, or a direct atom
-  template); `{searchTerms}` filled, optional parameters emptied; page N follows `rel="next"`.
+- Search via the `search` setting when set (a template with `{searchTerms}`, for catalogs whose advertised
+  OpenSearch description is broken — Project Gutenberg's 404s; use `https://www.gutenberg.org/ebooks/search.opds/?query={searchTerms}`),
+  else the root feed's `rel="search"` (OpenSearch description → the atom `Url` template, or a direct atom template); `{searchTerms}` filled, optional parameters emptied; page N follows `rel="next"`.
 - Explore: navigation entries of the root feed are the sections (id = base64url of the feed URL).
+- Book feeds: a catalog may list each book as a navigation entry to the book's own feed of editions (Gutenberg).
+  Such an entry is an item (id = base64url(book feed URL + "\n")) in search results, and in section pages when it has
+  an author or an image (category entries have neither); its detail merges the editions' acquisition links in feed
+  order. Short plain-text `content` stands in for a missing author; `data:` thumbnails are not covers: such an item's cover
+  ref is `bookfeed:<book feed URL>`, and the cover proxy reads that feed's image link (cached per feed) when the cover
+  is shown.
 - Item id = base64url(feed URL + "\n" + entry id); detail refetches that feed and finds the entry. Variants = plain /
   open-access acquisition links (buy/borrow skipped), id = link index; format from the MIME type (or extension).
   OPDS-PSE stream links (`pse:count`, `{pageNumber}`) become one chapter "全本" for online reading.
@@ -198,4 +220,4 @@ password never returned). `needs_setup` until a URL is set; action `check` loads
 Code: `server/internal/sources/sample/`. Serve `data/sample/books` and `data/sample/comics` from
 `scripts/sample-library.sh`; an empty query lists everything; ids are base64url file/folder names (no path
 traversal). The ebook `Download` leaves `Format` empty so the format registry detects it (`not-a-book.epub` is an HTML
-file on purpose). Missing data dir → `needs_setup` / `unavailable` "没有样例数据".
+file on purpose). Registered only when `data/sample` exists, so production servers do not list them.

@@ -9,7 +9,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Cover } from "@/components/Cover";
 import { ActionSheet, type SheetAction } from "@/components/ActionSheet";
 import { bookActions } from "@/components/BookMenu";
-import { Chip, ErrorBox, FadeIn, Group, ListItem, PillButton, Press, ProgressBar, Row, Screen, SectionTitle, Sheet, Skeleton, TopBar, styles, tap, toast, toastError } from "@/components/ui";
+import { Chip, ErrorBox, ErrorState, FadeIn, Group, ListItem, PillButton, Press, ProgressBar, Row, Screen, SectionTitle, Sheet, Skeleton, TopBar, styles, toast, toastError } from "@/components/ui";
 import { api, coverSource, type Book, type Candidate, type MetadataField, type ProviderResult } from "@/lib/api";
 import { invalidate, mutate, useQuery } from "@/lib/query";
 import { bookMeta, cacheSupported, canCache, cancelDownload, download, removeBook, useCachedBook } from "@/lib/bookCache";
@@ -38,13 +38,28 @@ function Hero({ book }: { book: Book }) {
         {book.subtitle ? <Text style={[styles.body, { textAlign: "center" }]}>{book.subtitle}</Text> : null}
         <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 6, marginTop: 4 }}>
           {book.authors.map((a) => (
-            <Text key={a.id} onPress={() => { tap(); router.push(`/person/${a.id}`); }} style={{ fontSize: 15, color: colors.primary, fontWeight: "600" }}>{a.name}</Text>
+            <Text key={a.id} onPress={() => { router.push(`/person/${a.id}`); }} style={{ fontSize: 15, color: colors.primary, fontWeight: "600" }}>{a.name}</Text>
           ))}
         </View>
         {book.series ? (
-          <Text onPress={() => { tap(); router.push(`/series/${book.series!.id}`); }} style={{ fontSize: 13, color: colors.textSoft, marginTop: 2 }}>
+          <Text onPress={() => { router.push(`/series/${book.series!.id}`); }} style={{ fontSize: 13, color: colors.textSoft, marginTop: 2 }}>
             {book.series.name}{book.series.index !== null ? ` · 第 ${book.series.index} 卷` : ""} ›
           </Text>
+        ) : null}
+        {book.rating !== null || book.genres.length || book.publishedDate ? (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 6, marginTop: 8 }}>
+            {book.rating !== null ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 8, height: 24, borderRadius: 12, backgroundColor: colors.card }}>
+                <Ionicons name="star" size={12} color={colors.primary} />
+                <Text style={{ fontSize: 13, fontWeight: "600", color: colors.text, fontVariant: ["tabular-nums"] }}>{book.rating.toFixed(1)}</Text>
+                {book.ratingSource === "douban" ? <Text style={{ fontSize: 11, color: colors.textSoft }}>豆瓣</Text> : null}
+              </View>
+            ) : null}
+            {book.genres.map((g) => (
+              <Text key={g} onPress={() => router.navigate({ pathname: "/library", params: { kind: book.kind, genre: g } })} style={{ fontSize: 13, color: colors.primary, paddingHorizontal: 8, lineHeight: 24, borderRadius: 12, overflow: "hidden", backgroundColor: colors.primarySoft }}>{g}</Text>
+            ))}
+            {book.publishedDate ? <Text style={{ fontSize: 13, color: colors.textSoft }}>{book.publishedDate.slice(0, 4)} 年</Text> : null}
+          </View>
         ) : null}
       </FadeIn>
     </View>
@@ -67,7 +82,7 @@ function OfflineButton({ book }: { book: Book }) {
   if (!cacheSupported || !file) return null;
   if (progress) {
     return (
-      <Press onPress={() => cancelDownload(book.id)} label="取消下载" style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colors.cardMuted, borderWidth: 1, borderColor: colors.border }}>
+      <Press onPress={() => cancelDownload(book.id)} label="取消下载" style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colors.cardMuted }}>
         <Text style={{ fontSize: 11, fontWeight: "700", color: colors.primary }}>{progress.total ? pct(progress.done / progress.total) : "…"}</Text>
       </Press>
     );
@@ -82,7 +97,7 @@ function OfflineButton({ book }: { book: Book }) {
         }
         void download(bookMeta(book), file, { pin: true }).then(() => toast("已下载到本机", book.title), (e: unknown) => toastError("未能下载到本机", e));
       }}
-      style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colors.cardMuted, borderWidth: 1, borderColor: colors.border }}
+      style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colors.cardMuted }}
     >
       <Ionicons name={pinned ? "checkmark-circle" : "arrow-down-circle-outline"} size={24} color={pinned ? colors.success : colors.text} />
     </Press>
@@ -134,7 +149,7 @@ function MetadataSheet({ book, visible, onClose }: { book: Book; visible: boolea
           <Text style={[styles.title, { marginBottom: 6 }]}>{r.providerName}</Text>
           {!r.ok ? <Text style={{ color: colors.danger, fontSize: 13 }}>{r.error ?? "未能查询"}</Text> : r.candidates.length === 0 ? <Text style={styles.faint}>没有结果</Text> : null}
           {r.candidates.map((c) => (
-            <Press key={c.id} onPress={() => void apply(c)} disabled={!!applying} style={{ flexDirection: "row", gap: 10, padding: 10, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginBottom: 6 }}>
+            <Press key={c.id} onPress={() => void apply(c)} disabled={!!applying} style={{ flexDirection: "row", gap: 10, padding: 10, borderRadius: radius.md, backgroundColor: colors.card, marginBottom: 6 }}>
               <Cover url={c.coverUrl} title={c.title} width={44} radius={4} />
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={styles.title} numberOfLines={2}>{c.title}</Text>
@@ -224,7 +239,7 @@ export default function BookPage() {
     <Screen>
       <TopBar transparent title="" />
       <ScrollView style={{ flex: 1, marginTop: -60 }} contentContainerStyle={{ paddingTop: 60, paddingBottom: 60 }}>
-        {q.error && !b ? <ErrorBox text={q.error} onRetry={() => void q.refresh()} /> : null}
+        {q.error && !b ? <ErrorState back code={q.errorCode} text={q.error} onRetry={() => void q.refresh()} /> : null}
         {!b && !q.error ? <HeroSkeleton /> : null}
         {b ? (
           <>
@@ -239,7 +254,7 @@ export default function BookPage() {
                   onPress={() => read()}
                 />
                 <OfflineButton book={b} />
-                <Press label="更多" onPress={() => setMore(true)} style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colors.cardMuted, borderWidth: 1, borderColor: colors.border }}>
+                <Press label="更多" onPress={() => setMore(true)} style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colors.cardMuted }}>
                   <Ionicons name="ellipsis-horizontal" size={22} color={colors.text} />
                 </Press>
               </View>
@@ -248,7 +263,7 @@ export default function BookPage() {
               {b.errorMessage ? <ErrorBox style={{ marginHorizontal: 0 }} text={b.errorMessage} /> : null}
 
               {b.description ? (
-                <Press haptic={false} scale={1} onPress={() => setDescOpen(!descOpen)} style={{ marginTop: 18 }}>
+                <Press scale={1} onPress={() => setDescOpen(!descOpen)} style={{ marginTop: 18 }}>
                   <Text style={[styles.body, { fontSize: 15, lineHeight: 23 }]} numberOfLines={descOpen ? undefined : 5}>{b.description}</Text>
                   <Text style={{ color: colors.primary, fontSize: 13, marginTop: 4 }}>{descOpen ? "收起" : "展开"}</Text>
                 </Press>
@@ -291,7 +306,7 @@ export default function BookPage() {
                   <SectionTitle title={`笔记 · ${notes.data.length}`} />
                   <View style={{ gap: 8 }}>
                     {notes.data.slice(0, 5).map((a) => (
-                      <View key={a.id} style={{ padding: 12, borderRadius: radius.md, backgroundColor: colors.card, borderLeftWidth: 3, borderLeftColor: a.kind === "bookmark" ? colors.primary : colors.warning, borderWidth: 1, borderColor: colors.border }}>
+                      <View key={a.id} style={{ padding: 12, borderRadius: radius.md, backgroundColor: colors.card, borderLeftWidth: 3, borderLeftColor: a.kind === "bookmark" ? colors.primary : colors.warning }}>
                         <Text style={styles.body} numberOfLines={3}>{a.text ?? (a.kind === "bookmark" ? "书签" : "")}</Text>
                         {a.note ? <Text style={[styles.title, { marginTop: 4 }]} numberOfLines={3}>{a.note}</Text> : null}
                         <Text style={[styles.faint, { marginTop: 4 }]}>{a.chapter ?? ""} {ago(a.updatedAt)}</Text>

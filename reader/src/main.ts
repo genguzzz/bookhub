@@ -1,14 +1,28 @@
 // Reader entry (docs/READER.md): wires the host channel to an engine (text / comic / pdf) and the chrome.
 import type { Annotation, AnnotationInput, HighlightColor, Progress } from "@shared/api-types";
-import { DEFAULT_READER_SETTINGS, type HostToReader, type Locator, type ReaderSettings } from "@shared/reader-protocol";
+import { DEFAULT_READER_SETTINGS, type HostToReader, type Locator, type ReaderSettings, type TapAction } from "@shared/reader-protocol";
 import { onHostMessage, send } from "./bridge";
 import { ComicEngine } from "./comic";
 import type { Engine, EngineContext, EngineEvents, Relocation, SearchHit, SelectionInfo } from "./engine";
 import { TextEngine } from "./text";
 import { effectiveTheme, THEMES } from "./themes";
 import { Chrome, type ReaderApi } from "./ui";
+import { comicTap } from "./ui/comic";
 
 const VERSION = "0.2.0";
+const LAST_THEME = "bookhub.reader.lastTheme";
+const LAST_BG = "bookhub.reader.lastBg"; // read by reader.html's boot script before the first paint
+
+/** Dark before the host says: the web app's 日/夜 choice (same origin), else the system's. */
+function bootDark(): boolean {
+  try {
+    const pref = localStorage.getItem("bookhub.theme");
+    if (pref === "dark" || pref === "light") return pref === "dark";
+  } catch {
+    /* no storage */
+  }
+  return matchMedia("(prefers-color-scheme: dark)").matches;
+}
 type OpenMsg = Extract<HostToReader, { type: "open" }>;
 
 class Reader implements ReaderApi {
@@ -16,7 +30,7 @@ class Reader implements ReaderApi {
   private open: OpenMsg | null = null;
   private engine: Engine | null = null;
   private s: ReaderSettings = DEFAULT_READER_SETTINGS;
-  private systemDark = false;
+  private systemDark = bootDark(); // until the host's `open` says what it uses
   private platformName: "web" | "ios" = "web";
   private notes: Annotation[] = [];
   private rel: Relocation | null = null;
@@ -32,11 +46,15 @@ class Reader implements ReaderApi {
   private opening = 0;
   private openAt = 0;
   private loadedInfo: Parameters<EngineEvents["loaded"]>[0] | null = null;
+  private applyFrame = 0;
   bookScope = false;
 
   constructor(mount: HTMLElement) {
     this.chrome = new Chrome(this, mount);
     this.chrome.onMenu = (visible) => send({ type: "menu", visible });
+    // the loading screen in the theme the last book was read in, not a default that flips once the book opens
+    const last = localStorage.getItem(LAST_THEME) as ReaderSettings["theme"] | null;
+    if (last && last in THEMES) this.s = { ...this.s, followSystem: false, theme: last };
     this.applyAppearance();
     this.chrome.showLoading("正在等待书籍…");
     onHostMessage((m) => this.handle(m));
@@ -147,6 +165,7 @@ class Reader implements ReaderApi {
     try {
       const engine: Engine = m.book.engine === "foliate" ? new TextEngine(ctx) : new ComicEngine(ctx);
       this.engine = engine;
+      this.chrome.setKind(engine.kind);
       await engine.open(start);
       if (my !== this.opening) return;
       engine.setAnnotations(this.notes);
@@ -180,7 +199,6 @@ class Reader implements ReaderApi {
         if (a) this.chrome.showAnnotation(a, rect);
       },
       link: (url) => send({ type: "link", url }),
-      haptic: (style) => this.haptic(style),
       error: (code, message) => {
         this.chrome.toast("出错了", message, true);
         send({ type: "error", code, message });
@@ -197,13 +215,32 @@ class Reader implements ReaderApi {
   }
 
   private applyAppearance() {
-    const t = THEMES[effectiveTheme(this.s, this.systemDark)];
-    this.chrome.applyTheme(t, this.s, this.platformName);
+    const id = effectiveTheme(this.s, this.systemDark);
+    this.chrome.applyTheme(THEMES[id], this.s, this.platformName);
+    if (this.open) {
+      try {
+        localStorage.setItem(LAST_THEME, id);
+        localStorage.setItem(LAST_BG, THEMES[id].bg);
+      } catch {
+        /* storage unavailable: the next loading screen uses the default */
+      }
+    }
   }
 
   private applySettings() {
+    cancelAnimationFrame(this.applyFrame);
     this.applyAppearance();
     this.engine?.applySettings(this.s, this.colors());
+  }
+
+  /** A change from the settings sheet: the sheet and the bars update now; the book (a relayout can take a while)
+   * after the next paint, once for a burst of changes (a slider drag). */
+  private applySettingsSoon() {
+    this.applyAppearance();
+    cancelAnimationFrame(this.applyFrame);
+    this.applyFrame = requestAnimationFrame(() => {
+      this.applyFrame = requestAnimationFrame(() => this.engine?.applySettings(this.s, this.colors()));
+    });
   }
 
   /** After the first page has painted: mark it, log where the time went and send `loaded`. */
@@ -233,7 +270,7 @@ class Reader implements ReaderApi {
     }
     if (!Object.keys(changed).length) return;
     this.s = next;
-    this.applySettings();
+    this.applySettingsSoon();
     if ("keepAwake" in changed) this.updateWakeLock();
     if ("brightness" in changed && this.platformName === "ios") send({ type: "brightness", value: next.brightness });
     send({ type: "settingsChanged", settings: next, scope: comicAuto || this.bookScope ? "book" : "global", changed });
@@ -293,9 +330,12 @@ class Reader implements ReaderApi {
       this.chrome.toggleMenu(false);
       return;
     }
-    let z = zone;
-    if (this.engine?.kind === "text" && this.textRtl()) z = zone - (zone % 3) + (2 - (zone % 3));
-    const action = this.s.tapZones[z] ?? "menu";
+    let action: TapAction;
+    if (this.engine?.kind === "comic") action = comicTap(this.s.comic, zone); // comic layouts (ui/comic.ts)
+    else {
+      const z = this.textRtl() ? zone - (zone % 3) + (2 - (zone % 3)) : zone;
+      action = this.s.tapZones[z] ?? "menu";
+    }
     if (action === "menu") this.chrome.toggleMenu(true);
     else if (action === "next") this.turnNext();
     else if (action === "prev") this.engine?.turn(false, true);
@@ -396,7 +436,6 @@ class Reader implements ReaderApi {
     if (j < 0) return this.chrome.toast("已经是第一章");
     if (j >= flat.length) return this.chrome.toast("已经是最后一章");
     if (flat[j].href) this.goto({ href: flat[j].href });
-    this.haptic("selection");
   }
   close() {
     this.flushProgress();
@@ -414,6 +453,9 @@ class Reader implements ReaderApi {
   openNext() {
     const n = this.next();
     if (n) send({ type: "openBook", bookId: n.bookId });
+  }
+  thumbnail(i: number) {
+    return this.engine?.thumbnail?.(i) ?? null;
   }
   haptic(style: "light" | "selection" | "success") {
     send({ type: "haptic", style });
@@ -463,7 +505,6 @@ class Reader implements ReaderApi {
     if (here.length) {
       for (const b of here) this.deleteAnnotation(b.id, true);
       this.chrome.toast("已删除书签");
-      this.haptic("selection");
       return;
     }
     this.addPending({

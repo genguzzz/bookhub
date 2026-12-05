@@ -76,7 +76,26 @@ type Source struct {
 	browser *httpx.Browser
 	profile *profile
 	lastErr string
+
+	// pacing (docs/SOURCES.md "zlib": every call leaves from the server, one IP and one account)
+	paceMu    sync.Mutex
+	lastCall  time.Time
+	coolUntil time.Time
+	strikes   int // 429s in a row: each doubles the pause
+
+	lists   *srcutil.Memo[*model.SourcePage]   // explore sections, 30 min
+	details *srcutil.Memo[*model.SourceDetail] // book details, 6 h
+	results *srcutil.Memo[*model.SourcePage]   // searches, 10 min
 }
+
+const (
+	// callGap: Z-Library answers bursts with HTTP 429 (several lists and details at once from the 发现 page)
+	callGap = 1200 * time.Millisecond
+	// coolDown: after a 429 no call goes out for this long (or the site's Retry-After), so retries do not extend it;
+	// another 429 right after doubles it, up to coolMax (a longer block is not probed every minute)
+	coolDown = 60 * time.Second
+	coolMax  = 30 * time.Minute
+)
 
 type profile struct {
 	Today int
@@ -91,6 +110,8 @@ func New(d Deps) (*Source, error) {
 	}
 	st := srcutil.LoadSettings(context.Background(), d.Store, ID)
 	return &Source{d: d, settings: st, jar: jar,
+		lists: srcutil.NewMemo[*model.SourcePage](30*time.Minute, 64), details: srcutil.NewMemo[*model.SourceDetail](6*time.Hour, 500),
+		results: srcutil.NewMemo[*model.SourcePage](10*time.Minute, 200),
 		mirrors: srcutil.NewMirrors(d.Config.ZlibMirrors, defaultMirrors, st),
 		cdn:     httpx.Plain(d.Config, ID, 0)}, nil
 }
@@ -304,7 +325,36 @@ func isChallenge(status int, body []byte) bool {
 
 // call performs one eapi request against base and decodes the JSON answer into out. DiamWall's 307
 // cookie bootstrap (Location = same URL) is followed once.
+// pace waits for this call's turn (callGap after the previous one) or fails at once during a cool-down.
+func (s *Source) pace(ctx context.Context) error {
+	s.paceMu.Lock()
+	defer s.paceMu.Unlock()
+	if left := time.Until(s.coolUntil); left > 0 {
+		return rateLimited(left)
+	}
+	if wait := callGap - time.Since(s.lastCall); wait > 0 {
+		select {
+		case <-time.After(wait):
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	s.lastCall = time.Now()
+	return nil
+}
+
+func rateLimited(left time.Duration) error {
+	secs := int(left.Seconds() + 0.999)
+	if secs > 120 {
+		return model.Errorf(model.CodeRateLimited, "Z-Library 暂时限制了访问，请 %d 分钟后再试", (secs+59)/60).WithAction(model.ActionRetry, "重试")
+	}
+	return model.Errorf(model.CodeRateLimited, "Z-Library 请求太频繁，请 %d 秒后再试", secs).WithAction(model.ActionRetry, "重试")
+}
+
 func (s *Source) call(ctx context.Context, base, method, path string, form url.Values, out any) error {
+	if err := s.pace(ctx); err != nil {
+		return err
+	}
 	b, err := s.client()
 	if err != nil {
 		return err
@@ -339,11 +389,26 @@ func (s *Source) call(ctx context.Context, base, method, path string, form url.V
 			return err
 		}
 	}
+	if resp.Status == http.StatusTooManyRequests {
+		s.paceMu.Lock()
+		s.strikes++
+		cool := min(coolMax, coolDown<<min(s.strikes-1, 6))
+		if ra, err := strconv.Atoi(strings.TrimSpace(resp.Header.Get("Retry-After"))); err == nil && ra > 0 {
+			cool = max(cool, time.Duration(ra)*time.Second)
+		}
+		s.coolUntil = time.Now().Add(cool)
+		s.paceMu.Unlock()
+		s.d.Log.Warn("zlib rate limited, pausing", "path", path, "for", cool)
+		return rateLimited(cool)
+	}
 	if isChallenge(resp.Status, data) || resp.Status == http.StatusTemporaryRedirect {
 		s.setErr("Z-Library 防护拦截了请求")
 		return model.Errorf(model.CodeSourceVerification, "Z-Library 防护拦截了请求（HTTP %d），可在来源页“检测连接”或换镜像", resp.Status).
 			WithAction(model.ActionVerify, "检测连接").Wrap(fmt.Errorf("challenge: HTTP %d %s", resp.Status, httpx.Snippet(data)))
 	}
+	s.paceMu.Lock()
+	s.strikes = 0
+	s.paceMu.Unlock()
 	// The eapi answers application errors as HTTP 400 with {"success":0,"error":"…"}; decode those too.
 	isJSON := strings.Contains(resp.Header.Get("Content-Type"), "json") || len(data) > 0 && data[0] == '{'
 	if resp.Status != http.StatusOK && !(resp.Status == http.StatusBadRequest && isJSON) {
@@ -608,7 +673,33 @@ func splitAuthors(s string) []string {
 	return out
 }
 
+// Search, Detail and Explore answer from a short cache (srcutil.Memo); a copy goes out, since callers fill in
+// fields (sourceId, inLibrary) on what they get.
 func (s *Source) Search(ctx context.Context, q model.Query) (*model.SourcePage, error) {
+	key, _ := json.Marshal(q)
+	p, err := s.results.Do(string(key), func() (*model.SourcePage, error) { return s.search(ctx, q) })
+	return copyPage(p), err
+}
+
+func (s *Source) Detail(ctx context.Context, id string) (*model.SourceDetail, error) {
+	d, err := s.details.Do(id, func() (*model.SourceDetail, error) { return s.detail(ctx, id) })
+	if err != nil {
+		return nil, err
+	}
+	c := *d
+	return &c, nil
+}
+
+func copyPage(p *model.SourcePage) *model.SourcePage {
+	if p == nil {
+		return nil
+	}
+	c := *p
+	c.Items = append([]model.SourceItem(nil), p.Items...)
+	return &c
+}
+
+func (s *Source) search(ctx context.Context, q model.Query) (*model.SourcePage, error) {
 	if strings.TrimSpace(q.Q) == "" {
 		return nil, model.Errorf(model.CodeBadRequest, "请输入关键词")
 	}
@@ -642,7 +733,7 @@ func (s *Source) Search(ctx context.Context, q model.Query) (*model.SourcePage, 
 	return res, nil
 }
 
-func (s *Source) Detail(ctx context.Context, id string) (*model.SourceDetail, error) {
+func (s *Source) detail(ctx context.Context, id string) (*model.SourceDetail, error) {
 	bid, hash, ok := splitItemID(id)
 	if !ok {
 		return nil, srcutil.BadID()
@@ -699,6 +790,7 @@ func (s *Source) Fetch(ctx context.Context, id, variantID string) (*model.Downlo
 	if err := s.call(ctx, s.base(), http.MethodGet, "/eapi/book/"+bid+"/"+hash+"/file", nil, &out); err != nil {
 		return nil, s.fail("download link", err)
 	}
+	s.lists.Forget("downloaded|") // 下载记录 gains this book
 	if out.Success != 1 || out.File.DownloadLink == "" {
 		msg := out.message()
 		low := strings.ToLower(msg)
@@ -774,3 +866,87 @@ var (
 	_ model.Configurable   = (*Source)(nil)
 	_ model.Actioner       = (*Source)(nil)
 )
+
+// ---------- explore ----------
+
+// sections are the EAPI's own lists. most-popular answers for the site it is asked on: the zh. mirror gives the
+// Chinese site's list, the main domain the international one. recommended is personal (from the account's
+// downloads); downloaded is the account's download history (paged). /eapi/book/recently answers nothing.
+var sections = []struct{ id, title, path string }{
+	{"popular-zh", "中文热门", "/eapi/book/most-popular"},
+	{"popular", "外文热门", "/eapi/book/most-popular"},
+	{"recommended", "为你推荐", "/eapi/user/book/recommended"},
+	{"downloaded", "下载记录", "/eapi/user/book/downloaded"},
+}
+
+func (s *Source) Sections(ctx context.Context) ([]model.ExploreSection, error) {
+	out := make([]model.ExploreSection, 0, len(sections))
+	for _, x := range sections {
+		out = append(out, model.ExploreSection{ID: x.id, Title: x.title})
+	}
+	return out, nil
+}
+
+func (s *Source) Explore(ctx context.Context, sectionID string, page int) (*model.SourcePage, error) {
+	p, err := s.lists.Do(sectionID+"|"+strconv.Itoa(page), func() (*model.SourcePage, error) { return s.explore(ctx, sectionID, page) })
+	return copyPage(p), err
+}
+
+func (s *Source) explore(ctx context.Context, sectionID string, page int) (*model.SourcePage, error) {
+	path := ""
+	for _, x := range sections {
+		if x.id == sectionID {
+			path = x.path
+		}
+	}
+	if path == "" {
+		return nil, model.Errorf(model.CodeNotFound, "没有这个分区")
+	}
+	page = max(page, 1)
+	paged := sectionID == "downloaded"
+	if page > 1 && !paged {
+		return &model.SourcePage{Items: []model.SourceItem{}, Page: page}, nil
+	}
+	if err := s.ensureLogin(ctx); err != nil {
+		return nil, s.fail("login", err)
+	}
+	domain := strings.TrimPrefix(s.cookieDomain(), ".") // z-library.sk: the session cookies cover every subdomain
+	base := s.base()
+	switch sectionID {
+	case "popular-zh":
+		base = "https://zh." + domain
+	case "popular":
+		base = "https://" + domain
+	}
+	if paged {
+		path += "?" + url.Values{"page": {strconv.Itoa(page)}, "limit": {strconv.Itoa(pageSize)}}.Encode()
+	}
+	var out searchResp
+	if err := s.call(ctx, base, http.MethodGet, path, nil, &out); err != nil {
+		return nil, s.fail("explore", err)
+	}
+	if out.Success != 1 {
+		return nil, s.fail("explore", model.Errorf(model.CodeSourceError, "Z-Library 未能返回列表：%s", out.message()).WithAction(model.ActionRetry, "重试"))
+	}
+	res := s.pageFrom(out, page)
+	if !paged {
+		res.HasMore = false
+	}
+	res.Items = dedupe(res.Items)
+	return res, nil
+}
+
+// dedupe drops repeated books (the recommended list holds several uploads of one title by one author).
+func dedupe(items []model.SourceItem) []model.SourceItem {
+	seen := map[string]bool{}
+	out := items[:0]
+	for _, it := range items {
+		k := strings.ToLower(strings.Join(strings.Fields(it.Title), "")) + "\x00" + strings.ToLower(strings.Join(it.Authors, ","))
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		out = append(out, it)
+	}
+	return out
+}

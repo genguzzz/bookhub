@@ -2,6 +2,7 @@
 // opened in the browser, and PDF pages rendered by PDF.js (loaded lazily from ./pdf/, docs/READER.md §1).
 import type { OpenBook, TocItem } from "@shared/reader-protocol";
 import { authHeaders, loadBytes, ReaderError } from "../engine";
+import { openRemote, type FileLike } from "../remote";
 
 export interface LoadedPage {
   /** Object URL for <img>. */
@@ -39,9 +40,19 @@ class UrlPages implements PageSource {
     return this.sizes.get(i) ?? null;
   }
   async load(i: number) {
-    const res = await fetch(this.urls(i), { headers: authHeaders(this.auth), credentials: "include" });
-    if (!res.ok) throw new ReaderError("page_failed", `未能加载第 ${i + 1} 页（HTTP ${res.status}）`);
-    const p = await decode(await res.blob());
+    const url = this.urls(i);
+    let blob: Blob;
+    if (url.startsWith("file:")) {
+      // a page cached on the phone: fetch() does not read file: URLs in WKWebView (it reported "HTTP 0")
+      blob = await loadBytes(url).catch(() => {
+        throw new ReaderError("page_failed", `未能读取第 ${i + 1} 页的本机缓存`);
+      });
+    } else {
+      const res = await fetch(url, { headers: authHeaders(this.auth), credentials: "include" });
+      if (!res.ok) throw new ReaderError("page_failed", `未能加载第 ${i + 1} 页（HTTP ${res.status}）`);
+      blob = await res.blob();
+    }
+    const p = await decode(blob);
     this.sizes.set(i, { w: p.w, h: p.h });
     return p;
   }
@@ -57,7 +68,7 @@ class ArchivePages implements PageSource {
   private entries: { filename: string; getData: (w: unknown) => Promise<Blob> }[] = [];
   private BlobWriter: new () => unknown = Object;
   private sizes = new Map<number, { w: number; h: number }>();
-  constructor(private blob: Blob) {}
+  constructor(private blob: Blob | FileLike) {}
   async init() {
     const zip = await import("foliate/vendor/zip.js");
     zip.configure({ useWebWorkers: false });
@@ -204,7 +215,8 @@ export async function openPageSource(book: OpenBook, auth?: { header: string }):
     return new UrlPages((i) => sorted[i].url, sorted.length, auth);
   }
   if (book.url) {
-    return new ArchivePages(await loadBytes(book.url, auth)).init();
+    const src = /^(file|blob|data):/.test(book.url) ? await loadBytes(book.url, auth) : await openRemote(book.url, auth, `book.${book.format}`);
+    return new ArchivePages(src).init();
   }
   throw new ReaderError("bad_open", "没有页面列表");
 }

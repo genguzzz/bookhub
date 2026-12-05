@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+<id>book</id><title>紅樓夢</title>
+<entry>
+<id>urn:gutenberg:24264:2</id><title>紅樓夢</title><author><name>Cao, Xueqin</name></author>
+<link type="application/epub+zip" rel="http://opds-spec.org/acquisition" title="EPUB (no images)" href="/opds/download/1/epub"/>
+</entry>
+<entry>
+<id>urn:gutenberg:24264:3</id><title>紅樓夢</title><author><name>Cao, Xueqin</name></author>
+<link type="image/jpeg" rel="http://opds-spec.org/image" href="/opds/cover/24264.jpg"/>
+<link type="application/epub+zip" rel="http://opds-spec.org/acquisition" title="EPUB (with images)" href="/opds/download/1/epub-images"/>
+</entry>
+</feed>

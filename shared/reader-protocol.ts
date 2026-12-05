@@ -22,6 +22,16 @@ export interface ComicSettings {
   turnMode: "curl" | "slide" | "none";
   preload: number;
   webtoonGap: number;
+  /** Tap zones (docs/READER.md §5 "Comic taps"): l = L-shape, lr = left/right thirds, kindle = left edge back,
+   * off = taps only toggle the menu. */
+  tapLayout: "l" | "lr" | "kindle" | "off";
+  /** Swap the back / forward zones. */
+  tapInvert: boolean;
+  /** Behind the pages: the theme's page colour or a fixed one. */
+  background: "theme" | "black" | "gray" | "white";
+  /** Page number pill while the menu is hidden. */
+  pageNumber: boolean;
+  doubleTapZoom: boolean;
 }
 
 export interface ReaderSettings {
@@ -67,7 +77,8 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   brightness: null,
   keepAwake: true,
   footer: { page: true, progress: true, clock: true, chapter: true },
-  comic: { mode: "single", direction: "ltr", fit: "screen", coverAlone: true, turnMode: "slide", preload: 3, webtoonGap: 0 },
+  comic: { mode: "single", direction: "ltr", fit: "screen", coverAlone: true, turnMode: "slide", preload: 3, webtoonGap: 0,
+    tapLayout: "l", tapInvert: false, background: "theme", pageNumber: true, doubleTapZoom: true },
 };
 
 // ---- message payloads ----
@@ -103,6 +114,8 @@ export interface OpenTiming {
   parseMs?: number; // container: zip, OPF, TOC
   layoutMs?: number; // first section laid out
   bytes?: number;
+  rangeRequests?: number; // a large server file read in ranges: requests and bytes read before the first page
+  rangeBytes?: number;
 }
 export type HapticStyle = "light" | "medium" | "selection" | "success" | "warning";
 

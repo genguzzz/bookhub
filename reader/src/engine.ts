@@ -39,7 +39,6 @@ export interface EngineEvents {
   selection(s: SelectionInfo | null): void;
   annotationTap(id: number, rect: DOMRect | null): void;
   link(url: string): void;
-  haptic(style: "light" | "selection"): void;
   error(code: string, message: string): void;
   cover(dataUrl: string): void;
   /** The user zoomed (comics): the UI hides itself. */
@@ -77,6 +76,8 @@ export interface Engine {
   bookmarksHere(list: Annotation[]): Annotation[];
   clearSelection?(): void;
   resize?(): void;
+  /** Comics: a small image of page i (object URL) for the page grid. */
+  thumbnail?(i: number): Promise<string>;
   /** Set by open(): where the time went. */
   timing?: OpenTiming | null;
   destroy(): void;

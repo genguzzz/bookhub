@@ -32,7 +32,8 @@ Use placeholders (`books.example.com`, `com.example.bookhub`) in code and docs.
 ## UI rules (web, app, reader)
 
 Simplified Chinese, plain wording (正在… / 已… / 未能…), no emoji or exclamation marks. Actions at the top of a screen,
-never duplicated below. Every tap gets pressed feedback (+ haptics in the app); results via toast; destructive actions
+never duplicated below. Every tap gets pressed feedback (no haptic: the owner wants haptics only for long-press menus,
+bookmark/highlight added and errors); results via toast; destructive actions
 via confirm; skeletons while loading; smooth transitions (fade/slide/shared element); day/night themes (system + manual).
 
 ## Ownership (parallel builders)

@@ -273,7 +273,7 @@ func (s *Server) fillInLibrary(r *http.Request, items []model.SourceItem) {
 }
 
 func (s *Server) sourceSearch(r *http.Request) (any, error) {
-	src, _, err := s.source(r)
+	_, info, err := s.source(r)
 	if err != nil {
 		return nil, err
 	}
@@ -286,7 +286,8 @@ func (s *Server) sourceSearch(r *http.Request) (any, error) {
 			q.Filters[k] = v
 		}
 	}
-	res, err := src.Search(r.Context(), q)
+	// through the registry: it stamps sourceId on every item and routes covers through the cover proxy
+	res, err := s.Sources.Search(r.Context(), info.ID, q)
 	if err != nil {
 		return nil, sourceErr(err)
 	}
@@ -315,11 +316,10 @@ func (s *Server) sourceExplore(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	ex, ok := src.(model.Explorer)
-	if !ok {
+	if _, ok := src.(model.Explorer); !ok {
 		return nil, model.Errorf(model.CodeBadRequest, "来源「%s」没有发现页", info.Name)
 	}
-	res, err := ex.Explore(r.Context(), chi.URLParam(r, "sectionId"), max(1, qInt(r, "page", 1)))
+	res, err := s.Sources.Explore(r.Context(), info.ID, chi.URLParam(r, "sectionId"), max(1, qInt(r, "page", 1)))
 	if err != nil {
 		return nil, sourceErr(err)
 	}
@@ -328,11 +328,11 @@ func (s *Server) sourceExplore(r *http.Request) (any, error) {
 }
 
 func (s *Server) sourceItem(r *http.Request) (any, error) {
-	src, info, err := s.source(r)
+	_, info, err := s.source(r)
 	if err != nil {
 		return nil, err
 	}
-	d, err := src.Detail(r.Context(), chi.URLParam(r, "itemId"))
+	d, err := s.Sources.Detail(r.Context(), info.ID, chi.URLParam(r, "itemId"))
 	if err != nil {
 		return nil, sourceErr(err)
 	}
@@ -401,17 +401,13 @@ func (s *Server) sourcePage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) sourceCover(w http.ResponseWriter, r *http.Request) {
-	src, info, err := s.source(r)
+	_, info, err := s.source(r)
 	if err != nil {
 		writeError(w, r, err)
 		return
 	}
-	cf, ok := src.(model.CoverFetcher)
-	if !ok {
-		writeError(w, r, model.Errorf(model.CodeNotFound, "来源「%s」不提供封面代理", info.Name))
-		return
-	}
-	body, ct, err := cf.FetchCover(r.Context(), r.URL.Query().Get("ref"))
+	// the registry checks the signed ref and passes the source the cover URL it signed
+	body, ct, err := s.Sources.FetchCover(r.Context(), info.ID, r.URL.Query().Get("ref"))
 	if err != nil {
 		writeError(w, r, sourceErr(err))
 		return
@@ -420,25 +416,16 @@ func (s *Server) sourceCover(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) sourceSettingsPut(r *http.Request) (any, error) {
-	id := chi.URLParam(r, "id")
-	src, ok := s.Sources.Get(id)
-	if !ok {
-		return nil, model.Errorf(model.CodeNotFound, "没有这个来源：%s", id)
-	}
-	c, ok := src.(model.Configurable)
-	if !ok {
-		return nil, model.Errorf(model.CodeBadRequest, "这个来源没有设置项")
-	}
 	var in struct {
 		Values map[string]*string `json:"values"`
 	}
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	if err := c.ApplySettings(in.Values); err != nil {
+	info, err := s.Sources.ApplySettings(r.Context(), chi.URLParam(r, "id"), in.Values)
+	if err != nil {
 		return nil, sourceErr(err)
 	}
-	info, _ := s.Sources.Info(r.Context(), id)
 	return info, nil
 }
 
@@ -458,18 +445,9 @@ func (s *Server) sourceEnabled(r *http.Request) (any, error) {
 }
 
 func (s *Server) sourceAction(r *http.Request) (any, error) {
-	id := chi.URLParam(r, "id")
-	src, ok := s.Sources.Get(id)
-	if !ok {
-		return nil, model.Errorf(model.CodeNotFound, "没有这个来源：%s", id)
-	}
-	a, ok := src.(model.Actioner)
-	if !ok {
-		return nil, model.Errorf(model.CodeBadRequest, "这个来源没有可执行的操作")
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 	defer cancel()
-	st, err := a.RunAction(ctx, chi.URLParam(r, "actionId"))
+	st, err := s.Sources.RunAction(ctx, chi.URLParam(r, "id"), chi.URLParam(r, "actionId"))
 	if err != nil {
 		return nil, sourceErr(err)
 	}

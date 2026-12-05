@@ -1,8 +1,8 @@
-// Shared UI primitives (patterns from mediahub-oss/app/src/components/ui.tsx). Every tap: haptic +
-// pressed animation; results: toast()/toastError(); destructive actions: confirm(); loading: Skeleton.
+// Shared UI primitives. Every tap: pressed animation (no haptic: haptics are kept for long-press menus and
+// errors); results: toast()/toastError(); destructive actions: confirm(); loading: Skeleton.
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
-  ActivityIndicator, Alert, Animated, Easing, Modal, PanResponder, Platform, Pressable, RefreshControl, ScrollView, Text, View,
+  ActivityIndicator, Alert, Animated, Easing, Modal, PanResponder, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View,
   type RefreshControlProps, type StyleProp, type TextProps, type TextStyle, type ViewStyle,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -10,18 +10,12 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import * as Clipboard from "expo-clipboard";
-import { colors, radius, shadow } from "@/lib/theme";
+import { colors, fonts, radius, scheme, shadow } from "@/lib/theme";
 import type { ErrorAction, TaskStep } from "@/lib/api";
 
 const native = Platform.OS !== "web";
-export const tap = () => {
-  if (native) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-};
-export const tapMedium = () => {
+export const longPressHaptic = () => {
   if (native) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-};
-export const tapSelect = () => {
-  if (native) void Haptics.selectionAsync();
 };
 export type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -43,11 +37,11 @@ export function FadeIn({ children, delay = 0, style }: { children: ReactNode; de
   return <Animated.View style={[{ opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }, style]}>{children}</Animated.View>;
 }
 
-// Pressable that scales down a little while pressed (spring back), with a light haptic. Layout styles
-// (flex, width, margins) apply to the pressable itself.
+// Pressable that scales down a little while pressed (spring back). Layout styles (flex, width, margins) apply
+// to the pressable itself.
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-export function Press({ children, onPress, onLongPress, style, disabled, scale = 0.96, label, haptic = true }: {
-  children: ReactNode; onPress?: () => void; onLongPress?: () => void; style?: StyleProp<ViewStyle>; disabled?: boolean; scale?: number; label?: string; haptic?: boolean;
+export function Press({ children, onPress, onLongPress, style, disabled, scale = 0.97, label }: {
+  children: ReactNode; onPress?: () => void; onLongPress?: () => void; style?: StyleProp<ViewStyle>; disabled?: boolean; scale?: number; label?: string;
 }) {
   const [s] = useState(() => new Animated.Value(1));
   const to = (v: number) => Animated.spring(s, { toValue: v, useNativeDriver: native, speed: 40, bounciness: 6 }).start();
@@ -58,8 +52,8 @@ export function Press({ children, onPress, onLongPress, style, disabled, scale =
       disabled={disabled}
       onPressIn={() => to(scale)}
       onPressOut={() => to(1)}
-      onPress={onPress ? () => { if (haptic) tap(); onPress(); } : undefined}
-      onLongPress={onLongPress ? () => { tapMedium(); onLongPress(); } : undefined}
+      onPress={onPress}
+      onLongPress={onLongPress ? () => { longPressHaptic(); onLongPress(); } : undefined}
       delayLongPress={350}
       style={[style, { transform: [{ scale: s }] }, disabled && { opacity: 0.45 }]}
     >
@@ -74,7 +68,7 @@ export function TopBar({ title, right, transparent }: { title?: string; right?: 
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingBottom: 10, paddingTop: insets.top + 6, backgroundColor: transparent ? "transparent" : colors.bg, zIndex: 5 }}>
-      <Pressable hitSlop={12} accessibilityLabel="返回" onPress={() => { tap(); if (router.canGoBack()) router.back(); else router.replace("/"); }} style={({ pressed }) => ({ width: 72, opacity: pressed ? 0.6 : 1 })}>
+      <Pressable hitSlop={12} accessibilityLabel="返回" onPress={() => { if (router.canGoBack()) router.back(); else router.replace("/"); }} style={({ pressed }) => ({ width: 72, opacity: pressed ? 0.6 : 1 })}>
         <View style={transparent ? { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.backdrop, alignItems: "center", justifyContent: "center" } : undefined}>
           <Ionicons name="chevron-back" size={transparent ? 22 : 26} color={transparent ? "#fff" : colors.text} />
         </View>
@@ -102,26 +96,26 @@ export function TabHeader({ title, right, sub }: { title: string; right?: ReactN
 
 export function IconButton({ name, onPress, size = 22, color, label, disabled }: { name: IconName; onPress: () => void; size?: number; color?: string; label?: string; disabled?: boolean }) {
   return (
-    <Pressable hitSlop={10} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} onPress={() => { tap(); onPress(); }} style={({ pressed }) => ({ opacity: disabled ? 0.35 : pressed ? 0.55 : 1, transform: [{ scale: pressed ? 0.9 : 1 }] })}>
+    <Pressable hitSlop={10} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} onPress={() => { onPress(); }} style={({ pressed }) => ({ opacity: disabled ? 0.35 : pressed ? 0.55 : 1, transform: [{ scale: pressed ? 0.9 : 1 }] })}>
       <Ionicons name={name} size={size} color={color ?? colors.text} />
     </Pressable>
   );
 }
 
 export function Card({ children, style, onPress, onLongPress, muted }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; onLongPress?: () => void; muted?: boolean }) {
-  const base: ViewStyle = { backgroundColor: muted ? colors.cardMuted : colors.card, borderRadius: radius.md, padding: 14, borderWidth: 1, borderColor: colors.border, ...shadow() };
+  const base: ViewStyle = { backgroundColor: muted ? colors.cardMuted : colors.card, borderRadius: radius.md, padding: 14 };
   if (!onPress && !onLongPress) return <View style={[base, style]}>{children}</View>;
   return <Press onPress={onPress} onLongPress={onLongPress} scale={0.98} style={[base, style]}>{children}</Press>;
 }
 
 export function SectionTitle({ title, right, style, onPress }: { title: string; right?: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void }) {
-  const t = <Text style={{ fontSize: 17, fontWeight: "700", color: colors.text }}>{title}</Text>;
+  const t = <Text style={{ fontFamily: fonts.display, fontSize: 22, fontWeight: "700", color: colors.text }}>{title}</Text>;
   return (
-    <View style={[{ flexDirection: "row", alignItems: "center", marginTop: 22, marginBottom: 10 }, style]}>
+    <View style={[{ flexDirection: "row", alignItems: "center", marginTop: 28, marginBottom: 12 }, style]}>
       {onPress ? (
-        <Pressable onPress={() => { tap(); onPress(); }} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 2, opacity: pressed ? 0.6 : 1 })}>
+        <Pressable onPress={() => { onPress(); }} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 2, opacity: pressed ? 0.6 : 1 })}>
           {t}
-          <Ionicons name="chevron-forward" size={17} color={colors.textFaint} />
+          <Ionicons name="chevron-forward" size={19} color={colors.textFaint} />
         </Pressable>
       ) : t}
       <View style={{ flex: 1 }} />
@@ -142,7 +136,7 @@ export function PillButton({ label, icon, onPress, variant = "primary", loading,
       label={label}
       style={[
         { height: small ? 36 : 48, borderRadius: radius.pill, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, paddingHorizontal: small ? 14 : 22, backgroundColor: bg },
-        (variant === "ghost" || variant === "soft") && { borderWidth: 1, borderColor: colors.border },
+        variant === "ghost" && { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
         style,
       ]}
     >
@@ -156,12 +150,12 @@ export function Chip({ label, active, onPress, count, icon }: { label: string; a
   return (
     <Pressable
       disabled={!onPress}
-      onPress={() => { tapSelect(); onPress?.(); }}
-      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 12, height: 32, borderRadius: 16, backgroundColor: active ? colors.primary : colors.cardMuted, borderWidth: 1, borderColor: active ? colors.primary : colors.border, opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.96 : 1 }] })}
+      onPress={() => { onPress?.(); }}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 14, height: 32, borderRadius: 16, backgroundColor: active ? colors.text : colors.card, opacity: pressed ? 0.75 : 1 })}
     >
-      {icon ? <Ionicons name={icon} size={13} color={active ? colors.onPrimary : colors.textSoft} /> : null}
-      <Text style={{ fontSize: 13, fontWeight: "600", color: active ? colors.onPrimary : colors.text }} numberOfLines={1}>{label}</Text>
-      {count !== undefined ? <Text style={{ fontSize: 12, color: active ? colors.onPrimary : colors.textFaint }}>{count}</Text> : null}
+      {icon ? <Ionicons name={icon} size={13} color={active ? colors.bg : colors.textSoft} /> : null}
+      <Text style={{ fontSize: 14, fontWeight: active ? "600" : "500", color: active ? colors.bg : colors.text }} numberOfLines={1}>{label}</Text>
+      {count !== undefined ? <Text style={{ fontSize: 12, color: active ? colors.bg : colors.textFaint }}>{count}</Text> : null}
     </Pressable>
   );
 }
@@ -184,11 +178,11 @@ export function Segmented<T extends string>({ value, options, onChange, style }:
   }, [idx, x]);
   const seg = w ? (w - 6) / options.length : 0;
   return (
-    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={[{ flexDirection: "row", backgroundColor: colors.cardMuted, borderRadius: 12, padding: 3, borderWidth: 1, borderColor: colors.border }, style]}>
-      {seg ? <Animated.View style={{ position: "absolute", top: 3, left: 3, width: seg, height: 32, borderRadius: 9, backgroundColor: colors.card, ...shadow(), transform: [{ translateX: Animated.multiply(x, seg) }] }} /> : null}
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={[{ flexDirection: "row", backgroundColor: colors.card, borderRadius: 10, padding: 3 }, style]}>
+      {seg ? <Animated.View style={{ position: "absolute", top: 3, left: 3, width: seg, height: 30, borderRadius: 8, backgroundColor: scheme === "dark" ? "#636366" : "#FFFFFF", ...shadow(), transform: [{ translateX: Animated.multiply(x, seg) }] }} /> : null}
       {options.map((o) => (
-        <Pressable key={o.value} accessibilityRole="tab" accessibilityState={{ selected: value === o.value }} onPress={() => { if (o.value !== value) { tapSelect(); onChange(o.value); } }} style={{ flex: 1, height: 32, alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ fontSize: 14, fontWeight: value === o.value ? "700" : "500", color: value === o.value ? colors.text : colors.textSoft }}>{o.label}</Text>
+        <Pressable key={o.value} accessibilityRole="tab" accessibilityState={{ selected: value === o.value }} onPress={() => { if (o.value !== value) { onChange(o.value); } }} style={{ flex: 1, height: 30, alignItems: "center", justifyContent: "center" }}>
+          <Text style={{ fontSize: 13, fontWeight: value === o.value ? "600" : "500", color: colors.text }}>{o.label}</Text>
         </Pressable>
       ))}
     </View>
@@ -263,14 +257,99 @@ export function EmptyState({ icon = "file-tray-outline", text, action }: { icon?
   );
 }
 
-// Error with the action the server named (API.md errors): 重试 / 重新验证 / 去登录 / 打开设置 / 打开任务.
-export function ErrorBox({ text, onRetry, action, onAction, style }: { text: string; onRetry?: () => void; action?: ErrorAction; onAction?: (a: ErrorAction) => void; style?: StyleProp<ViewStyle> }) {
-  const btn = action && onAction ? { label: action.label, run: () => onAction(action) } : onRetry ? { label: "重试", run: onRetry } : null;
+// ---------- errors ----------
+// ErrorState fills a screen that has nothing else to show; ErrorBox sits inside a page (a shelf, a list that already
+// has a header). Both name what happened (rate limit, network, login, not found) from the error code or, failing
+// that, the server's Chinese message, and offer the action the server named (API.md errors: 重试 / 重新验证 / 去登录 /
+// 打开设置 / 打开任务). A message that says how long to wait (「请 60 秒后再试」) counts down on the button.
+
+type ErrKind = "rate" | "network" | "login" | "notFound" | "generic";
+
+const ERR_LOOK: Record<ErrKind, { icon: IconName; title: string; tint: () => string }> = {
+  rate: { icon: "hourglass-outline", title: "请求太频繁", tint: () => colors.warning },
+  network: { icon: "cloud-offline-outline", title: "连接失败", tint: () => colors.textSoft },
+  login: { icon: "lock-closed-outline", title: "需要登录", tint: () => colors.primary },
+  notFound: { icon: "search-outline", title: "没有找到", tint: () => colors.textSoft },
+  generic: { icon: "alert-circle-outline", title: "出了点问题", tint: () => colors.danger },
+};
+
+function errKind(code: string | undefined, text: string): ErrKind {
+  if (code === "rate_limited" || /频繁|429/.test(text)) return "rate";
+  if (code === "unauthorized" || code === "source_needs_login" || /登录/.test(text)) return "login";
+  if (code === "not_found" || /找不到|未找到|不存在|没有这/.test(text)) return "notFound";
+  if (/网络|连接|超时|timed? ?out|network|offline/i.test(text)) return "network";
+  return "generic";
+}
+
+const waitLabel = (s: number) => (s > 120 ? `${Math.ceil(s / 60)} 分钟` : `${s} 秒`);
+
+/** Seconds a message asks to wait (「请 60 秒后再试」), counting down. */
+function useWait(text: string) {
+  const secs = (t: string) => {
+    const m = /(\d+)\s*(秒|分钟)/.exec(t);
+    return m ? Number(m[1]) * (m[2] === "分钟" ? 60 : 1) : 0;
+  };
+  const [left, setLeft] = useState(() => secs(text));
+  const [seen, setSeen] = useState(text);
+  if (seen !== text) { // a new message restarts the count (adjusted during render)
+    setSeen(text);
+    setLeft(secs(text));
+  }
+  useEffect(() => {
+    if (left <= 0) return;
+    const t = setTimeout(() => setLeft((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [left]);
+  return left;
+}
+
+type ErrProps = { text: string; code?: string; onRetry?: () => void; action?: ErrorAction; onAction?: (a: ErrorAction) => void; style?: StyleProp<ViewStyle> };
+
+function errButton({ onRetry, action, onAction }: ErrProps) {
+  return action && onAction ? { label: action.label, run: () => onAction(action) } : onRetry ? { label: "重试", run: onRetry } : null;
+}
+
+/** A whole screen that failed: icon, what happened, the server's message, 重试 (and 返回 on pushed screens). */
+export function ErrorState(p: ErrProps & { back?: boolean }) {
+  const router = useRouter();
+  const kind = errKind(p.code, p.text);
+  const look = ERR_LOOK[kind];
+  const wait = useWait(p.text);
+  // something that is not there will not be there on a retry either
+  const btn = kind === "notFound" && p.back && router.canGoBack() ? null : errButton(p);
+  const tint = look.tint();
   return (
-    <View style={[{ margin: 16, padding: 14, borderRadius: radius.md, backgroundColor: colors.danger + "18", borderWidth: 1, borderColor: colors.danger + "44", flexDirection: "row", alignItems: "center", gap: 10 }, style]}>
-      <Ionicons name="alert-circle" size={20} color={colors.danger} />
-      <Text style={{ flex: 1, color: colors.text, fontSize: 14, lineHeight: 20 }}>{text}</Text>
-      {btn ? <Pressable hitSlop={8} onPress={() => { tap(); btn.run(); }}><Text style={{ color: colors.primary, fontWeight: "700" }}>{btn.label}</Text></Pressable> : null}
+    <FadeIn style={[{ alignItems: "center", paddingTop: 72, paddingBottom: 40, paddingHorizontal: 36, gap: 10 }, p.style]}>
+      <View style={{ width: 76, height: 76, borderRadius: 38, alignItems: "center", justifyContent: "center", backgroundColor: tint + "1F", marginBottom: 6 }}>
+        <Ionicons name={look.icon} size={36} color={tint} />
+      </View>
+      <Text style={{ fontFamily: fonts.display, fontSize: 21, fontWeight: "700", color: colors.text, textAlign: "center" }}>{look.title}</Text>
+      <Text style={{ fontSize: 15, lineHeight: 22, color: colors.textSoft, textAlign: "center", maxWidth: 320 }} selectable>{p.text}</Text>
+      <View style={{ flexDirection: "row", gap: 10, marginTop: 14 }}>
+        {btn ? <PillButton icon={wait > 0 ? "time-outline" : "refresh"} label={wait > 0 ? `${waitLabel(wait)}后可重试` : btn.label} disabled={wait > 0} onPress={btn.run} style={{ minWidth: 132 }} /> : null}
+        {p.back && router.canGoBack() ? <PillButton variant="soft" label="返回" onPress={() => router.back()} /> : null}
+      </View>
+    </FadeIn>
+  );
+}
+
+/** A part of a page that failed (a shelf, a list under a header): a card with the same look, smaller. */
+export function ErrorBox(p: ErrProps) {
+  const kind = errKind(p.code, p.text);
+  const look = ERR_LOOK[kind];
+  const wait = useWait(p.text);
+  const btn = errButton(p);
+  const tint = look.tint();
+  return (
+    <View style={[{ margin: 16, padding: 14, borderRadius: radius.md, backgroundColor: colors.card, flexDirection: "row", alignItems: "center", gap: 12 }, p.style]}>
+      <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: tint + "1F" }}>
+        <Ionicons name={look.icon} size={19} color={tint} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ fontSize: 15, fontWeight: "600", color: colors.text }}>{look.title}</Text>
+        <Text style={{ fontSize: 13, lineHeight: 18, color: colors.textSoft }} numberOfLines={3}>{p.text}</Text>
+      </View>
+      {btn ? <PillButton small variant="soft" label={wait > 0 ? waitLabel(wait) : btn.label} disabled={wait > 0} onPress={btn.run} /> : null}
     </View>
   );
 }
@@ -295,7 +374,7 @@ export function Loading({ text }: { text?: string }) {
 export function CopyText({ copy, label, children, ...rest }: TextProps & { copy?: string; label?: string; children?: ReactNode }) {
   const text = copy ?? (typeof children === "string" || typeof children === "number" ? String(children) : "");
   return (
-    <Text {...rest} onLongPress={text ? () => { tapMedium(); void Clipboard.setStringAsync(text); toast(`已复制${label ?? ""}`, text.length > 80 ? `${text.slice(0, 80)}…` : text); } : undefined}>
+    <Text {...rest} onLongPress={text ? () => { longPressHaptic(); void Clipboard.setStringAsync(text); toast(`已复制${label ?? ""}`, text.length > 80 ? `${text.slice(0, 80)}…` : text); } : undefined}>
       {children}
     </Text>
   );
@@ -309,28 +388,30 @@ export function Row({ label, value, onPress }: { label: string; value?: string |
       {onPress ? <Ionicons name="chevron-forward" size={16} color={colors.textFaint} /> : null}
     </View>
   );
-  return onPress ? <Pressable onPress={() => { tap(); onPress(); }} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>{body}</Pressable> : body;
+  return onPress ? <Pressable onPress={() => { onPress(); }} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>{body}</Pressable> : body;
 }
 
 // Settings-style list row: icon, title, optional detail and chevron or right element.
 export function ListItem({ icon, title, detail, onPress, right, danger, last }: { icon?: IconName; title: string; detail?: string | null; onPress?: () => void; right?: ReactNode; danger?: boolean; last?: boolean }) {
   const content = (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 13, paddingHorizontal: 14, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.border }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16 }}>
       {icon ? <Ionicons name={icon} size={20} color={danger ? colors.danger : colors.primary} /> : null}
-      <Text style={{ flex: 1, fontSize: 15, color: danger ? colors.danger : colors.text }} numberOfLines={1}>{title}</Text>
-      {detail ? <Text style={{ fontSize: 14, color: colors.textFaint, maxWidth: "55%" }} numberOfLines={1}>{detail}</Text> : null}
-      {right ?? (onPress ? <Ionicons name="chevron-forward" size={16} color={colors.textFaint} /> : null)}
+      <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minHeight: 46, paddingRight: 14, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: colors.border }}>
+        <Text style={{ flex: 1, fontSize: 16, color: danger ? colors.danger : colors.text }} numberOfLines={1}>{title}</Text>
+        {detail ? <Text style={{ fontSize: 15, color: colors.textSoft, maxWidth: "55%" }} numberOfLines={1}>{detail}</Text> : null}
+        {right ?? (onPress ? <Ionicons name="chevron-forward" size={16} color={colors.textFaint} /> : null)}
+      </View>
     </View>
   );
   if (!onPress) return content;
-  return <Pressable onPress={() => { tap(); onPress(); }} style={({ pressed }) => ({ backgroundColor: pressed ? colors.cardMuted : "transparent" })}>{content}</Pressable>;
+  return <Pressable onPress={() => { onPress(); }} style={({ pressed }) => ({ backgroundColor: pressed ? colors.cardMuted : "transparent" })}>{content}</Pressable>;
 }
 
 export function Group({ title, children, style }: { title?: string; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[{ marginTop: 18 }, style]}>
-      {title ? <Text style={[styles.faint, { marginLeft: 6, marginBottom: 6 }]}>{title}</Text> : null}
-      <View style={{ backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, overflow: "hidden" }}>{children}</View>
+    <View style={[{ marginTop: 24 }, style]}>
+      {title ? <Text style={{ fontSize: 13, color: colors.textSoft, marginLeft: 16, marginBottom: 7 }}>{title}</Text> : null}
+      <View style={{ backgroundColor: colors.card, borderRadius: radius.md, overflow: "hidden" }}>{children}</View>
     </View>
   );
 }
@@ -346,7 +427,6 @@ function sheetPan(dy: Animated.Value, box: { current: { atTop: boolean; close: (
     onPanResponderMove: (_e, g) => dy.setValue(Math.max(0, g.dy)),
     onPanResponderRelease: (_e, g) => {
       if (g.dy > 100 || g.vy > 0.8) {
-        tap();
         Animated.timing(dy, { toValue: 900, duration: 180, useNativeDriver: native }).start(() => box.current.close());
       } else {
         Animated.spring(dy, { toValue: 0, useNativeDriver: native, damping: 20, stiffness: 260 }).start();
@@ -376,7 +456,7 @@ export function Sheet({ visible, onClose, title, children, scroll, footer, right
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={{ flex: 1, backgroundColor: colors.backdrop }} onPress={onClose} accessibilityLabel="关闭" />
-      <Animated.View {...pan.panHandlers} style={{ maxHeight: "86%", backgroundColor: colors.sheet, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 18, paddingTop: 10, paddingBottom: insets.bottom + 14, borderTopWidth: 1, borderColor: colors.border, transform: [{ translateY: dy }] }}>
+      <Animated.View {...pan.panHandlers} style={{ maxHeight: "86%", backgroundColor: colors.sheet, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 18, paddingTop: 10, paddingBottom: insets.bottom + 14, transform: [{ translateY: dy }] }}>
         <View {...grab.panHandlers} style={{ marginHorizontal: -18, paddingHorizontal: 18, paddingBottom: 2 }}>
           <View style={{ alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border, marginBottom: 12 }} />
           {title || right ? (
@@ -417,7 +497,7 @@ const setToast = (t: ToastMsg | null) => { toastState = t; toastListeners.forEac
 export function toast(title: string, body?: string, action?: ToastAction | ToastAction[], error = false) {
   const actions = action ? (Array.isArray(action) ? action : [action]) : [];
   setToast({ id: Date.now(), title, body, actions, error });
-  if (native) void Haptics.notificationAsync(error ? Haptics.NotificationFeedbackType.Error : Haptics.NotificationFeedbackType.Success);
+  if (native && error) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => setToast(null), actions.length || error ? 6000 : 3200);
 }
@@ -431,7 +511,7 @@ export function ToastHost() {
   if (!msg) return null;
   return (
     <Animated.View pointerEvents="box-none" accessibilityLiveRegion="polite" style={{ position: "absolute", left: 14, right: 14, bottom: insets.bottom + 70, zIndex: 300, opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }] }}>
-      <View testID="toast" style={{ flexDirection: "row", alignItems: "flex-start", gap: 12, backgroundColor: colors.sheet, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: msg.error ? colors.danger + "66" : colors.border, ...shadow() }}>
+      <View testID="toast" style={{ flexDirection: "row", alignItems: "flex-start", gap: 12, backgroundColor: colors.sheet, borderRadius: 16, padding: 14, ...shadow() }}>
         <Ionicons name={msg.error ? "alert-circle" : "checkmark-circle"} size={22} color={msg.error ? colors.danger : colors.success} />
         <View style={{ flex: 1 }}>
           <Text style={{ color: colors.text, fontWeight: "700", fontSize: 15 }} numberOfLines={2}>{msg.title}</Text>
@@ -439,7 +519,7 @@ export function ToastHost() {
           {msg.actions.length ? (
             <View style={{ flexDirection: "row", gap: 16, marginTop: 8 }}>
               {msg.actions.map((a) => (
-                <Pressable key={a.label} hitSlop={8} onPress={() => { tap(); setToast(null); a.onPress(); }}>
+                <Pressable key={a.label} hitSlop={8} onPress={() => { setToast(null); a.onPress(); }}>
                   <Text style={{ color: colors.primary, fontWeight: "700", fontSize: 14 }}>{a.label}</Text>
                 </Pressable>
               ))}
@@ -454,11 +534,11 @@ export function ToastHost() {
 
 // Theme-aware text styles (getters, so they always read the active palette).
 export const styles = {
-  get h1(): TextStyle { return { fontSize: 28, fontWeight: "800", color: colors.text, letterSpacing: 0.2 }; },
-  get h2(): TextStyle { return { fontSize: 22, fontWeight: "700", color: colors.text }; },
+  get h1(): TextStyle { return { fontFamily: fonts.display, fontSize: 34, fontWeight: "700", color: colors.text }; },
+  get h2(): TextStyle { return { fontFamily: fonts.display, fontSize: 24, fontWeight: "700", color: colors.text, lineHeight: 30 }; },
   get title(): TextStyle { return { fontSize: 15, fontWeight: "600", color: colors.text }; },
-  get body(): TextStyle { return { fontSize: 14, lineHeight: 21, color: colors.textSoft }; },
-  get faint(): TextStyle { return { fontSize: 12, color: colors.textFaint }; },
+  get body(): TextStyle { return { fontSize: 15, lineHeight: 22, color: colors.textSoft }; },
+  get faint(): TextStyle { return { fontSize: 13, color: colors.textSoft }; },
 };
 
 // Pull-to-refresh that only spins for the user's own pull.

@@ -23,6 +23,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/net/html"
@@ -55,7 +56,13 @@ type Source struct {
 	mirrors *srcutil.Mirrors
 	client  *http.Client
 	img     *http.Client
+
+	homeMu sync.Mutex
+	home   []HomeSection // the front page's sections (explore), kept for homeTTL
+	homeAt time.Time
 }
+
+const homeTTL = 10 * time.Minute
 
 func New(d Deps) *Source {
 	st := srcutil.LoadSettings(context.Background(), d.Store, ID)
@@ -201,6 +208,86 @@ func splitAuthors(s string) []string {
 		}
 	}
 	return out
+}
+
+// ---------- explore: the front page's sections ----------
+
+type HomeSection struct {
+	Title string
+	Items []model.SourceItem
+}
+
+var homeTitleRE = regexp.MustCompile(`<h2 class="catalog-title">\s*([^<]+?)\s*</h2>`)
+
+// ParseHome splits the front page at its section titles (熱門漫畫, 推薦國漫, …, 最近更新) and parses each part's cards.
+func ParseHome(b []byte, base string) ([]HomeSection, error) {
+	ms := homeTitleRE.FindAllSubmatchIndex(b, -1)
+	out := []HomeSection{}
+	for i, m := range ms {
+		end := len(b)
+		if i+1 < len(ms) {
+			end = ms[i+1][0]
+		}
+		items, err := ParseSearch(b[m[1]:end], base)
+		if err != nil {
+			return nil, err
+		}
+		if len(items) > 0 {
+			out = append(out, HomeSection{Title: string(b[m[2]:m[3]]), Items: items})
+		}
+	}
+	if len(out) == 0 {
+		return nil, model.Errorf(model.CodeSourceError, "未能识别包子漫画的首页")
+	}
+	return out, nil
+}
+
+func (s *Source) homeSections(ctx context.Context) ([]HomeSection, error) {
+	s.homeMu.Lock()
+	defer s.homeMu.Unlock()
+	if s.home != nil && time.Since(s.homeAt) < homeTTL {
+		return s.home, nil
+	}
+	base := s.mirrors.Current()
+	b, err := s.get(ctx, base+"/")
+	if err != nil {
+		return nil, s.fail("home", err)
+	}
+	h, err := ParseHome(b, base)
+	if err != nil {
+		return nil, s.fail("home parse", err)
+	}
+	s.home, s.homeAt = h, time.Now()
+	return h, nil
+}
+
+func (s *Source) Sections(ctx context.Context) ([]model.ExploreSection, error) {
+	h, err := s.homeSections(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.ExploreSection, 0, len(h))
+	for i, x := range h {
+		out = append(out, model.ExploreSection{ID: strconv.Itoa(i), Title: x.Title})
+	}
+	return out, nil
+}
+
+func (s *Source) Explore(ctx context.Context, sectionID string, page int) (*model.SourcePage, error) {
+	h, err := s.homeSections(ctx)
+	if err != nil {
+		return nil, err
+	}
+	i, err := strconv.Atoi(sectionID)
+	if err != nil || i < 0 || i >= len(h) {
+		return nil, model.Errorf(model.CodeNotFound, "没有这个分区")
+	}
+	if page > 1 { // one page per section
+		return &model.SourcePage{Items: []model.SourceItem{}, Page: page}, nil
+	}
+	items := make([]model.SourceItem, len(h[i].Items))
+	copy(items, h[i].Items)
+	return &model.SourcePage{Items: items, Page: 1}, nil
 }
 
 // ---------- detail ----------

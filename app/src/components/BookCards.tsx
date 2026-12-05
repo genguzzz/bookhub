@@ -6,7 +6,7 @@ import { Animated, Platform, Pressable, Text, View, type StyleProp, type ViewSty
 import { Link, type Href } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Cover } from "./Cover";
-import { ProgressBar, Tag, tap, tapMedium } from "./ui";
+import { ProgressBar, Tag, longPressHaptic } from "./ui";
 import { openBookMenu } from "./BookMenu";
 import { colors } from "@/lib/theme";
 import type { BookSummary, SeriesSummary } from "@/lib/api";
@@ -22,9 +22,9 @@ function ZoomLink({ href, children, onLongPress, style, label }: { href: Href; c
     <Link href={href} asChild>
       <Pressable
         accessibilityLabel={label}
-        onPressIn={() => { tap(); to(0.96); }}
+        onPressIn={() => { to(0.96); }}
         onPressOut={() => to(1)}
-        onLongPress={onLongPress ? () => { tapMedium(); onLongPress(); } : undefined}
+        onLongPress={onLongPress ? () => { longPressHaptic(); onLongPress(); } : undefined}
         delayLongPress={350}
       >
         <Animated.View style={[style, { transform: [{ scale }] }]}>{children}</Animated.View>
@@ -56,7 +56,31 @@ export function BookTile({ book, width, showProgress = true }: { book: BookSumma
       </View>
       {showProgress && p && !p.finished ? <ProgressBar value={p.percentage} height={3} style={{ marginTop: 6 }} /> : null}
       <Text style={{ fontSize: 13, fontWeight: "600", color: colors.text, marginTop: 6, lineHeight: 18 }} numberOfLines={2}>{displayTitle(book)}</Text>
-      <Text style={{ fontSize: 12, color: colors.textFaint, marginTop: 2 }} numberOfLines={1}>{authors(book.authors) || (book.series?.name ?? "")}</Text>
+      <Text style={{ fontSize: 12, color: colors.textSoft, marginTop: 2 }} numberOfLines={1}>{authors(book.authors) || (book.series?.name ?? "")}</Text>
+    </ZoomLink>
+  );
+}
+
+// Wide card for the 继续阅读 history row on 首页: cover, title, author, progress.
+export function ContinueCard({ book, width }: { book: BookSummary; width: number }) {
+  const p = book.progress;
+  return (
+    <ZoomLink href={`/book/${book.id}`} label={`继续阅读 ${displayTitle(book)}`} onLongPress={() => openBookMenu(book)} style={{ width, flexDirection: "row", gap: 14, padding: 12, borderRadius: 14, backgroundColor: colors.card }}>
+      <View>
+        <Link.AppleZoom>
+          <Cover cover={book.cover} title={displayTitle(book)} width={62} radius={4} />
+        </Link.AppleZoom>
+      </View>
+      <View style={{ flex: 1, justifyContent: "space-between", paddingVertical: 2 }}>
+        <View style={{ gap: 3 }}>
+          <Text style={{ fontSize: 15, fontWeight: "600", color: colors.text, lineHeight: 20 }} numberOfLines={2}>{displayTitle(book)}</Text>
+          <Text style={{ fontSize: 13, color: colors.textSoft }} numberOfLines={1}>{authors(book.authors)}</Text>
+        </View>
+        <View style={{ gap: 6 }}>
+          <Text style={{ fontSize: 12, color: colors.textSoft, fontVariant: ["tabular-nums"] }}>已读 {pct(p?.percentage ?? 0)}</Text>
+          <ProgressBar value={p?.percentage ?? 0} height={3} />
+        </View>
+      </View>
     </ZoomLink>
   );
 }
@@ -79,30 +103,6 @@ export function BookRow({ book, right }: { book: BookSummary; right?: ReactNode 
         </View>
       </View>
       {right}
-    </ZoomLink>
-  );
-}
-
-// Wide card for 继续阅读: cover, title, chapter progress.
-export function ContinueCard({ book, width }: { book: BookSummary; width: number }) {
-  const p = book.progress;
-  return (
-    <ZoomLink href={`/book/${book.id}`} label={`继续阅读 ${displayTitle(book)}`} onLongPress={() => openBookMenu(book)} style={{ width, flexDirection: "row", gap: 12, padding: 12, borderRadius: 16, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
-      <View>
-        <Link.AppleZoom>
-          <Cover cover={book.cover} title={displayTitle(book)} width={64} radius={6} />
-        </Link.AppleZoom>
-      </View>
-      <View style={{ flex: 1, justifyContent: "space-between", paddingVertical: 2 }}>
-        <View style={{ gap: 3 }}>
-          <Text style={{ fontSize: 15, fontWeight: "700", color: colors.text }} numberOfLines={2}>{displayTitle(book)}</Text>
-          <Text style={{ fontSize: 12, color: colors.textFaint }} numberOfLines={1}>{authors(book.authors)}</Text>
-        </View>
-        <View style={{ gap: 5 }}>
-          <Text style={{ fontSize: 12, color: colors.primary, fontWeight: "600" }}>已读 {pct(p?.percentage ?? 0)}</Text>
-          <ProgressBar value={p?.percentage ?? 0} height={3} />
-        </View>
-      </View>
     </ZoomLink>
   );
 }

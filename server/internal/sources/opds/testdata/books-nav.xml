@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+<id>search</id><title>Books: 紅樓夢</title>
+<entry>
+<id>https://cat.example/ebooks/24264.opds</id>
+<title>紅樓夢 (Chinese)</title>
+<content type="text">Xueqin Cao</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/opds/book/24264"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:image/png;base64,AAAA"/>
+</entry>
+</feed>

@@ -1,46 +1,17 @@
 // One online source: its state and actions at the top (验证 / 登录 / 检查, admin), then 搜索 (with the
 // source's own filters), 浏览 (explore sections, comic sources) and 设置 (admin; passwords are never shown).
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { Chip, ChipRow, EmptyState, ErrorBox, FadeIn, MoreFooter, PillButton, Pull, Screen, Segmented, Skeleton, TopBar, styles, tap, toast, toastError } from "@/components/ui";
+import { Chip, ChipRow, EmptyState, ErrorBox, ErrorState, FadeIn, MoreFooter, PillButton, Pull, Screen, Segmented, Skeleton, TopBar, styles, toast, toastError } from "@/components/ui";
 import { SourceItemRow, StatusDot, runErrorAction } from "@/components/SourceParts";
-import { api, ApiError, type ErrorAction, type SourceInfoWithSettings, type SourcePage, type SourceSetting } from "@/lib/api";
+import { api, type SourceInfoWithSettings, type SourceSetting } from "@/lib/api";
 import { invalidate, mutate, useAutoMore, useQuery } from "@/lib/query";
+import { usePages } from "@/lib/sourcePages";
 import { useSettings } from "@/lib/settings";
 import { colors, radius } from "@/lib/theme";
 import { ago } from "@/lib/format";
-import { logger } from "@/lib/log";
-
-const log = logger("source");
-
-// Page-numbered list (source search / explore): page 1 on key change, `more()` appends the next page.
-function usePages(key: string | null, fetchPage: (page: number) => Promise<SourcePage>) {
-  const [state, setState] = useState<{ key: string | null; items: SourcePage["items"]; page: number; hasMore: boolean; total: number | null; loading: boolean; error: string | null; action?: ErrorAction }>({ key: null, items: [], page: 0, hasMore: false, total: null, loading: false, error: null });
-  const load = useCallback(async (page: number, k: string) => {
-    setState((s) => ({ ...s, key: k, loading: true, error: null, ...(page === 1 ? { items: [], page: 0 } : {}) }));
-    try {
-      const r = await fetchPage(page);
-      setState((s) => (s.key !== k ? s : { ...s, items: page === 1 ? r.items : [...s.items, ...r.items.filter((x) => !s.items.some((y) => y.id === x.id))], page, hasMore: r.hasMore, total: r.total, loading: false }));
-    } catch (e) {
-      log.warn("page load failed", { key: k, page, e });
-      setState((s) => (s.key !== k ? s : { ...s, loading: false, error: e instanceof Error ? e.message : String(e), action: e instanceof ApiError ? e.action : undefined }));
-    }
-  }, [fetchPage]);
-  useEffect(() => {
-    if (key) void load(1, key);
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- fetchPage follows key
-  return {
-    ...state,
-    refresh: () => (key ? load(1, key) : Promise.resolve()),
-    more: () => {
-      if (key && state.hasMore && !state.loading && !state.error) void load(state.page + 1, key);
-    },
-    retryMore: () => key && void load(state.page + 1, key),
-  };
-}
-
 function SettingsForm({ src }: { src: SourceInfoWithSettings }) {
   const [vals, setVals] = useState<Record<string, string | null>>({});
   const [busy, setBusy] = useState(false);
@@ -64,7 +35,7 @@ function SettingsForm({ src }: { src: SourceInfoWithSettings }) {
     const v = s.key in vals ? vals[s.key] : s.value;
     const set = (x: string | null) => setVals((o) => ({ ...o, [s.key]: x }));
     if (s.type === "bool") {
-      return <Switch value={v === "true"} onValueChange={(x) => { tap(); set(x ? "true" : "false"); }} trackColor={{ true: colors.primary }} />;
+      return <Switch value={v === "true"} onValueChange={(x) => { set(x ? "true" : "false"); }} trackColor={{ true: colors.primary }} />;
     }
     if (s.type === "select") {
       return <ChipRow style={{ marginHorizontal: -16 }}>{s.options?.map((o) => <Chip key={o.value} label={o.label} active={v === o.value} onPress={() => set(o.value)} />)}</ChipRow>;
@@ -93,7 +64,7 @@ function SettingsForm({ src }: { src: SourceInfoWithSettings }) {
             <Text style={styles.title}>{s.label}</Text>
             {s.type === "bool" ? field(s) : null}
             {s.type === "password" && s.set ? (
-              <Pressable hitSlop={8} onPress={() => { tap(); setVals((o) => ({ ...o, [s.key]: null })); }}><Text style={{ color: colors.danger, fontSize: 13 }}>清除</Text></Pressable>
+              <Pressable hitSlop={8} onPress={() => { setVals((o) => ({ ...o, [s.key]: null })); }}><Text style={{ color: colors.danger, fontSize: 13 }}>清除</Text></Pressable>
             ) : null}
           </View>
           {s.type === "bool" ? null : field(s)}
@@ -105,18 +76,19 @@ function SettingsForm({ src }: { src: SourceInfoWithSettings }) {
 }
 
 export default function SourceScreen() {
-  const { sourceId: raw, q: q0 } = useLocalSearchParams<{ sourceId: string; q?: string }>();
+  // ?section= (发现 → 全部) opens 浏览 on that section
+  const { sourceId: raw, q: q0, section: sec0 } = useLocalSearchParams<{ sourceId: string; q?: string; section?: string }>();
   const id = decodeURIComponent(raw);
   const admin = useSettings((s) => s.userRole === "admin");
   const src = useQuery(`source:${id}`, () => api.source(id));
   const s = src.data;
-  const [tab, setTab] = useState<"search" | "explore" | "settings">("search");
+  const [tab, setTab] = useState<"search" | "explore" | "settings">(sec0 ? "explore" : "search");
   const [text, setText] = useState(q0 ?? "");
   const [q, setQ] = useState(q0 ?? "");
   const [filters, setFilters] = useState<Record<string, string | string[]>>({});
   const [running, setRunning] = useState<string | null>(null);
   const sections = useQuery(s?.caps.explore ? `source:${id}:sections` : null, () => api.sourceSections(id));
-  const [section, setSection] = useState<string | null>(null);
+  const [section, setSection] = useState<string | null>(sec0 ?? null);
   const sec = section ?? sections.data?.sections[0]?.id ?? null;
 
   const fkey = JSON.stringify(filters);
@@ -154,11 +126,11 @@ export default function SourceScreen() {
     <Screen>
       <TopBar title={s?.name ?? ""} />
       <ScrollView {...auto} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 60 }} refreshControl={<Pull onRefresh={() => Promise.all([src.refresh(), list.refresh()])} />}>
-        {src.error && !s ? <ErrorBox style={{ marginHorizontal: 0 }} text={src.error} onRetry={() => void src.refresh()} /> : null}
+        {src.error && !s ? <ErrorState back code={src.errorCode} text={src.error} onRetry={() => void src.refresh()} /> : null}
         {!s && !src.error ? <Skeleton width="100%" height={110} /> : null}
         {s ? (
           <FadeIn>
-            <View style={{ padding: 14, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, gap: 8 }}>
+            <View style={{ padding: 14, borderRadius: radius.md, backgroundColor: colors.card, gap: 8 }}>
               {admin && s.status.actions.length ? (
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                   {s.status.actions.map((a) => <PillButton key={a.id} small variant={a.destructive ? "danger" : a.id === "verify" || a.id === "login" ? "primary" : "soft"} label={a.label} loading={running === a.id} disabled={!!running && running !== a.id} onPress={() => void act(a.id, a.label)} />)}
@@ -166,7 +138,7 @@ export default function SourceScreen() {
               ) : null}
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <View style={{ flex: 1 }}><StatusDot status={s.status} /></View>
-                {admin ? <Switch value={s.enabled} onValueChange={(v) => { tap(); void setEnabled(v); }} trackColor={{ true: colors.primary }} accessibilityLabel="启用来源" /> : null}
+                {admin ? <Switch value={s.enabled} onValueChange={(v) => { void setEnabled(v); }} trackColor={{ true: colors.primary }} accessibilityLabel="启用来源" /> : null}
               </View>
               {s.status.details.map((d) => (
                 <View key={d.label} style={{ flexDirection: "row", gap: 10 }}>

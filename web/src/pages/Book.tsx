@@ -5,7 +5,7 @@ import type { Book, Candidate, MetadataField, ProviderResult } from "@shared/api
 import { api } from "@/api";
 import { isAdmin, useMe } from "@/lib/auth";
 import { ago, bytes, date, pct } from "@/lib/format";
-import { useLoad, useReloadOn } from "@/lib/hooks";
+import { useLoad, useReloadOn, useBack } from "@/lib/hooks";
 import { BookCard, Cover, sharedName } from "@/ui/covers";
 import { Icon } from "@/ui/icons";
 import { Button, confirm, Empty, ErrorState, Field, MenuButton, Modal, Toggle } from "@/ui/kit";
@@ -18,6 +18,7 @@ export function BookPage() {
   const bookId = Number(id);
   const me = useMe();
   const nav = useNavigate();
+  const back = useBack("/");
   const book = useLoad(() => api.book(bookId), [bookId]);
   useReloadOn(book.reload, (ev) => (ev.type === "library.changed" && ev.bookIds.includes(bookId)) || (ev.type === "progress.updated" && ev.bookId === bookId));
   const series = useLoad(() => (book.data?.series ? api.series(book.data.series.id) : Promise.resolve(null)), [book.data?.series?.id]);
@@ -63,7 +64,7 @@ export function BookPage() {
     if (!ok) return;
     await api.deleteBook(b.id, files);
     toast(files ? "已删除" : "已移到回收站");
-    nav(-1);
+    back();
   };
   const refresh = async () => {
     await api.refreshBook(b.id);
@@ -73,7 +74,7 @@ export function BookPage() {
   return (
     <>
       <div className="hero-bg" style={{ background: b.cover?.color ?? "var(--primary-soft)" }} />
-      <button className="back" onClick={() => nav(-1)}>
+      <button className="back" onClick={() => back()}>
         <Icon name="back" size="sm" />
         返回
       </button>

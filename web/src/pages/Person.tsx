@@ -1,7 +1,7 @@
 // 作者 / 译者: the person's books.
-import { useNavigate, useParams } from "react-router";
+import { useParams } from "react-router";
 import { api } from "@/api";
-import { useLoad, usePaged, useSentinel } from "@/lib/hooks";
+import { useLoad, usePaged, useSentinel, useBack } from "@/lib/hooks";
 import { BookCard } from "@/ui/covers";
 import { Icon } from "@/ui/icons";
 import { ErrorState, GridSkeleton } from "@/ui/kit";
@@ -11,13 +11,13 @@ const ROLES: Record<string, string> = { author: "作者", translator: "译者", 
 export function PersonPage() {
   const { id } = useParams();
   const pid = Number(id);
-  const nav = useNavigate();
+  const back = useBack("/");
   const p = useLoad(() => api.person(pid), [pid]);
   const books = usePaged((offset, limit) => api.books({ person: pid, sort: "title", offset, limit }), [pid]);
   const sentinel = useSentinel(books.more);
   return (
     <>
-      <button className="back" onClick={() => nav(-1)}>
+      <button className="back" onClick={() => back()}>
         <Icon name="back" size="sm" />
         返回
       </button>

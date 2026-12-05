@@ -1,39 +1,156 @@
-// 发现: search the online sources of one kind (电子书 / 漫画). Every enabled source is asked in parallel and
-// shows its own results or its own error with the action it names (API.md §7: no aggregate endpoint).
-// Without a query the page lists the sources and their state.
-import { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+// 发现, like a store front: pick 电子书 / 漫画, then a source (segmented tabs, like 影库). The source's own
+// recommendation lists (explore sections: 热门, 推荐, 最近更新…) show either as cover shelves, each with 全部 → the
+// source page on that section, or (the layout button, remembered) as a two-column feed of one list at a time that
+// loads more as it scrolls. A search runs every enabled source of the kind in parallel, each with its own results
+// or error (API.md §7: no aggregate endpoint). Source state and settings live in the 来源 sheet.
+import { useCallback, useState, type ReactElement } from "react";
+import { ActivityIndicator, FlatList, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { EmptyState, ErrorBox, FadeIn, Pull, Segmented, SectionTitle, Skeleton, TAB_BAR_SPACE, TabHeader, styles, tap } from "@/components/ui";
-import { SourceCard, SourceItemRow, StatusDot, runErrorAction } from "@/components/SourceParts";
-import { api, type Kind, type SourceInfo } from "@/lib/api";
+import { Cover } from "@/components/Cover";
+import { Chip, ChipRow, EmptyState, ErrorBox, ErrorState, FadeIn, IconButton, MoreFooter, Press, Pull, Segmented, SectionTitle, Sheet, Skeleton, TAB_BAR_SPACE, TabHeader, styles } from "@/components/ui";
+import { SourceCard, SourceItemRow, itemHref, runErrorAction } from "@/components/SourceParts";
+import { api, type ExploreSections, type Kind, type SourceInfo, type SourceItem } from "@/lib/api";
 import { searchableSources } from "@shared/api-client";
 import { useQuery } from "@/lib/query";
+import { usePages } from "@/lib/sourcePages";
+import { setSettings, useSettings } from "@/lib/settings";
 import { colors, radius } from "@/lib/theme";
 import { signedInOnly } from "@/components/SignedOut";
 
 const PREVIEW = 5;
+const TILE = 104;
+const SHELF = 15;
+const PAD = 18;
+const GAP = 16;
 
-function SourceResults({ s, q }: { s: SourceInfo; q: string }) {
+type Section = ExploreSections["sections"][number];
+
+function SourceTile({ item, width = TILE }: { item: SourceItem; width?: number }) {
   const router = useRouter();
+  const big = width > 140;
+  return (
+    <Press onPress={() => router.push(itemHref(item.sourceId, item.id))} label={item.title} style={{ width }}>
+      <Cover url={item.coverUrl} title={item.title} width={width} radius={big ? 6 : 5} />
+      <Text style={{ fontSize: big ? 14 : 13, fontWeight: "500", color: colors.text, marginTop: 7, lineHeight: big ? 19 : 17 }} numberOfLines={2}>{item.title}</Text>
+      {item.authors.length ? <Text style={{ fontSize: 12, color: colors.textSoft, marginTop: 2 }} numberOfLines={1}>{item.authors.join("、")}</Text> : null}
+      {big && item.latestChapter ? <Text style={{ fontSize: 12, color: colors.textFaint, marginTop: 1 }} numberOfLines={1}>更新到 {item.latestChapter}</Text> : null}
+    </Press>
+  );
+}
+
+function ShelfSkeleton() {
+  return (
+    <View style={{ flexDirection: "row", gap: 14 }}>
+      {[0, 1, 2, 3].map((i) => (
+        <View key={i} style={{ gap: 7 }}>
+          <Skeleton width={TILE} height={TILE * 1.5} />
+          <Skeleton width={TILE * 0.8} height={12} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function Shelf({ src, section }: { src: SourceInfo; section: Section }) {
+  const router = useRouter();
+  const r = useQuery(`srcexplore:${src.id}:${section.id}`, () => api.sourceExplore(src.id, section.id, 1), { staleMs: 10 * 60_000 });
+  const items = r.data?.items ?? [];
+  if (r.data && !items.length) return null;
+  return (
+    <View>
+      <SectionTitle title={section.title} onPress={() => router.push({ pathname: "/source/[sourceId]", params: { sourceId: src.id, section: section.id } })} />
+      {r.error ? <ErrorBox style={{ margin: 0 }} text={r.error} action={r.errorAction} onAction={(a) => void runErrorAction(a, { sourceId: src.id, retry: r.refresh })} onRetry={() => void r.refresh()} /> : null}
+      {!r.data && !r.error ? <ShelfSkeleton /> : null}
+      {items.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -PAD }} contentContainerStyle={{ gap: 14, paddingHorizontal: PAD, paddingBottom: 4 }}>
+          {items.slice(0, SHELF).map((it) => <SourceTile key={it.id} item={it} />)}
+        </ScrollView>
+      ) : null}
+    </View>
+  );
+}
+
+function useSections(src: SourceInfo) {
+  return useQuery(`source:${src.id}:sections`, () => api.sourceSections(src.id), { staleMs: 10 * 60_000 });
+}
+
+function Shelves({ src }: { src: SourceInfo }) {
+  const sections = useSections(src);
+  if (sections.error && !sections.data)
+    return <ErrorState style={{ paddingTop: 48 }} code={sections.errorCode} text={sections.error} action={sections.errorAction} onAction={(a) => void runErrorAction(a, { sourceId: src.id, retry: sections.refresh })} onRetry={() => void sections.refresh()} />;
+  if (!sections.data) return <View style={{ marginTop: 28, gap: 14 }}><Skeleton width={90} height={20} /><ShelfSkeleton /></View>;
+  if (!sections.data.sections.length) return <EmptyState icon="sparkles-outline" text={`${src.name}没有推荐列表，可以直接搜索`} />;
+  return <>{sections.data.sections.map((s) => <Shelf key={s.id} src={src} section={s} />)}</>;
+}
+
+/** Two-column feed of one recommendation list (chips pick the list), more pages as it scrolls. */
+function Feed({ src, header }: { src: SourceInfo; header: ReactElement }) {
+  const { width } = useWindowDimensions();
+  const tile = Math.floor((Math.min(width, 700) - PAD * 2 - GAP) / 2);
+  const sections = useSections(src);
+  const [picked, setPicked] = useState<string | null>(null);
+  const sec = picked ?? sections.data?.sections[0]?.id ?? null;
+  const fetchPage = useCallback((p: number) => api.sourceExplore(src.id, sec ?? "", p), [src.id, sec]);
+  const list = usePages(sec ? `${src.id}|feed|${sec}` : null, fetchPage);
+  return (
+    <FlatList
+      key={`feed${tile}`}
+      data={list.items}
+      keyExtractor={(it) => it.id}
+      numColumns={2}
+      columnWrapperStyle={{ gap: GAP, paddingHorizontal: PAD }}
+      contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE, gap: 22 }}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      ListHeaderComponent={
+        <>
+          {header}
+          {sections.data && sections.data.sections.length > 1 ? (
+            <ChipRow style={{ marginTop: 14 }}>
+              {sections.data.sections.map((s) => <Chip key={s.id} label={s.title} active={s.id === sec} onPress={() => setPicked(s.id)} />)}
+            </ChipRow>
+          ) : null}
+          {sections.error && !sections.data ? <ErrorBox text={sections.error} action={sections.errorAction} onAction={(a) => void runErrorAction(a, { sourceId: src.id, retry: sections.refresh })} onRetry={() => void sections.refresh()} /> : null}
+          {list.error && !list.items.length ? <ErrorState style={{ paddingTop: 48 }} text={list.error} action={list.action} onAction={(a) => void runErrorAction(a, { sourceId: src.id, retry: list.refresh })} onRetry={() => void list.refresh()} /> : null}
+          {sections.data && !sections.data.sections.length ? <EmptyState icon="sparkles-outline" text={`${src.name}没有推荐列表，可以直接搜索`} /> : null}
+          <View style={{ height: 14 }} />
+          {list.loading && !list.items.length ? (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: GAP, paddingHorizontal: PAD }}>
+              {[0, 1, 2, 3].map((i) => <View key={i} style={{ gap: 8 }}><Skeleton width={tile} height={tile * 1.5} /><Skeleton width={tile * 0.7} height={13} /></View>)}
+            </View>
+          ) : null}
+        </>
+      }
+      renderItem={({ item }) => <SourceTile item={item} width={tile} />}
+      onEndReachedThreshold={0.8}
+      onEndReached={() => list.more()}
+      ListFooterComponent={<MoreFooter show={list.items.length > 0 && (list.hasMore || (!!list.error && list.items.length > 0))} error={list.items.length ? list.error ?? undefined : undefined} onRetry={() => list.retryMore()} />}
+      refreshControl={<Pull onRefresh={() => Promise.all([sections.refresh(), list.refresh()])} />}
+    />
+  );
+}
+
+function SourceResults({ s, q, grid }: { s: SourceInfo; q: string; grid: boolean }) {
+  const router = useRouter();
+  const { width } = useWindowDimensions();
+  const tile = Math.floor((Math.min(width, 700) - PAD * 2 - GAP) / 2);
   const r = useQuery(`srcsearch:${s.id}:${q}`, () => api.sourceSearch(s.id, q, 1), { staleMs: 5 * 60_000 });
   const items = r.data?.items ?? [];
+  const preview = grid ? 4 : PREVIEW;
   return (
-    <View style={{ marginTop: 18 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 }}>
-        <Text style={{ fontSize: 16, fontWeight: "700", color: colors.text }}>{s.name}</Text>
+    <View style={{ marginTop: 22 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: grid ? 12 : 4 }}>
+        <Text style={{ fontSize: 19, fontWeight: "700", color: colors.text }}>{s.name}</Text>
         {r.loading ? <ActivityIndicator size="small" color={colors.textFaint} /> : r.data ? <Text style={styles.faint}>{r.data.total ?? items.length}{r.data.hasMore && r.data.total === null ? "+" : ""} 条</Text> : null}
         <View style={{ flex: 1 }} />
-        {items.length > PREVIEW || r.data?.hasMore ? (
-          <Pressable hitSlop={8} onPress={() => { tap(); router.push({ pathname: "/source/[sourceId]", params: { sourceId: s.id, q } }); }}>
-            <Text style={{ color: colors.primary, fontSize: 13, fontWeight: "600" }}>查看全部</Text>
+        {items.length > preview || r.data?.hasMore ? (
+          <Pressable hitSlop={8} onPress={() => router.push({ pathname: "/source/[sourceId]", params: { sourceId: s.id, q } })}>
+            <Text style={{ color: colors.primary, fontSize: 15 }}>全部</Text>
           </Pressable>
         ) : null}
       </View>
-      {r.error ? (
-        <ErrorBox style={{ margin: 0, marginTop: 4 }} text={r.error} action={r.errorAction} onAction={(a) => void runErrorAction(a, { sourceId: s.id, retry: r.refresh })} onRetry={() => void r.refresh()} />
-      ) : null}
+      {r.error ? <ErrorBox style={{ margin: 0, marginTop: 4 }} text={r.error} action={r.errorAction} onAction={(a) => void runErrorAction(a, { sourceId: s.id, retry: r.refresh })} onRetry={() => void r.refresh()} /> : null}
       {!r.data && !r.error ? (
         <View style={{ gap: 10, marginTop: 6 }}>
           {[0, 1].map((i) => (
@@ -45,17 +162,25 @@ function SourceResults({ s, q }: { s: SourceInfo; q: string }) {
         </View>
       ) : null}
       {r.data && !items.length ? <Text style={[styles.faint, { paddingVertical: 8 }]}>没有找到</Text> : null}
-      {items.slice(0, PREVIEW).map((it) => <SourceItemRow key={it.id} item={it} />)}
+      {grid ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: GAP, rowGap: 20 }}>
+          {items.slice(0, preview).map((it) => <SourceTile key={it.id} item={it} width={tile} />)}
+        </View>
+      ) : items.slice(0, preview).map((it) => <SourceItemRow key={it.id} item={it} />)}
     </View>
   );
 }
 
 function Discover() {
   const params = useLocalSearchParams<{ q?: string }>();
+  const layout = useSettings((s) => s.discoverLayout);
+  const grid = layout === "grid";
   const [kind, setKind] = useState<Kind>("ebook");
   const [text, setText] = useState(params.q ?? "");
   const [q, setQ] = useState(params.q ?? "");
-  // a new ?q= (from 书库 search → 去网上找) replaces the query, adjusted during render
+  const [manage, setManage] = useState(false);
+  const [picked, setPicked] = useState<Partial<Record<Kind, string>>>({}); // the chosen source per kind
+  // a new ?q= (from 书库 search → 去网上找, an author's timeline) replaces the query, adjusted during render
   const [lastParam, setLastParam] = useState(params.q);
   if (params.q !== lastParam) {
     setLastParam(params.q);
@@ -67,59 +192,92 @@ function Discover() {
   const sources = useQuery("sources", () => api.sources());
   const ofKind = (sources.data ?? []).filter((s) => s.kind === kind);
   const searchable = searchableSources(ofKind);
-  const unusable = ofKind.filter((s) => s.enabled && s.caps.search && s.status.state !== "ok");
+  const browsable = searchable.filter((s) => s.caps.explore);
+  const current = browsable.find((s) => s.id === picked[kind]) ?? browsable[0];
+  const needAttention = ofKind.filter((s) => s.enabled && s.caps.search && s.status.state !== "ok");
+  const choose = (id: string) => setPicked((p) => ({ ...p, [kind]: id }));
 
-  return (
-    <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }} refreshControl={<Pull onRefresh={() => sources.refresh()} />}>
-      <TabHeader title="发现" />
-      <View style={{ paddingHorizontal: 18, gap: 12 }}>
+  const header = (
+    <View>
+      <TabHeader
+        title="发现"
+        right={
+          <>
+            <IconButton name={grid ? "albums-outline" : "grid-outline"} label={grid ? "按列表分行显示" : "双列显示"} onPress={() => setSettings({ discoverLayout: grid ? "shelf" : "grid" })} />
+            <IconButton name="options-outline" label="来源" onPress={() => setManage(true)} />
+          </>
+        }
+      />
+      <View style={{ paddingHorizontal: PAD, gap: 12 }}>
         <Segmented value={kind} onChange={setKind} options={[{ value: "ebook", label: "电子书" }, { value: "comic", label: "漫画" }]} />
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, height: 46, borderRadius: radius.md, paddingHorizontal: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
-          <Ionicons name="search" size={18} color={colors.textFaint} />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, height: 40, borderRadius: radius.md, paddingHorizontal: 10, backgroundColor: colors.card }}>
+          <Ionicons name="search" size={17} color={colors.textSoft} />
           <TextInput
             value={text}
             onChangeText={setText}
             onSubmitEditing={() => setQ(text.trim())}
             returnKeyType="search"
-            placeholder={kind === "ebook" ? "在网上找书：书名、作者或 ISBN" : "在网上找漫画"}
+            placeholder={kind === "ebook" ? "书名、作者或 ISBN" : "漫画名或作者"}
             placeholderTextColor={colors.textFaint}
             style={{ flex: 1, fontSize: 16, color: colors.text, height: "100%" }}
             accessibilityLabel="搜索网上的书"
           />
-          {text ? <Pressable hitSlop={8} onPress={() => { tap(); setText(""); setQ(""); }}><Ionicons name="close-circle" size={18} color={colors.textFaint} /></Pressable> : null}
+          {text ? <Pressable hitSlop={8} accessibilityLabel="清除" onPress={() => { setText(""); setQ(""); }}><Ionicons name="close-circle" size={17} color={colors.textFaint} /></Pressable> : null}
         </View>
-
-        {sources.error && !sources.data ? <ErrorBox style={{ margin: 0 }} text={sources.error} onRetry={() => void sources.refresh()} /> : null}
-        {!sources.data && !sources.error ? <View style={{ gap: 10 }}>{[0, 1, 2].map((i) => <Skeleton key={i} width="100%" height={68} />)}</View> : null}
-
-        {q ? (
-          <FadeIn key={`${kind}:${q}`}>
-            {searchable.length === 0 && sources.data ? <EmptyState icon="globe-outline" text={`没有可用的${kind === "ebook" ? "电子书" : "漫画"}来源，请在下方来源里开启或设置。`} /> : null}
-            {searchable.map((s) => <SourceResults key={s.id} s={s} q={q} />)}
-          </FadeIn>
-        ) : sources.data ? (
-          <FadeIn key={kind}>
-            {unusable.length ? (
-              <View style={{ padding: 12, borderRadius: radius.md, backgroundColor: colors.warning + "18", borderWidth: 1, borderColor: colors.warning + "44", gap: 6 }}>
-                <Text style={{ fontWeight: "700", color: colors.text }}>有 {unusable.length} 个来源需要处理</Text>
-                {unusable.map((s) => (
-                  <View key={s.id} style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-                    <Text style={{ color: colors.text, fontSize: 13, width: 90 }} numberOfLines={1}>{s.name}</Text>
-                    <StatusDot status={s.status} />
-                  </View>
-                ))}
-              </View>
-            ) : null}
-            <SectionTitle title="来源" />
-            <View style={{ gap: 10 }}>
-              {ofKind.map((s) => <SourceCard key={s.id} s={s} />)}
-              {ofKind.length === 0 ? <EmptyState icon="globe-outline" text="服务器上还没有这类来源" /> : null}
-            </View>
-          </FadeIn>
-        ) : null}
       </View>
+      {sources.error && !sources.data ? <ErrorState code={sources.errorCode} text={sources.error} onRetry={() => void sources.refresh()} /> : null}
+      {!q && browsable.length > 1 && current ? (
+        <Segmented value={current.id} onChange={choose} options={browsable.map((s) => ({ value: s.id, label: s.name }))} style={{ marginHorizontal: PAD, marginTop: 14 }} />
+      ) : null}
+    </View>
+  );
+
+  const attention = needAttention.length ? (
+    <Press onPress={() => setManage(true)} label="来源需要处理" style={{ marginTop: 28, padding: 14, borderRadius: radius.md, backgroundColor: colors.card, flexDirection: "row", alignItems: "center", gap: 10 }}>
+      <Ionicons name="alert-circle-outline" size={20} color={colors.warning} />
+      <Text style={{ flex: 1, color: colors.text, fontSize: 15 }}>{needAttention.map((s) => s.name).join("、")} 需要处理</Text>
+      <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
+    </Press>
+  ) : null;
+
+  const sheet = (
+    <Sheet visible={manage} onClose={() => setManage(false)} title={`${kind === "ebook" ? "电子书" : "漫画"}来源`} scroll>
+      <View style={{ gap: 10, paddingBottom: 8 }}>
+        {ofKind.map((s) => <SourceCard key={s.id} s={s} onOpen={() => setManage(false)} />)}
+        {ofKind.length === 0 ? <EmptyState icon="globe-outline" text="服务器上还没有这类来源" /> : null}
+      </View>
+    </Sheet>
+  );
+
+  if (!q && grid && current) {
+    return (
+      <View style={{ flex: 1 }}>
+        <Feed key={current.id} src={current} header={header} />
+        {sheet}
+      </View>
+    );
+  }
+
+  return (
+    <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }} refreshControl={<Pull onRefresh={() => sources.refresh()} />}>
+      {header}
+      {!sources.data && !sources.error ? <View style={{ paddingHorizontal: PAD, marginTop: 24, gap: 14 }}><ShelfSkeleton /><ShelfSkeleton /></View> : null}
+      {q ? (
+        <FadeIn key={`${kind}:${q}`} style={{ paddingHorizontal: PAD }}>
+          {searchable.length === 0 && sources.data ? <EmptyState icon="globe-outline" text={`没有可用的${kind === "ebook" ? "电子书" : "漫画"}来源，点右上角的来源开启或设置。`} /> : null}
+          {searchable.map((s) => <SourceResults key={s.id} s={s} q={q} grid={grid} />)}
+        </FadeIn>
+      ) : sources.data ? (
+        <FadeIn key={kind} style={{ paddingHorizontal: PAD }}>
+          {current ? <Shelves key={current.id} src={current} /> : (
+            <EmptyState icon="sparkles-outline" text={searchable.length ? "这些来源没有推荐列表，可以直接搜索。" : "还没有可用的来源，点右上角的来源开启或设置。"} />
+          )}
+          {attention}
+        </FadeIn>
+      ) : null}
+      {sheet}
     </ScrollView>
   );
 }
 
-export default signedInOnly("发现", "登录书库服务器后可以搜索书源、下载到书库。", Discover);
+export default signedInOnly("发现", "登录书库服务器后可以浏览各来源的推荐、搜索并下载到书库。", Discover);

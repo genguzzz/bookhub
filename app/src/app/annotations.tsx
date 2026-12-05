@@ -31,7 +31,7 @@ export default function Annotations() {
         ListEmptyComponent={q.hasData ? <EmptyState icon="create-outline" text="还没有笔记。阅读时长按文字可以划线和写笔记。" /> : undefined}
         ListFooterComponent={<MoreFooter show={q.hasMore || !!q.moreError} error={q.moreError} onRetry={q.retryMore} />}
         renderItem={({ item: a }) => (
-          <Press onPress={() => router.push(`/read/${a.bookId}`)} scale={0.98} style={{ padding: 14, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderLeftWidth: 4, borderLeftColor: a.color ? COLOR[a.color] : colors.primary, gap: 6 }}>
+          <Press onPress={() => router.push(`/read/${a.bookId}`)} scale={0.98} style={{ padding: 14, borderRadius: radius.md, backgroundColor: colors.card, borderLeftWidth: 4, borderLeftColor: a.color ? COLOR[a.color] : colors.primary, gap: 6 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               <Tag text={KIND[a.kind]} color={a.color ? COLOR[a.color] : colors.primary} />
               <Text style={[styles.faint, { flex: 1 }]} numberOfLines={1}>{a.bookTitle}{a.chapter ? ` · ${a.chapter}` : ""}</Text>

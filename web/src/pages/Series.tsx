@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import type { Series } from "@shared/api-types";
 import { api } from "@/api";
 import { authors, pct } from "@/lib/format";
-import { useLoad, useLocalState, useReloadOn } from "@/lib/hooks";
+import { useLoad, useLocalState, useReloadOn, useBack } from "@/lib/hooks";
 import { BookCard, Cover, sharedName } from "@/ui/covers";
 import { Icon } from "@/ui/icons";
 import { Button, ErrorState, Field, IconButton, Modal } from "@/ui/kit";
@@ -16,6 +16,7 @@ export function SeriesPage() {
   const { id } = useParams();
   const sid = Number(id);
   const nav = useNavigate();
+  const back = useBack("/");
   const s = useLoad(() => api.series(sid), [sid]);
   useReloadOn(s.reload, (ev) => (ev.type === "library.changed" && ev.seriesIds.includes(sid)) || ev.type === "progress.updated");
   const [layout, setLayout] = useLocalState<"grid" | "list">(`seriesLayout`, "grid");
@@ -32,7 +33,7 @@ export function SeriesPage() {
   return (
     <>
       <div className="hero-bg" style={{ background: d.cover?.color ?? "var(--primary-soft)" }} />
-      <button className="back" onClick={() => nav(-1)}>
+      <button className="back" onClick={() => back()}>
         <Icon name="back" size="sm" />
         返回
       </button>

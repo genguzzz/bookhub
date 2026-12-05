@@ -6,14 +6,12 @@ import { ScrollView, Text, TextInput, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import * as Application from "expo-application";
-import * as Clipboard from "expo-clipboard";
 import { Group, ListItem, PillButton, Press, Segmented, Sheet, TAB_BAR_SPACE, TabHeader, styles, toast, toastError } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useQuery } from "@/lib/query";
 import { setSettings, useSettings, type Settings } from "@/lib/settings";
 import { cacheSupported, useCacheStats } from "@/lib/bookCache";
 import { checkAndFetch, restartToApply, runningLabel, updatesEnabled } from "@/lib/updates";
-import { collectLogs } from "@/lib/log";
 import { useStreamState } from "@/lib/events";
 import { size } from "@/lib/format";
 import { colors, radius } from "@/lib/theme";
@@ -102,20 +100,14 @@ export default function Me() {
     else toast("已是最新版本", runningLabel());
   };
 
-  const copyLogs = async () => {
-    const text = await collectLogs(2, 400_000);
-    await Clipboard.setStringAsync(text);
-    toast("已复制日志", `${Math.round(text.length / 1024)} KB，可以粘贴给管理员`);
-  };
-
   const host = s.server.replace(/^https?:\/\//, "");
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}>
       <TabHeader title="我的" />
       <View style={{ paddingHorizontal: 18 }}>
-        <Press onPress={() => router.push("/account")} scale={0.98} label="账号与服务器" style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
+        <Press onPress={() => router.push("/account")} scale={0.98} label="账号与服务器" style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: radius.lg, backgroundColor: colors.card }}>
           <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: signedIn ? colors.primary : colors.cardMuted, alignItems: "center", justifyContent: "center" }}>
-            {signedIn ? <Text style={{ color: colors.onPrimary, fontSize: 22, fontWeight: "800" }}>{s.userName.slice(0, 1).toUpperCase() || "书"}</Text> : <Ionicons name="person" size={24} color={colors.textFaint} />}
+            {signedIn ? <Text style={{ color: colors.onPrimary, fontSize: 22, fontWeight: "700" }}>{s.userName.slice(0, 1).toUpperCase() || "书"}</Text> : <Ionicons name="person" size={24} color={colors.textFaint} />}
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={{ fontSize: 18, fontWeight: "700", color: colors.text }}>{signedIn ? s.userName : "未登录"}</Text>
@@ -168,8 +160,7 @@ export default function Me() {
         <Group title="关于">
           <ListItem icon="information-circle-outline" title="版本" detail={`${Application.nativeApplicationVersion ?? "web"} · ${runningLabel()}`} />
           <ListItem icon="cloud-outline" title="服务器版本" detail={health.data?.version ?? (health.error ? "未能连接" : "…")} />
-          {updatesEnabled ? <ListItem icon="refresh-circle-outline" title={checking ? "正在检查更新…" : "检查更新"} onPress={checking ? undefined : () => void checkUpdate()} /> : null}
-          <ListItem icon="document-text-outline" title="复制最近日志" onPress={() => void copyLogs()} last />
+          {updatesEnabled ? <ListItem icon="refresh-circle-outline" title={checking ? "正在检查更新…" : "检查更新"} onPress={checking ? undefined : () => void checkUpdate()} last /> : null}
         </Group>
         <View style={{ alignItems: "center", marginTop: 24, gap: 4 }}>
           <Ionicons name="library" size={20} color={colors.textFaint} />

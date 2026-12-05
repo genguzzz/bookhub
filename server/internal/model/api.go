@@ -134,6 +134,9 @@ type Book struct {
 	ReadingDirection string       `json:"readingDirection"`
 	People           []PersonRef  `json:"people"`
 	Tags             []string     `json:"tags"`
+	Genres           []string     `json:"genres"` // derived from the tags (internal/metadata/genres.go)
+	Rating           *float64     `json:"rating"` // 0..10 from RatingSource (豆瓣评分)
+	RatingSource     *string      `json:"ratingSource"`
 	Files            []BookFile   `json:"files"`
 	ExternalIDs      []ExternalID `json:"externalIds"`
 	SourceLinks      []SourceLink `json:"sourceLinks"`
@@ -169,9 +172,11 @@ type Series struct {
 }
 
 type PersonSummary struct {
-	ID        int64  `json:"id"`
-	Name      string `json:"name"`
-	BookCount int    `json:"bookCount"`
+	ID          int64   `json:"id"`
+	Name        string  `json:"name"`
+	BookCount   int     `json:"bookCount"`
+	Photo       bool    `json:"photo"`       // GET /api/persons/{id}/photo
+	Description *string `json:"description"` // from the profile, once looked up
 }
 
 type Home struct {
@@ -231,6 +236,7 @@ type Candidate struct {
 	Tags          []string         `json:"tags"`
 	URL           *string          `json:"url"`
 	Score         float64          `json:"score"`
+	Rating        *float64         `json:"rating"` // 0..10, from the provider's readers (豆瓣评分)
 }
 
 type CandidateSeries struct {

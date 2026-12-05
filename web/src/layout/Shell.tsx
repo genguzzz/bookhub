@@ -1,6 +1,6 @@
 // App frame: sidebar (desktop) or tab bar (mobile), top bar with the global search, theme and account.
 import { useEffect, useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router";
+import { NavLink, Outlet, useLocation, useNavigate, useNavigationType, useSearchParams } from "react-router";
 import type { Library } from "@shared/api-types";
 import { api } from "@/api";
 import { useMe } from "@/lib/auth";
@@ -55,10 +55,22 @@ export function Shell() {
     window.addEventListener("scroll", f, { passive: true });
     return () => window.removeEventListener("scroll", f);
   }, []);
+  // A new page starts at the top; going back returns to where that page was left (its data is kept, lib/hooks.ts).
+  const navType = useNavigationType();
+  useEffect(() => {
+    const save = () => sessionStorage.setItem(`scroll:${loc.key}`, String(window.scrollY));
+    window.addEventListener("scroll", save, { passive: true });
+    return () => window.removeEventListener("scroll", save);
+  }, [loc.key]);
   useEffect(() => {
     if (loc.pathname !== "/search") setQ("");
-    window.scrollTo({ top: 0 });
-  }, [loc.pathname]);
+    if (navType !== "POP") {
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    const y = Number(sessionStorage.getItem(`scroll:${loc.key}`) ?? 0);
+    requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo({ top: y })));
+  }, [loc.pathname, loc.key, navType]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();

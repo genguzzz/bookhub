@@ -18,6 +18,12 @@ import (
 	"bookhub/internal/sources/srcutil"
 )
 
+// Present reports whether the sample data exists; without it the sample sources are not registered.
+func Present(dir string) bool {
+	_, err := os.Stat(dir)
+	return err == nil
+}
+
 func notReady(root string) *model.UserError {
 	return model.Errorf(model.CodeUnavailable, "没有样例数据，请先运行 scripts/sample-library.sh").WithAction(model.ActionSettings, "打开设置").
 		Wrap(&os.PathError{Op: "stat", Path: root, Err: os.ErrNotExist})

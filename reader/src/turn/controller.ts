@@ -21,6 +21,8 @@ export interface GestureHost {
   selecting(): boolean;
   /** The grab point is a page corner in 仿真 mode: a diagonal pull (up to ~70° off horizontal) curls it. */
   cornerGrab?(p: Point): boolean;
+  /** A touch started while a turn still animates: finish that animation now, so the next swipe is not lost. */
+  hurry?(): void;
 }
 
 /** Corner zone of a page rect for cornerGrab: the outer 30 % of the width and the top/bottom 25 % of the height. */
@@ -45,6 +47,7 @@ interface Track {
 }
 
 const SLOP = 8;
+const SLANT = 0.47; // |dx| / |dy| at which a move counts as a turn (~65° off horizontal)
 const LONG_PRESS = 420;
 
 /** Event coordinates in the top document, walking up through iframes. */
@@ -103,6 +106,7 @@ export class TurnController {
   private down(e: PointerEvent) {
     if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
     if (this.track && this.track.state === "drag") return;
+    this.host.hurry?.();
     const p = topPoint(e);
     this.track = {
       id: e.pointerId, type: e.pointerType, x0: p.x, y0: p.y, t0: e.timeStamp, x: p.x, y: p.y,
@@ -124,9 +128,12 @@ export class TurnController {
       if (Math.hypot(dx, dy) < SLOP) return;
       const late = e.timeStamp - t.t0 > LONG_PRESS && t.type !== "mouse";
       const grab = { x: t.x0, y: t.y0 };
-      const horizontal = Math.abs(dx) >= Math.abs(dy) * 1.2 ||
+      // A slanted swipe turns the page anywhere (up to ~65° off horizontal; a 仿真 corner ~70°): only a mostly
+      // vertical move is left alone.
+      const horizontal = Math.abs(dx) >= Math.abs(dy) * SLANT ||
         (Math.abs(dx) >= Math.abs(dy) * 0.35 && !!this.host.cornerGrab?.(grab));
-      if (late || this.busy || this.host.selecting() || !horizontal ||
+      if (this.busy) return; // the previous turn is finishing (hurried on pointerdown): decide on a later move
+      if (late || this.host.selecting() || !horizontal ||
           !this.host.canDrag(t.type, { x: t.x0, y: t.y0 }, t.target)) {
         t.state = "ignore";
         return;

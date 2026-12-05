@@ -4,6 +4,20 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
+    <script>
+      // The theme before the first paint (src/theme/theme.ts takes over): without it the page first shows the
+      // browser's own light/dark and then switches.
+      (function () {
+        try {
+          var p = localStorage.getItem("bookhub.theme") || "system";
+          var dark = p === "dark" || (p === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+          var r = document.documentElement;
+          r.dataset.theme = dark ? "dark" : "light";
+          r.style.colorScheme = dark ? "dark" : "light";
+          r.style.backgroundColor = dark ? "#000000" : "#ffffff";
+        } catch (e) {}
+      })();
+    </script>
     <title>书库</title>
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon.png" />

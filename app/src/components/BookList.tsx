@@ -3,7 +3,7 @@
 import type { ReactElement } from "react";
 import { FlatList, useWindowDimensions, View } from "react-native";
 import { BookRow, BookTile, gridColumns } from "./BookCards";
-import { EmptyState, ErrorBox, MoreFooter, Pull, Skeleton } from "./ui";
+import { EmptyState, ErrorState, MoreFooter, Pull, Skeleton } from "./ui";
 import type { BookSummary } from "@/lib/api";
 import { useSettings } from "@/lib/settings";
 import { colors } from "@/lib/theme";
@@ -42,7 +42,7 @@ export function BookList({ q, header, empty, bottom = 40 }: { q: PagedBooks; hea
       ListHeaderComponent={
         <>
           {header}
-          {q.error && !q.hasData ? <ErrorBox text={q.error} onRetry={() => void q.refresh()} /> : null}
+          {q.error && !q.hasData ? <ErrorState text={q.error} onRetry={() => void q.refresh()} style={{ paddingTop: 40 }} /> : null}
           {!q.hasData && !q.error ? <GridSkeleton width={width} /> : null}
           {q.hasData && q.items.length === 0 ? <EmptyState icon="book-outline" text={empty} /> : null}
         </>

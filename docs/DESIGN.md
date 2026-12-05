@@ -253,6 +253,15 @@ fixtures in `testdata/`; live checks are opt-in (`-tags live`). Details live in 
 Item, variant and chapter ids are opaque, URL-safe strings (`[A-Za-z0-9._~-]`, sources base64url-encode
 anything else). A `sample` source serves `data/sample` so the whole pipeline is testable offline.
 
+### Source item page (app and web, the same interaction)
+
+Reading comes first, as in Mihon / Kavita. Comics (`caps.pages`): the main button is 开始阅读 · 第 1 话, or 继续阅读 ·
+<chapter> for the chapter last opened on this device (`bookhub.readMarks`, device-local: online chapters have no
+server progress); a tap on a chapter reads it — online, or its library copy once downloaded; rows mark 已下载 and 上次读到.
+下载 is the secondary button: a sheet / dialog with the target library, 下载后直接入库, 下载全部未下载 and 选择章节下载;
+selecting (also by a long press in the app) shows a bar with 已选 N 话 · 存到 · 下载. Ebooks (no online reading) list
+their versions, each with 下载, above the same target settings.
+
 ## 8. Metadata providers
 
 `server/internal/metadata/registry.go` lists providers; each has `Search`, `Get`, kinds, languages, rate limit,
@@ -274,6 +283,30 @@ A provider failure is returned per provider in the candidates response (`豆瓣�
 never silently falls through. Field locks: any field the user edits is added to `locked_fields` and never overwritten.
 Known limit: douban's image CDN refuses plain requests (HTTP 418), so applying a douban cover fails with that error;
 untick 封面 or use another provider's cover.
+
+### Index (genres, automatic match, authors)
+
+Open sources compared (2026-12): 豆瓣读书 (best for Chinese books: members' tags, rating, intro; no API, its author pages
+are behind a challenge from servers), Open Library (CC0 works / authors / subjects, dumps; Western books), Google Books
+(categories), Wikidata + Wikipedia (CC0 / CC BY-SA: authors' life dates, photos, bios and dated works, multilingual),
+NeoDB (open-source 豆瓣-style catalog with an API, token needed — not built), Bangumi / AniList (comics). The same split
+as Calibre (book metadata from providers into the DB) plus Audiobookshelf / Kavita (author pages, genres separate from
+tags):
+
+- **Genres** are a fixed list in `server/internal/metadata/genres.go` (the only list): each genre names its kinds and the
+  tag keywords that map to it (Chinese, traditional and English). `book_genre` is rebuilt from the book's tags plus its
+  series' tags by every tag write (`setTags`, series edits), so genres are never edited directly. `GET /api/genres`
+  feeds the 书库 分类 filter.
+- **Automatic match** (`library/enrich.go`): the 元数据 step of a download or an import searches the providers for the
+  book's language (ISBN first: 豆瓣 `/isbn/{isbn}/`), takes the best candidate scoring ≥ 0.8 (ISBN = 1), and fills only
+  empty, unlocked fields (description, publisher, date, ISBN, language, cover — not 豆瓣's, its CDN answers 418 —
+  rating) and adds the provider's tags (豆瓣: the `criteria` member tags without shelf words). Nothing is locked, so a
+  manual 匹配元数据 still applies. `book.enriched_at` marks the attempt; after startup the books never tried are
+  matched one by one, and every book's genres are re-derived (the list changes between versions).
+- **Authors** (`metadata/people.go`, `library.PersonProfile`): the first visit of a person page looks the name up on
+  Wikidata (a human, a writing/drawing occupation preferred), takes birth/death, the zh Wikipedia summary (simplified)
+  or en, a photo (stored in `data/covers/people/`) and the dated works (P50/P170; editions, translations and single
+  volumes left out). Stored on `person` (`info_at`); found profiles are refreshed after 90 days, misses after 7.
 
 ## 9. Covers
 

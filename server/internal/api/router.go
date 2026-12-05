@@ -41,9 +41,31 @@ type Server struct {
 	Updates   *updates.Store
 }
 
+// cors lets pages of other origins call the API with a bearer token: the app's reader page is a file:// page and
+// reads book files in ranges (docs/API.md "CORS"). No credentials mode, so session cookies never go cross-origin.
+func cors(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Origin") == "" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		h := w.Header()
+		h.Set("Access-Control-Allow-Origin", "*")
+		h.Set("Access-Control-Expose-Headers", "Content-Range, Content-Length, Accept-Ranges, ETag, Content-Type")
+		if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
+			h.Set("Access-Control-Allow-Methods", "GET, HEAD, POST, PUT, PATCH, DELETE")
+			h.Set("Access-Control-Allow-Headers", "Authorization, Range, Content-Type, If-None-Match")
+			h.Set("Access-Control-Max-Age", "86400")
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func (s *Server) Router() http.Handler {
 	r := chi.NewRouter()
-	r.Use(middleware.RealIP, middleware.Recoverer, requestLog)
+	r.Use(middleware.RealIP, middleware.Recoverer, requestLog, cors)
 
 	r.Route("/api", func(r chi.Router) {
 		// public
@@ -117,6 +139,8 @@ func (s *Server) Router() http.Handler {
 			r.Get("/persons", handle(s.persons))
 			r.Get("/persons/{id}", withID("id", s.personGet))
 			r.Get("/tags", handle(s.tags))
+			r.Get("/genres", handle(s.genres))
+			r.Get("/persons/{id}/photo", s.personPhoto)
 
 			// collections, trash
 			r.Get("/collections", handle(s.collections))

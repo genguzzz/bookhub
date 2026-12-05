@@ -4,7 +4,7 @@ import { FlatList, Text, useWindowDimensions, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { BookList, GridSkeleton } from "@/components/BookList";
 import { SeriesTile, gridColumns } from "@/components/BookCards";
-import { Chip, ChipRow, EmptyState, ErrorBox, IconButton, MoreFooter, Pull, Screen, Segmented, TopBar, styles, toast, toastError } from "@/components/ui";
+import { Chip, ChipRow, EmptyState, ErrorState, IconButton, MoreFooter, Pull, Screen, Segmented, TopBar, styles, toast, toastError } from "@/components/ui";
 import { api, type BookQuery } from "@/lib/api";
 import { useQuery, usePaged } from "@/lib/query";
 import { setSettings, useSettings } from "@/lib/settings";
@@ -29,7 +29,7 @@ function SeriesGrid({ libraryId, header }: { libraryId: number; header: React.Re
       ListHeaderComponent={
         <>
           {header}
-          {q.error && !q.hasData ? <ErrorBox text={q.error} onRetry={() => void q.refresh()} /> : null}
+          {q.error && !q.hasData ? <ErrorState text={q.error} onRetry={() => void q.refresh()} style={{ paddingTop: 40 }} /> : null}
           {!q.hasData && !q.error ? <GridSkeleton width={width} /> : null}
           {q.hasData && q.items.length === 0 ? <EmptyState icon="albums-outline" text="这个书库里还没有漫画" /> : null}
         </>

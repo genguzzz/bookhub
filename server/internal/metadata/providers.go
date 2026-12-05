@@ -2,6 +2,7 @@ package metadata
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"html"
 	"net/http"
@@ -278,10 +279,22 @@ func (p *douban) Info() ProviderInfo {
 }
 
 func (p *douban) Search(ctx context.Context, q Query) ([]model.Candidate, error) {
-	term := q.Title
+	// subject_suggest finds titles, not ISBNs; /isbn/{isbn}/ redirects to the book's page
 	if q.ISBN != "" {
-		term = q.ISBN
+		c, err := p.page(ctx, "https://book.douban.com/isbn/"+url.PathEscape(q.ISBN)+"/", "")
+		if err == nil {
+			c.Score = 1
+			return []model.Candidate{*c}, nil
+		}
+		var he *httpError
+		if !errors.As(err, &he) || he.status != http.StatusNotFound {
+			return nil, err
+		}
+		if q.Title == "" {
+			return []model.Candidate{}, nil
+		}
 	}
+	term := q.Title
 	var res []struct {
 		Title      string `json:"title"`
 		URL        string `json:"url"`
@@ -311,7 +324,13 @@ var (
 	dbInfoRE  = regexp.MustCompile(`(?s)<div id="info"[^>]*>(.*?)</div>`)
 	dbIntroRE = regexp.MustCompile(`(?s)<div class="intro">(.*?)</div>`)
 	dbCoverRE = regexp.MustCompile(`(?s)id="mainpic".*?<img src="([^"]+)"`)
-	dbTagRE   = regexp.MustCompile(`class="\s*tag"[^>]*>([^<]+)<`)
+	// the tags 豆瓣 members use most, in the page's ad-targeting script: criteria = '7:科幻|7:刘慈欣|…|3:/subject/…/'
+	dbCriteriaRE = regexp.MustCompile(`criteria = '([^']*)'`)
+	dbRatingRE   = regexp.MustCompile(`property="v:average">\s*([0-9.]+)\s*<`)
+	dbVotesRE    = regexp.MustCompile(`property="v:votes">(\d+)<`)
+	dbOgURLRE    = regexp.MustCompile(`og:url" content="https://book\.douban\.com/subject/(\d+)/`)
+	// shelf words members tag their own copies with, not what the book is about
+	dbShelfRE = regexp.MustCompile(`已读|已讀|想读|在读|拥有|已購|已购|未读|收藏|藏书|藏書|书单|书架|kindle|电子书|電子書|待读|再读|重读|装箱|[0-9]|区$|^.$`)
 	brSplitRE = regexp.MustCompile(`(?i)<br\s*/?>`)
 	wsRE      = regexp.MustCompile(`\s+`)
 )
@@ -320,7 +339,11 @@ func (p *douban) Get(ctx context.Context, id string) (*model.Candidate, error) {
 	if _, err := strconv.Atoi(id); err != nil {
 		return nil, fmt.Errorf("bad douban id %q", id)
 	}
-	u := "https://book.douban.com/subject/" + id + "/"
+	return p.page(ctx, "https://book.douban.com/subject/"+id+"/", id)
+}
+
+// page reads a subject page (id "" = read it from the page, for /isbn/ redirects).
+func (p *douban) page(ctx context.Context, u, id string) (*model.Candidate, error) {
 	req, _ := http.NewRequest(http.MethodGet, u, nil)
 	req.Header.Set("Accept", "text/html")
 	req.Header.Set("Accept-Language", "zh-CN,zh;q=0.9")
@@ -329,6 +352,14 @@ func (p *douban) Get(ctx context.Context, id string) (*model.Candidate, error) {
 		return nil, err
 	}
 	page := string(b)
+	if id == "" {
+		m := dbOgURLRE.FindStringSubmatch(page)
+		if m == nil {
+			return nil, fmt.Errorf("douban page without subject id (blocked or changed)")
+		}
+		id = m[1]
+		u = "https://book.douban.com/subject/" + id + "/"
+	}
 	c := &model.Candidate{Provider: "douban", ID: id, URL: &u, Tags: []string{}, Authors: []string{}, Language: strPtr("zh")}
 	if m := dbTitleRE.FindStringSubmatch(page); m != nil {
 		c.Title = strings.TrimSpace(html.UnescapeString(m[1]))
@@ -370,10 +401,47 @@ func (p *douban) Get(ctx context.Context, id string) (*model.Candidate, error) {
 	if m := dbCoverRE.FindStringSubmatch(page); m != nil {
 		c.CoverURL = strPtr(m[1])
 	}
-	for _, m := range dbTagRE.FindAllStringSubmatch(page, 8) {
-		c.Tags = append(c.Tags, strings.TrimSpace(m[1]))
+	c.Tags = doubanTags(page, c)
+	if m := dbRatingRE.FindStringSubmatch(page); m != nil {
+		if v, err := strconv.ParseFloat(m[1], 64); err == nil && v > 0 {
+			// a rating from a handful of votes says little
+			if vm := dbVotesRE.FindStringSubmatch(page); vm == nil || len(vm[1]) >= 2 {
+				c.Rating = &v
+			}
+		}
 	}
 	return c, nil
+}
+
+// doubanTags: the members' tags without shelf words and without the book's own title, authors and publisher.
+func doubanTags(page string, c *model.Candidate) []string {
+	out := []string{}
+	m := dbCriteriaRE.FindStringSubmatch(page)
+	if m == nil {
+		return out
+	}
+	skip := map[string]bool{strings.ToLower(c.Title): true}
+	for _, a := range c.Authors {
+		skip[strings.ToLower(a)] = true
+	}
+	if c.Publisher != nil {
+		skip[strings.ToLower(*c.Publisher)] = true
+	}
+	for _, part := range strings.Split(m[1], "|") {
+		k, v, ok := strings.Cut(part, ":")
+		if !ok || k != "7" {
+			continue
+		}
+		v = strings.TrimSpace(html.UnescapeString(v))
+		if v == "" || skip[strings.ToLower(v)] || dbShelfRE.MatchString(strings.ToLower(v)) {
+			continue
+		}
+		out = append(out, v)
+		if len(out) == 8 {
+			break
+		}
+	}
+	return out
 }
 
 var dateRE = regexp.MustCompile(`(\d{4})(?:[-年./](\d{1,2}))?(?:[-月./](\d{1,2}))?`)

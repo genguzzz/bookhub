@@ -1,69 +1,126 @@
-// A source item: variants to download (ebooks) or chapters (comics: read online, pick and download). A
-// download is one POST /api/downloads; its task then shows here live (SSE), through 下载 → 校验 → 入库 →
-// 元数据 → 索引, ending with 打开 when the book is in the library.
+// A source item, the same interaction as the web page (docs/DESIGN.md §7 "Source item page"): reading comes first.
+// Comics: 开始阅读 / 继续阅读 (the chapter last opened on this phone), and a tap on a chapter reads it (its library
+// copy once downloaded); downloading is the secondary 下载 button — a sheet for 全部未下载 or 选择章节, the target
+// library and 直接入库. Ebooks cannot be read before downloading: their versions list is the main part. A download is
+// one POST /api/downloads; its task shows here live (SSE).
 import { useMemo, useState } from "react";
-import { FlatList, Pressable, Switch, Text, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import { Cover } from "@/components/Cover";
 import { TaskCard } from "@/components/TaskCard";
 import { runErrorAction } from "@/components/SourceParts";
-import { Chip, ChipRow, ErrorBox, FadeIn, PillButton, Row, Screen, SectionTitle, Skeleton, Tag, TopBar, styles, tap, toast, toastError } from "@/components/ui";
-import { api, type Chapter, type ErrorAction, type SourceDetail, type Variant } from "@/lib/api";
+import { Chip, ChipRow, ErrorState, FadeIn, PillButton, Press, Screen, Sheet, Skeleton, TopBar, longPressHaptic, styles, toast, toastError } from "@/components/ui";
+import { api, imgSource, type Chapter, type ErrorAction, type SourceDetail, type Variant } from "@/lib/api";
 import { useQuery } from "@/lib/query";
+import { useLastChapter } from "@/lib/readMarks";
 import { isActive, upsertTask, useSourceTasks } from "@/lib/tasks";
-import { colors, radius } from "@/lib/theme";
+import { colors, fonts, radius } from "@/lib/theme";
 
-function Target({ kind, libraryId, setLibraryId, autoImport, setAutoImport }: { kind: SourceDetail["kind"]; libraryId: number | null; setLibraryId: (n: number) => void; autoImport: boolean; setAutoImport: (b: boolean) => void }) {
-  const libs = useQuery("libraries", () => api.libraries());
-  const mine = (libs.data ?? []).filter((l) => l.kind === kind);
-  const cur = libraryId ?? mine[0]?.id ?? null;
+type Target = { libraryId: number | null; autoImport: boolean };
+
+function Hero({ d, sourceName }: { d: SourceDetail; sourceName: string }) {
+  const meta = [d.extra.find((x) => x.label === "状态")?.value, d.year, d.language?.toUpperCase(), sourceName].filter(Boolean).join(" · ");
+  const bg = imgSource(d.coverUrl);
   return (
-    <View style={{ gap: 8, marginTop: 14 }}>
-      {mine.length > 1 ? (
-        <ChipRow style={{ marginHorizontal: -18 }}>
-          <Text style={[styles.faint, { alignSelf: "center" }]}>存到</Text>
-          {mine.map((l) => <Chip key={l.id} label={l.name} active={cur === l.id} onPress={() => setLibraryId(l.id)} />)}
-        </ChipRow>
-      ) : mine.length === 1 ? <Text style={styles.faint}>存到「{mine[0].name}」</Text> : libs.data ? <Text style={[styles.faint, { color: colors.warning }]}>还没有{kind === "comic" ? "漫画" : "电子书"}书库，下载后会留在 待入库</Text> : null}
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <Text style={[styles.body, { flex: 1 }]}>下载后直接入库{autoImport ? "" : "（关闭时先放进 待入库，确认后再入库）"}</Text>
-        <Switch value={autoImport} onValueChange={(v) => { tap(); setAutoImport(v); }} trackColor={{ true: colors.primary }} accessibilityLabel="下载后直接入库" />
+    <View style={{ paddingHorizontal: 18, paddingTop: 8 }}>
+      <View style={{ position: "absolute", top: -160, left: 0, right: 0, height: 160 + 240, overflow: "hidden" }}>
+        {bg ? <Image source={bg} blurRadius={40} style={{ position: "absolute", width: "100%", height: "100%", opacity: 0.45 }} contentFit="cover" /> : null}
+        <LinearGradient colors={["transparent", colors.bg]} style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: "70%" }} />
+      </View>
+      <View style={{ flexDirection: "row", gap: 16, alignItems: "flex-end" }}>
+        <Cover url={d.coverUrl} title={d.title} width={112} radius={6} />
+        <View style={{ flex: 1, gap: 5, paddingBottom: 2 }}>
+          <Text style={{ fontFamily: fonts.display, fontSize: 22, fontWeight: "700", color: colors.text, lineHeight: 28 }} numberOfLines={3} selectable>{d.title}</Text>
+          {d.authors.length ? <Text style={{ fontSize: 14, color: colors.textSoft }} numberOfLines={2}>{d.authors.join("、")}</Text> : null}
+          {meta ? <Text style={{ fontSize: 12, color: colors.textFaint }} numberOfLines={1}>{meta}</Text> : null}
+        </View>
       </View>
     </View>
+  );
+}
+
+function About({ d }: { d: SourceDetail }) {
+  const [open, setOpen] = useState(false);
+  const tags = d.tags.slice(0, open ? 30 : 8);
+  if (!d.description && !d.tags.length) return null;
+  return (
+    <View style={{ paddingHorizontal: 18, marginTop: 18, gap: 12 }}>
+      {d.description ? (
+        <Pressable onPress={() => setOpen(!open)} accessibilityLabel="简介">
+          <Text style={[styles.body, { color: colors.text, lineHeight: 22 }]} numberOfLines={open ? undefined : 3}>{d.description}</Text>
+          <Text style={{ color: colors.primary, fontSize: 13, marginTop: 4 }}>{open ? "收起" : "展开"}</Text>
+        </Pressable>
+      ) : null}
+      {tags.length ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          {tags.map((t) => <Text key={t} style={{ fontSize: 12, color: colors.textSoft, paddingHorizontal: 9, lineHeight: 24, borderRadius: 12, overflow: "hidden", backgroundColor: colors.card }}>{t}</Text>)}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Where downloads go: the library and 直接入库, chosen in the download sheet. */
+function TargetRows({ kind, target, setTarget }: { kind: SourceDetail["kind"]; target: Target; setTarget: (t: Target) => void }) {
+  const libs = useQuery("libraries", () => api.libraries());
+  const mine = (libs.data ?? []).filter((l) => l.kind === kind);
+  const cur = target.libraryId ?? mine[0]?.id ?? null;
+  return (
+    <View style={{ gap: 12 }}>
+      {mine.length > 1 ? (
+        <View style={{ gap: 8 }}>
+          <Text style={styles.faint}>存到</Text>
+          <ChipRow style={{ marginHorizontal: -18 }}>{mine.map((l) => <Chip key={l.id} label={l.name} active={cur === l.id} onPress={() => setTarget({ ...target, libraryId: l.id })} />)}</ChipRow>
+        </View>
+      ) : mine.length === 1 ? <Text style={styles.faint}>存到「{mine[0].name}」</Text> : libs.data ? <Text style={[styles.faint, { color: colors.warning }]}>还没有{kind === "comic" ? "漫画" : "电子书"}书库，下载后会留在待入库</Text> : null}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 15, color: colors.text }}>下载后直接入库</Text>
+          <Text style={styles.faint}>{target.autoImport ? "下载完成即放进书库" : "先放进待入库，确认后再入库"}</Text>
+        </View>
+        <Switch value={target.autoImport} onValueChange={(v) => setTarget({ ...target, autoImport: v })} trackColor={{ true: colors.primary }} accessibilityLabel="下载后直接入库" />
+      </View>
+    </View>
+  );
+}
+
+function ChapterRow({ c, last, selecting, selected, onPress, onLongPress }: { c: Chapter; last: boolean; selecting: boolean; selected: boolean; onPress: () => void; onLongPress: () => void }) {
+  const sub = [c.group, c.pages ? `${c.pages} 页` : null, c.date?.slice(0, 10)].filter(Boolean).join(" · ");
+  return (
+    <Pressable
+      onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={350}
+      accessibilityLabel={c.title}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 18, backgroundColor: pressed ? colors.card : selected ? colors.primarySoft : "transparent" })}
+    >
+      {selecting ? <Ionicons name={c.downloaded ? "checkmark-done" : selected ? "checkmark-circle" : "ellipse-outline"} size={22} color={c.downloaded ? colors.textFaint : selected ? colors.primary : colors.textFaint} /> : null}
+      <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12, paddingRight: 18, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text style={{ fontSize: 15, color: last ? colors.primary : colors.text, fontWeight: last ? "600" : "400" }} numberOfLines={1}>{c.title}</Text>
+          {sub || last ? <Text style={styles.faint} numberOfLines={1}>{last ? `上次读到${sub ? " · " + sub : ""}` : sub}</Text> : null}
+        </View>
+        {c.downloaded ? <Ionicons name="checkmark-circle" size={18} color={colors.success} accessibilityLabel="已下载" /> : null}
+      </View>
+    </Pressable>
   );
 }
 
 function VariantRow({ v, onDownload, busy }: { v: Variant; onDownload: () => void; busy: boolean }) {
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
-      <View style={{ width: 46, height: 46, borderRadius: 10, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }}>
-        <Text style={{ fontSize: 12, fontWeight: "800", color: colors.primary }}>{v.format.toUpperCase()}</Text>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: radius.md, backgroundColor: colors.card }}>
+      <View style={{ width: 44, height: 44, borderRadius: 10, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }}>
+        <Text style={{ fontSize: 11, fontWeight: "700", color: colors.primary }}>{v.format.toUpperCase()}</Text>
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.title} numberOfLines={1}>{v.label}</Text>
         {v.note ? <Text style={styles.faint} numberOfLines={2}>{v.note}</Text> : null}
       </View>
-      <PillButton small icon="arrow-down" label="下载" loading={busy} onPress={onDownload} />
+      <PillButton small variant="soft" icon="arrow-down" label="下载" loading={busy} onPress={onDownload} />
     </View>
-  );
-}
-
-function ChapterRow({ c, selecting, selected, onToggle, onOpen }: { c: Chapter; selecting: boolean; selected: boolean; onToggle: () => void; onOpen: () => void }) {
-  return (
-    <Pressable
-      onPress={() => { tap(); if (selecting) onToggle(); else onOpen(); }}
-      onLongPress={() => { tap(); onToggle(); }}
-      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 18, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: pressed ? colors.cardMuted : selected ? colors.primarySoft : "transparent" })}
-    >
-      {selecting ? <Ionicons name={selected ? "checkmark-circle" : "ellipse-outline"} size={22} color={selected ? colors.primary : colors.textFaint} /> : null}
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ fontSize: 15, color: c.downloaded ? colors.textSoft : colors.text }} numberOfLines={1}>{c.title}</Text>
-        <Text style={styles.faint} numberOfLines={1}>{[c.group, c.pages ? `${c.pages} 页` : null, c.date?.slice(0, 10)].filter(Boolean).join(" · ")}</Text>
-      </View>
-      {c.downloaded ? <Tag text="已下载" color={colors.success} /> : null}
-      {!selecting ? <Ionicons name="chevron-forward" size={16} color={colors.textFaint} /> : null}
-    </Pressable>
   );
 }
 
@@ -74,30 +131,33 @@ export default function ItemPage() {
   const router = useRouter();
   const q = useQuery(`srcitem:${sourceId}:${itemId}`, () => api.sourceItem(sourceId, itemId));
   const src = useQuery("sources", () => api.sources());
-  const caps = src.data?.find((s) => s.id === sourceId)?.caps;
+  const source = src.data?.find((s) => s.id === sourceId);
+  const canRead = !!source?.caps.pages;
   const tasks = useSourceTasks(sourceId, itemId);
-  const [libraryId, setLibraryId] = useState<number | null>(null);
-  const [autoImport, setAutoImport] = useState(true);
+  const lastId = useLastChapter(sourceId, itemId);
+  const [target, setTarget] = useState<Target>({ libraryId: null, autoImport: true });
+  const [sheet, setSheet] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [selecting, setSelecting] = useState(false);
   const [sel, setSel] = useState<Set<string>>(new Set());
-  const [desc, setDesc] = useState(false);
   const [asc, setAsc] = useState(false);
   const d = q.data;
   const chapters = useMemo(() => (d ? (asc ? d.chapters : [...d.chapters].reverse()) : []), [d, asc]);
   const [opened] = useState(() => Date.now());
-  // this item's running tasks, and those finished since shortly before the page opened
-  const shown = tasks.filter((t) => isActive(t) || Date.parse(t.updatedAt) > opened - 30 * 60_000).slice(0, 3);
+  const shown = tasks.filter((t) => isActive(t) || Date.parse(t.updatedAt) > opened - 30 * 60_000).slice(0, 2);
+  const notDownloaded = d?.chapters.filter((c) => !c.downloaded) ?? [];
+  const comic = d?.kind === "comic";
 
-  const download = async (key: string, body: { variantId?: string; chapterIds?: string[] }) => {
+  const download = async (key: string, body: { variantId?: string; chapterIds?: string[] }, label: string) => {
     if (!d) return;
     setBusy(key);
     try {
-      const t = await api.download({ sourceId, itemId, ...body, libraryId: libraryId ?? undefined, autoImport, title: d.title });
+      const t = await api.download({ sourceId, itemId, ...body, libraryId: target.libraryId ?? undefined, autoImport: target.autoImport, title: label });
       upsertTask(t);
       toast("已加入下载", t.title, { label: "查看任务", onPress: () => router.push("/tasks") });
       setSelecting(false);
       setSel(new Set());
+      setSheet(false);
     } catch (e) {
       const err = e as { action?: ErrorAction };
       if (err.action) toast("未能开始下载", e instanceof Error ? e.message : String(e), { label: err.action.label, onPress: () => void runErrorAction(err.action!, { sourceId }) }, true);
@@ -107,98 +167,137 @@ export default function ItemPage() {
     }
   };
 
-  const openChapter = (c: Chapter) => {
+  const open = (c: Chapter) => {
     if (c.downloaded) router.push(`/read/${c.downloaded.bookId}`);
-    else if (caps?.pages) router.push({ pathname: "/read/online", params: { sourceId, itemId, chapterId: c.id, title: `${d?.title ?? ""} ${c.title}` } });
-    else toast("这个来源不支持在线阅读", "下载后可以阅读");
+    else if (canRead) router.push({ pathname: "/read/online", params: { sourceId, itemId, chapterId: c.id, title: `${d?.title ?? ""} ${c.title}` } });
+    else toast("这个来源不能在线阅读", "下载后可以阅读");
+  };
+  const toggle = (c: Chapter) => {
+    if (c.downloaded) return;
+    setSel((s) => {
+      const n = new Set(s);
+      if (n.has(c.id)) n.delete(c.id);
+      else n.add(c.id);
+      return n;
+    });
+  };
+  const startSelect = (c?: Chapter) => {
+    setSheet(false);
+    setSelecting(true);
+    setSel(c && !c.downloaded ? new Set([c.id]) : new Set());
   };
 
-  const toggle = (id: string) => setSel((s) => {
-    const n = new Set(s);
-    if (n.has(id)) n.delete(id);
-    else n.add(id);
-    setSelecting(true);
-    return n;
-  });
-  const notDownloaded = d?.chapters.filter((c) => !c.downloaded) ?? [];
+  // 开始阅读 = the first chapter; 继续阅读 = the one last opened here
+  const last = d?.chapters.find((c) => c.id === lastId);
+  const next = last ?? d?.chapters[0];
 
   const header = d ? (
-    <FadeIn style={{ paddingHorizontal: 18 }}>
-      <View style={{ flexDirection: "row", gap: 16 }}>
-        <Cover url={d.coverUrl} title={d.title} width={110} radius={8} />
-        <View style={{ flex: 1, gap: 4, justifyContent: "flex-end" }}>
-          <Text style={styles.h2} numberOfLines={3} selectable>{d.title}</Text>
-          <Text style={styles.body} numberOfLines={2}>{d.authors.join("、")}</Text>
-          <Text style={styles.faint}>{[d.year, d.language, d.publisher].filter(Boolean).join(" · ")}</Text>
-          {d.inLibrary ? <Tag solid color={colors.success} text="已在书库" /> : null}
-        </View>
+    <FadeIn>
+      <Hero d={d} sourceName={source?.name ?? sourceId} />
+      <View style={{ flexDirection: "row", gap: 10, paddingHorizontal: 18, marginTop: 18 }}>
+        {comic && next ? (
+          <PillButton style={{ flex: 1 }} icon="book" label={`${last ? "继续阅读" : "开始阅读"} · ${next.title}`} onPress={() => open(next)} />
+        ) : d.inLibrary ? (
+          <PillButton style={{ flex: 1 }} icon="library" label="在书库中打开" onPress={() => (d.inLibrary?.bookId ? router.push(`/book/${d.inLibrary.bookId}`) : router.push(`/series/${d.inLibrary!.seriesId}`))} />
+        ) : null}
+        {comic ? (
+          <Press label="下载" onPress={() => setSheet(true)} style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colors.card }}>
+            <Ionicons name="arrow-down" size={21} color={colors.text} />
+          </Press>
+        ) : null}
+        {comic && d.inLibrary?.seriesId ? (
+          <Press label="书库中的系列" onPress={() => router.push(`/series/${d.inLibrary!.seriesId}`)} style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colors.card }}>
+            <Ionicons name="library-outline" size={20} color={colors.text} />
+          </Press>
+        ) : null}
       </View>
+      {shown.length ? <View style={{ gap: 10, marginTop: 14, paddingHorizontal: 18 }}>{shown.map((t) => <TaskCard key={t.id} task={t} onSourcePage />)}</View> : null}
+      <About d={d} />
 
-      {d.inLibrary ? (
-        <PillButton style={{ marginTop: 16 }} variant="soft" icon="library-outline" label="在书库中打开" onPress={() => d.inLibrary?.bookId ? router.push(`/book/${d.inLibrary.bookId}`) : router.push(`/series/${d.inLibrary!.seriesId}`)} />
-      ) : null}
-
-      {shown.length ? <View style={{ gap: 10, marginTop: 16 }}>{shown.map((t) => <TaskCard key={t.id} task={t} onSourcePage />)}</View> : null}
-
-      <Target kind={d.kind} libraryId={libraryId} setLibraryId={setLibraryId} autoImport={autoImport} setAutoImport={setAutoImport} />
-
-      {d.kind === "ebook" ? (
-        <>
-          <SectionTitle title="版本" />
-          <View style={{ gap: 8 }}>
-            {d.variants.map((v) => <VariantRow key={v.id} v={v} busy={busy === v.id} onDownload={() => void download(v.id, { variantId: v.id })} />)}
-            {d.variants.length === 0 ? <Text style={styles.faint}>这个条目没有可下载的文件</Text> : null}
+      {!comic ? (
+        <View style={{ paddingHorizontal: 18, marginTop: 24, gap: 10 }}>
+          <Text style={{ fontFamily: fonts.display, fontSize: 20, fontWeight: "700", color: colors.text }}>版本</Text>
+          {d.variants.map((v) => <VariantRow key={v.id} v={v} busy={busy === v.id} onDownload={() => void download(v.id, { variantId: v.id }, d.title)} />)}
+          {d.variants.length === 0 ? <Text style={styles.faint}>这个条目没有可下载的文件</Text> : null}
+          <View style={{ marginTop: 8, padding: 14, borderRadius: radius.md, backgroundColor: colors.card }}>
+            <TargetRows kind={d.kind} target={target} setTarget={setTarget} />
           </View>
-        </>
-      ) : null}
-
-      {d.description ? (
-        <Text onPress={() => { tap(); setDesc(!desc); }} style={[styles.body, { marginTop: 18 }]} numberOfLines={desc ? undefined : 4}>{d.description}</Text>
-      ) : null}
-      {d.tags.length ? <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 12 }}>{d.tags.map((t) => <Tag key={t} text={t} color={colors.textSoft} />)}</View> : null}
-      {d.extra.length ? <View style={{ marginTop: 10 }}>{d.extra.map((x) => <Row key={x.label} label={x.label} value={x.value} />)}</View> : null}
-
-      {d.kind === "comic" ? (
-        <>
-          <View style={{ flexDirection: "row", alignItems: "center", marginTop: 22, marginBottom: 8, gap: 8 }}>
-            <Text style={{ flex: 1, fontSize: 17, fontWeight: "700", color: colors.text }}>章节 · {d.chapters.length}</Text>
-            <Pressable hitSlop={8} onPress={() => { tap(); setAsc(!asc); }}><Text style={{ color: colors.textSoft, fontSize: 13 }}>{asc ? "正序" : "倒序"}</Text></Pressable>
-            <Pressable hitSlop={8} onPress={() => { tap(); setSelecting(!selecting); setSel(new Set()); }}><Text style={{ color: colors.primary, fontSize: 14, fontWeight: "600" }}>{selecting ? "完成" : "选择"}</Text></Pressable>
-          </View>
-          <View style={{ flexDirection: "row", gap: 8, marginBottom: 6 }}>
-            {selecting ? (
-              <>
-                <PillButton small style={{ flex: 1 }} icon="arrow-down" label={`下载所选 ${sel.size}`} disabled={!sel.size} loading={busy === "sel"} onPress={() => void download("sel", { chapterIds: [...sel] })} />
-                <PillButton small variant="soft" label="全选未下载" onPress={() => setSel(new Set(notDownloaded.map((c) => c.id)))} />
-              </>
-            ) : notDownloaded.length ? (
-              <PillButton small style={{ flex: 1 }} variant="soft" icon="arrow-down" label={`下载全部未下载 ${notDownloaded.length} 章`} loading={busy === "all"} onPress={() => void download("all", { chapterIds: notDownloaded.map((c) => c.id) })} />
-            ) : null}
-          </View>
-        </>
-      ) : null}
+        </View>
+      ) : (
+        <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 18, marginTop: 26, marginBottom: 4, gap: 12 }}>
+          <Text style={{ flex: 1, fontFamily: fonts.display, fontSize: 20, fontWeight: "700", color: colors.text }}>{d.chapters.length} 话</Text>
+          {selecting ? (
+            <>
+              <Pressable hitSlop={8} onPress={() => setSel(sel.size === notDownloaded.length ? new Set() : new Set(notDownloaded.map((c) => c.id)))}>
+                <Text style={{ color: colors.primary, fontSize: 15 }}>{sel.size === notDownloaded.length && sel.size ? "全不选" : "全选未下载"}</Text>
+              </Pressable>
+              <Pressable hitSlop={8} onPress={() => { setSelecting(false); setSel(new Set()); }}>
+                <Text style={{ color: colors.text, fontSize: 15, fontWeight: "600" }}>完成</Text>
+              </Pressable>
+            </>
+          ) : (
+            <Pressable hitSlop={8} onPress={() => setAsc(!asc)} style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+              <Ionicons name="swap-vertical" size={15} color={colors.textSoft} />
+              <Text style={{ color: colors.textSoft, fontSize: 14 }}>{asc ? "最早在前" : "最新在前"}</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
+      {comic && d.chapters.length === 0 ? <Text style={[styles.faint, { paddingHorizontal: 18, paddingVertical: 12 }]}>这部漫画在来源上还没有章节</Text> : null}
     </FadeIn>
   ) : null;
 
   return (
     <Screen>
       <TopBar title="" />
-      {q.error && !d ? <ErrorBox text={q.error} action={q.errorAction} onAction={(a) => void runErrorAction(a, { sourceId, retry: q.refresh })} onRetry={() => void q.refresh()} /> : null}
+      {q.error && !d ? <ErrorState back code={q.errorCode} text={q.error} action={q.errorAction} onAction={(a) => void runErrorAction(a, { sourceId, retry: q.refresh })} onRetry={() => void q.refresh()} /> : null}
       {!d && !q.error ? (
-        <View style={{ flexDirection: "row", gap: 16, paddingHorizontal: 18 }}>
-          <Skeleton width={110} height={165} />
+        <View style={{ flexDirection: "row", gap: 16, paddingHorizontal: 18, paddingTop: 8 }}>
+          <Skeleton width={112} height={168} />
           <View style={{ flex: 1, gap: 8, justifyContent: "flex-end" }}><Skeleton width="85%" height={22} /><Skeleton width="50%" height={14} /></View>
         </View>
       ) : null}
       {d ? (
         <FlatList
-          data={d.kind === "comic" ? chapters : []}
+          data={comic ? chapters : []}
           keyExtractor={(c) => c.id}
           ListHeaderComponent={header ?? undefined}
-          renderItem={({ item }) => <ChapterRow c={item} selecting={selecting} selected={sel.has(item.id)} onToggle={() => toggle(item.id)} onOpen={() => openChapter(item)} />}
-          contentContainerStyle={{ paddingBottom: 60 }}
+          renderItem={({ item }) => (
+            <ChapterRow
+              c={item}
+              last={item.id === lastId}
+              selecting={selecting}
+              selected={sel.has(item.id)}
+              onPress={() => (selecting ? toggle(item) : open(item))}
+              onLongPress={() => { longPressHaptic(); if (selecting) toggle(item); else startSelect(item); }}
+            />
+          )}
+          contentContainerStyle={{ paddingBottom: selecting ? 120 : 60 }}
           initialNumToRender={30}
         />
+      ) : null}
+
+      {selecting && d ? (
+        <View style={{ position: "absolute", left: 14, right: 14, bottom: 28, flexDirection: "row", alignItems: "center", gap: 10, padding: 10, paddingLeft: 16, borderRadius: 22, backgroundColor: colors.sheet, shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 16, shadowOffset: { width: 0, height: 6 } }}>
+          <Text style={{ flex: 1, color: colors.text, fontSize: 15 }}>已选 {sel.size} 话</Text>
+          <PillButton small variant="soft" icon="settings-outline" label="存到" onPress={() => setSheet(true)} />
+          <PillButton small icon="arrow-down" label="下载" disabled={!sel.size} loading={busy === "sel"} onPress={() => void download("sel", { chapterIds: [...sel] }, `${d.title}（${sel.size} 话）`)} />
+        </View>
+      ) : null}
+
+      {d ? (
+        <Sheet visible={sheet} onClose={() => setSheet(false)} title={selecting ? "下载设置" : "下载到书库"}>
+          <View style={{ gap: 18, paddingBottom: 6 }}>
+            <TargetRows kind={d.kind} target={target} setTarget={setTarget} />
+            {!selecting ? (
+              <View style={{ gap: 10 }}>
+                <PillButton icon="arrow-down" label={notDownloaded.length ? `下载全部未下载的 ${notDownloaded.length} 话` : "已全部下载"} disabled={!notDownloaded.length} loading={busy === "all"}
+                  onPress={() => void download("all", { chapterIds: notDownloaded.map((c) => c.id) }, `${d.title}（${notDownloaded.length} 话）`)} />
+                <PillButton variant="soft" icon="checkmark-circle-outline" label="选择章节下载" onPress={() => startSelect()} />
+              </View>
+            ) : <PillButton label="完成" onPress={() => setSheet(false)} />}
+          </View>
+        </Sheet>
       ) : null}
     </Screen>
   );

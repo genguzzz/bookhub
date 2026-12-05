@@ -5,7 +5,7 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BookRow, SeriesTile } from "@/components/BookCards";
-import { EmptyState, ErrorBox, FadeIn, ListItem, PillButton, Screen, SectionTitle, tap } from "@/components/ui";
+import { EmptyState, ErrorBox, FadeIn, ListItem, PillButton, Screen, SectionTitle } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useQuery } from "@/lib/query";
 import { colors, radius } from "@/lib/theme";
@@ -28,9 +28,9 @@ export default function Search() {
         <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8, height: 42, borderRadius: radius.md, paddingHorizontal: 12, backgroundColor: colors.cardMuted }}>
           <Ionicons name="search" size={17} color={colors.textFaint} />
           <TextInput autoFocus value={text} onChangeText={setText} placeholder="书名、作者、系列、ISBN 或拼音" placeholderTextColor={colors.textFaint} returnKeyType="search" style={{ flex: 1, color: colors.text, fontSize: 16, height: "100%" }} accessibilityLabel="搜索书库" />
-          {r.loading ? <ActivityIndicator size="small" color={colors.textFaint} /> : text ? <Pressable hitSlop={8} onPress={() => { tap(); setText(""); }}><Ionicons name="close-circle" size={17} color={colors.textFaint} /></Pressable> : null}
+          {r.loading ? <ActivityIndicator size="small" color={colors.textFaint} /> : text ? <Pressable hitSlop={8} onPress={() => { setText(""); }}><Ionicons name="close-circle" size={17} color={colors.textFaint} /></Pressable> : null}
         </View>
-        <Pressable hitSlop={8} onPress={() => { tap(); router.back(); }}><Text style={{ color: colors.primary, fontSize: 16 }}>取消</Text></Pressable>
+        <Pressable hitSlop={8} onPress={() => { router.back(); }}><Text style={{ color: colors.primary, fontSize: 16 }}>取消</Text></Pressable>
       </View>
       <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: insets.bottom + 40 }}>
         {r.error ? <ErrorBox style={{ marginHorizontal: 0 }} text={r.error} onRetry={() => void r.refresh()} /> : null}
@@ -50,7 +50,7 @@ export default function Search() {
             {d.persons.length ? (
               <>
                 <SectionTitle title="作者" />
-                <View style={{ borderRadius: radius.md, overflow: "hidden", backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
+                <View style={{ borderRadius: radius.md, overflow: "hidden", backgroundColor: colors.card }}>
                   {d.persons.map((p, i) => <ListItem key={p.id} icon="person-outline" title={p.name} detail={`${p.bookCount} 本`} onPress={() => router.push(`/person/${p.id}`)} last={i === d.persons.length - 1} />)}
                 </View>
               </>

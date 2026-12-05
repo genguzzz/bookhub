@@ -75,6 +75,7 @@ func (m *Manager) Covers() *covers.Store { return m.covers }
 // watcher (data/inbox). Watch failures set the library state to watch_error with a message.
 func (m *Manager) Start(ctx context.Context) error {
 	m.ctx = ctx
+	go m.backfillIndex(ctx)
 	if err := RefreshSortKeys(ctx, m.db); err != nil {
 		log.Error("sort keys not rebuilt", "err", err)
 	}

@@ -224,12 +224,16 @@ srcs = call("GET", "/api/sources") or []
 check([s["id"] for s in srcs][:3] == ["zlib", "annas", "libgen"], "source registry order")
 call("GET", "/api/sources/sample")
 call("GET", "/api/sources/mangadex/explore")
+sc = call("GET", "/api/sources/sample-comic/search?q=") or {"items": []}
+check(sc["items"] and all(i.get("sourceId") == "sample-comic" for i in sc["items"]), "sample-comic: items carry sourceId")
 
 
 def download_flow(source_id, query, want_format=None, timeout=600):
     res = call("GET", f"/api/sources/{source_id}/search?q=" + urllib.request.quote(query), timeout=120)
     items = (res or {}).get("items", [])
     check(items, f"{source_id}: search {query!r} returns items")
+    # clients build /item/{sourceId}/{itemId} from these: an empty sourceId opened 页面不存在 on the phone
+    check(all(i.get("sourceId") == source_id for i in items), f"{source_id}: search items carry sourceId")
     for it in items:
         if want_format and want_format not in it.get("formats", []):
             continue

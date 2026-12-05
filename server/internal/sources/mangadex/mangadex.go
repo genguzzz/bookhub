@@ -70,7 +70,7 @@ func (s *Source) Info() model.SourceInfo {
 	return model.SourceInfo{
 		ID: ID, Name: name, Kind: model.KindComic, Version: "1",
 		Hosts: []string{"api.mangadex.org", "uploads.mangadex.org", "*.mangadex.network"},
-		Caps:  model.SourceCaps{Search: true, Explore: true, Download: true, Pages: true},
+		Caps:  model.SourceCaps{Search: true, Download: true, Pages: true},
 		Filters: []model.SourceFilter{
 			{Key: "contentRating", Label: "分级", Type: "multi", Options: []model.Option{{Value: "safe", Label: "全年龄"},
 				{Value: "suggestive", Label: "轻度"}, {Value: "erotica", Label: "成人"}}},
@@ -318,7 +318,10 @@ func (s *Source) Search(ctx context.Context, q model.Query) (*model.SourcePage, 
 	if strings.TrimSpace(q.Q) == "" {
 		return nil, model.Errorf(model.CodeBadRequest, "请输入关键词")
 	}
-	v := url.Values{"title": {strings.TrimSpace(q.Q)}, "order[relevance]": {"desc"}}
+	// only titles with chapters in the reading languages: licensed titles whose chapters were removed and titles
+	// translated only into other languages would open to an empty chapter list
+	v := url.Values{"title": {strings.TrimSpace(q.Q)}, "order[relevance]": {"desc"}, "hasAvailableChapters": {"true"}}
+	v["availableTranslatedLanguage[]"] = s.languages()
 	p, err := s.list(ctx, v, q.Page, q.Filters)
 	if err != nil {
 		return nil, s.fail("search", err)

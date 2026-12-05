@@ -10,6 +10,7 @@ import { invalidate, markStale } from "./query";
 import { deviceName, type ServerEvent } from "./api";
 import { clearTasks, reloadTasks, removeTask, setIngestPending, upsertTask } from "./tasks";
 import { logger } from "./log";
+import { cacheImported } from "./bookCache";
 
 const log = logger("events");
 
@@ -46,7 +47,10 @@ function dispatch(ev: ServerEvent) {
     case "task.updated":
       upsertTask(ev.task);
       if (ev.task.status === "done") {
-        if (ev.task.result?.bookIds.length) invalidate("home");
+        if (ev.task.result?.bookIds.length) {
+          invalidate("home");
+          if (ev.task.kind === "download") cacheImported(ev.task.result.bookIds);
+        }
         // the source item now shows 已在书库 / downloaded chapters
         if (ev.task.source) invalidate(`srcitem:${ev.task.source.sourceId}:${ev.task.source.itemId}`);
       }

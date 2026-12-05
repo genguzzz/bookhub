@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { ActionSheet } from "@/components/ActionSheet";
-import { Card, EmptyState, ErrorBox, IconButton, PillButton, Pull, Screen, Segmented, Sheet, Skeleton, TopBar, styles, tap, toast, toastError } from "@/components/ui";
+import { Card, EmptyState, ErrorBox, IconButton, PillButton, Pull, Screen, Segmented, Sheet, Skeleton, TopBar, styles, toast, toastError } from "@/components/ui";
 import { api, type Kind, type Library } from "@/lib/api";
 import { invalidate, mutate, useQuery } from "@/lib/query";
 import { ago } from "@/lib/format";
@@ -14,7 +14,7 @@ function FolderPicker({ value, onPick }: { value: string; onPick: (p: string) =>
   const [path, setPath] = useState<string | undefined>(value || undefined);
   const q = useQuery(`dirs:${path ?? ""}`, () => api.dirs(path), { staleMs: 5000 });
   return (
-    <View style={{ borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, overflow: "hidden" }}>
+    <View style={{ borderRadius: radius.md, overflow: "hidden" }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, padding: 10, backgroundColor: colors.cardMuted }}>
         <IconButton name="arrow-up" size={18} label="上一级" disabled={!q.data?.parent} onPress={() => setPath(q.data?.parent ?? undefined)} />
         <Text style={{ flex: 1, fontSize: 13, color: colors.text }} numberOfLines={1}>{q.data?.path ?? path ?? "/"}</Text>
@@ -24,7 +24,7 @@ function FolderPicker({ value, onPick }: { value: string; onPick: (p: string) =>
       {q.loading && !q.data ? <ActivityIndicator style={{ padding: 14 }} color={colors.primary} /> : null}
       <ScrollView style={{ maxHeight: 220 }} nestedScrollEnabled>
         {q.data?.dirs.map((d) => (
-          <Pressable key={d} onPress={() => { tap(); setPath(`${q.data!.path.replace(/\/$/, "")}/${d}`); }} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 11, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: pressed ? colors.cardMuted : "transparent" })}>
+          <Pressable key={d} onPress={() => { setPath(`${q.data!.path.replace(/\/$/, "")}/${d}`); }} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 11, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: pressed ? colors.cardMuted : "transparent" })}>
             <Ionicons name="folder-outline" size={18} color={colors.primary} />
             <Text style={{ flex: 1, color: colors.text, fontSize: 14 }} numberOfLines={1}>{d}</Text>
             <Ionicons name="chevron-forward" size={14} color={colors.textFaint} />
@@ -108,11 +108,11 @@ function LibraryCard({ l, onMore }: { l: Library; onMore: () => void }) {
       <Text style={styles.faint}>{l.kind === "comic" ? `${l.seriesCount} 部 · ` : ""}{l.bookCount} 本 · {l.scannedAt ? `扫描于 ${ago(l.scannedAt)}` : "还没扫描"}</Text>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
         <Text style={[styles.body, { flex: 1 }]}>监听文件夹变化</Text>
-        <Switch value={l.watch} onValueChange={(v) => { tap(); void update({ watch: v }); }} trackColor={{ true: colors.primary }} />
+        <Switch value={l.watch} onValueChange={(v) => { void update({ watch: v }); }} trackColor={{ true: colors.primary }} />
       </View>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
         <Text style={[styles.body, { flex: 1 }]}>新文件直接入库</Text>
-        <Switch value={l.autoImport} onValueChange={(v) => { tap(); void update({ autoImport: v }); }} trackColor={{ true: colors.primary }} />
+        <Switch value={l.autoImport} onValueChange={(v) => { void update({ autoImport: v }); }} trackColor={{ true: colors.primary }} />
       </View>
     </Card>
   );

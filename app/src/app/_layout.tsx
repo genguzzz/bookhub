@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Platform, Text, useColorScheme, View } from "react-native";
+import { ActivityIndicator, Appearance, Platform, Text, useColorScheme, View } from "react-native";
 import { Stack, router, type Href } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as ScreenOrientation from "expo-screen-orientation";
@@ -34,6 +34,11 @@ export default function RootLayout() {
   const token = useSettings((s) => s.token);
   const system = useColorScheme();
   const scheme: Scheme = pref === "light" || pref === "dark" ? pref : system === "dark" ? "dark" : "light";
+  // Native views (tab bar, screen containers, alerts, keyboard) take the app's choice, not only the system's:
+  // without the override a 夜间 choice on a phone in light mode left native backgrounds white.
+  useEffect(() => {
+    if (Platform.OS !== "web") Appearance.setColorScheme(pref === "system" ? "auto" : pref);
+  }, [pref]);
   // Applied before any child renders; the key below remounts the tree on change (navigation state is kept by
   // the container). Frozen while the reader is open, which follows the change itself.
   const readerOpen = useReaderOpen();

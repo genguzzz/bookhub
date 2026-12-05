@@ -24,6 +24,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"bookhub/internal/config"
@@ -56,6 +57,8 @@ type Source struct {
 	dl       *http.Client
 	checked  *time.Time
 	checkMsg string
+	// book feed URL → its cover URL (bookFeedImage)
+	feedCovers sync.Map
 }
 
 func New(d Deps) *Source {
@@ -75,7 +78,7 @@ func (s *Source) Info() model.SourceInfo {
 		title = t
 	}
 	return model.SourceInfo{ID: ID, Name: title, Kind: model.KindEbook, Version: "1", Hosts: hosts,
-		Caps: model.SourceCaps{Search: true, Explore: true, Download: true, Pages: true}, Filters: []model.SourceFilter{}}
+		Caps: model.SourceCaps{Search: true, Download: true, Pages: true}, Filters: []model.SourceFilter{}}
 }
 
 func (s *Source) Status(ctx context.Context) model.SourceStatus {
@@ -101,6 +104,8 @@ func (s *Source) Settings() []model.SourceSetting {
 	}
 	return []model.SourceSetting{
 		{Key: "url", Label: "OPDS 地址", Type: "text", Value: v("url"), Help: "目录根地址，如 https://calibre.example.com/opds"},
+		{Key: "search", Label: "搜索地址", Type: "text", Value: v("search"),
+			Help: "可选。书库自带的搜索描述失效时填写，用 {searchTerms} 代表关键词，如 https://www.gutenberg.org/ebooks/search.opds/?query={searchTerms}"},
 		{Key: "title", Label: "显示名称", Type: "text", Value: v("title")},
 		{Key: "username", Label: "用户名", Type: "text", Value: v("username")},
 		{Key: "password", Label: "密码", Type: "password", Value: nil, Set: s.settings.Get("password") != ""},
@@ -116,6 +121,10 @@ func (s *Source) ApplySettings(values map[string]*string) error {
 				if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 					return model.Errorf(model.CodeBadRequest, "OPDS 地址必须是 http(s) 网址")
 				}
+			}
+		case "search":
+			if v != nil && *v != "" && !strings.Contains(*v, "{searchTerms}") {
+				return model.Errorf(model.CodeBadRequest, "搜索地址里要有 {searchTerms}")
 			}
 		case "title", "username", "password":
 		default:
@@ -372,7 +381,7 @@ func (s *Source) toItem(f *Feed, e Entry) model.SourceItem {
 			thumb = l.Href
 		}
 	}
-	if c := firstNonEmpty(thumb, cover); c != "" {
+	if c := firstNonEmpty(cover, thumb); c != "" && !strings.HasPrefix(c, "data:") {
 		if u, err := f.URL.Parse(c); err == nil {
 			cu := u.String()
 			it.CoverURL = &cu // proxied by the registry (CoverFetcher) so credentials stay server-side
@@ -384,15 +393,60 @@ func (s *Source) toItem(f *Feed, e Entry) model.SourceItem {
 	return it
 }
 
-func (s *Source) page(f *Feed, page int) *model.SourcePage {
+// page lists a search result or section feed. Some catalogs (Project Gutenberg) list each book as a navigation
+// entry pointing to the book's own feed, whose entries are its editions: such an entry is a book item (id = that
+// feed, entry ""), recognised in search results, or by an author or a cover image elsewhere (a category entry has
+// neither).
+func (s *Source) page(f *Feed, page int, search bool) *model.SourcePage {
 	out := &model.SourcePage{Items: []model.SourceItem{}, Page: page, HasMore: f.link("next") != nil}
 	for _, e := range f.Entries {
-		if isNavigation(e) {
+		if !isNavigation(e) {
+			out.Items = append(out.Items, s.toItem(f, e))
 			continue
 		}
-		out.Items = append(out.Items, s.toItem(f, e))
+		if !search && len(e.Authors) == 0 && !hasImage(e) {
+			continue
+		}
+		if u := navTarget(f, e); u != "" {
+			it := s.toItem(f, e)
+			it.ID = itemID(u, "")
+			if it.CoverURL == nil {
+				// the list has no cover (Gutenberg: a generic data: icon); the book's own feed has it, read when shown
+				c := bookFeedCover + u
+				it.CoverURL = &c
+			}
+			if len(it.Authors) == 0 {
+				// Gutenberg puts the author as the entry's plain-text content
+				if c := strings.TrimSpace(e.Content); c != "" && len(c) < 80 && !strings.Contains(c, "\n") {
+					it.Authors = []string{c}
+					it.Description = nil
+				}
+			}
+			out.Items = append(out.Items, it)
+		}
 	}
 	return out
+}
+
+func hasImage(e Entry) bool {
+	for _, l := range e.Links {
+		if l.Rel == relImage || l.Rel == relThumbnail {
+			return true
+		}
+	}
+	return false
+}
+
+// navTarget is the absolute URL of a navigation entry's feed link.
+func navTarget(f *Feed, e Entry) string {
+	for _, l := range e.Links {
+		if strings.Contains(l.Type, "application/atom+xml") {
+			if u, err := f.URL.Parse(l.Href); err == nil {
+				return u.String()
+			}
+		}
+	}
+	return ""
 }
 
 // follow walks rel="next" page-1 times from f.
@@ -416,6 +470,9 @@ func (s *Source) follow(ctx context.Context, f *Feed, page int) (*Feed, error) {
 // ---------- search / explore ----------
 
 func (s *Source) searchTemplate(ctx context.Context) (string, error) {
+	if t := strings.TrimSpace(s.settings.Get("search")); t != "" {
+		return t, nil
+	}
 	root, err := s.feed(ctx, "")
 	if err != nil {
 		return "", err
@@ -472,7 +529,7 @@ func (s *Source) Search(ctx context.Context, q model.Query) (*model.SourcePage, 
 	if f, err = s.follow(ctx, f, page); err != nil {
 		return nil, s.fail("search", err)
 	}
-	return s.page(f, page), nil
+	return s.page(f, page, true), nil
 }
 
 func (s *Source) Sections(ctx context.Context) ([]model.ExploreSection, error) {
@@ -510,7 +567,7 @@ func (s *Source) Explore(ctx context.Context, sectionID string, page int) (*mode
 	if f, err = s.follow(ctx, f, page); err != nil {
 		return nil, s.fail("explore", err)
 	}
-	return s.page(f, page), nil
+	return s.page(f, page, false), nil
 }
 
 // ---------- detail / fetch / pages ----------
@@ -528,6 +585,9 @@ func (s *Source) entry(ctx context.Context, itemID string) (*Feed, *Entry, error
 	if err != nil {
 		return nil, nil, err
 	}
+	if entryID == "" {
+		return f, bookOfFeed(f), nil
+	}
 	for i := range f.Entries {
 		if f.Entries[i].ID == entryID {
 			return f, &f.Entries[i], nil
@@ -536,13 +596,39 @@ func (s *Source) entry(ctx context.Context, itemID string) (*Feed, *Entry, error
 	return nil, nil, model.Errorf(model.CodeNotFound, "OPDS 书库里已经没有这个条目")
 }
 
+// bookOfFeed merges a book's own feed (one entry per edition) into one entry: the metadata of the first edition
+// with acquisition links, the links of all editions in feed order (variant ids are indexes into them).
+func bookOfFeed(f *Feed) *Entry {
+	var base *Entry
+	links := []Link{}
+	for i := range f.Entries {
+		e := &f.Entries[i]
+		if isNavigation(*e) {
+			continue
+		}
+		if base == nil {
+			base = e
+		}
+		links = append(links, e.Links...)
+	}
+	if base == nil {
+		return &Entry{Title: f.Title}
+	}
+	m := *base
+	if m.Title == "" {
+		m.Title = f.Title
+	}
+	m.Links = links
+	return &m
+}
+
 func (s *Source) Detail(ctx context.Context, itemID string) (*model.SourceDetail, error) {
 	f, e, err := s.entry(ctx, itemID)
 	if err != nil {
 		return nil, s.fail("detail", err)
 	}
 	it := s.toItem(f, *e)
-	it.SourceID = ID
+	it.ID, it.SourceID = itemID, ID
 	d := &model.SourceDetail{SourceItem: it, Variants: []model.Variant{}, Chapters: []model.Chapter{}, Extra: []model.LabelValue{}}
 	lang := ""
 	if it.Language != nil {
@@ -705,9 +791,50 @@ func (s *Source) FetchPage(ctx context.Context, p model.PageRef) (io.ReadCloser,
 	return s.fetchImage(ctx, p.Ref)
 }
 
+// bookFeedCover marks a cover ref that names a book's feed instead of an image: the cover is that feed's image link.
+const bookFeedCover = "bookfeed:"
+
 // FetchCover proxies covers: they may need the catalog's credentials.
 func (s *Source) FetchCover(ctx context.Context, ref string) (io.ReadCloser, string, error) {
+	if feedURL, ok := strings.CutPrefix(ref, bookFeedCover); ok {
+		img, err := s.bookFeedImage(ctx, feedURL)
+		if err != nil {
+			return nil, "", err
+		}
+		ref = img
+	}
 	return s.fetchImage(ctx, ref)
+}
+
+// bookFeedImage finds the cover link of a book's own feed (cached: a list shows many covers, each is asked once).
+func (s *Source) bookFeedImage(ctx context.Context, feedURL string) (string, error) {
+	if v, ok := s.feedCovers.Load(feedURL); ok {
+		return v.(string), nil
+	}
+	f, err := s.feed(ctx, feedURL)
+	if err != nil {
+		return "", s.fail("cover", err)
+	}
+	e := bookOfFeed(f)
+	var cover, thumb string
+	for _, l := range e.Links {
+		switch {
+		case l.Rel == relImage && !strings.HasPrefix(l.Href, "data:"):
+			cover = l.Href
+		case l.Rel == relThumbnail && !strings.HasPrefix(l.Href, "data:"):
+			thumb = l.Href
+		}
+	}
+	c := firstNonEmpty(cover, thumb)
+	if c == "" {
+		return "", model.Errorf(model.CodeNotFound, "这本书没有封面")
+	}
+	u, err := f.URL.Parse(c)
+	if err != nil {
+		return "", err
+	}
+	s.feedCovers.Store(feedURL, u.String())
+	return u.String(), nil
 }
 
 func firstNonEmpty(v ...string) string {

@@ -195,6 +195,7 @@ func (m *Manager) finishImport(ctx context.Context, h *Handle, bookIDs []int64, 
 	if err := m.importer.FillFromSource(ctx, bookIDs, detail); err != nil {
 		return err
 	}
+	m.importer.Enrich(ctx, bookIDs)
 	h.Step("metadata", "done")
 	h.Step("index", "active")
 	h.Message("正在更新索引")

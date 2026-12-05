@@ -437,7 +437,7 @@ func (m *Manager) ApproveTask(ctx context.Context, userID, itemID int64, library
 	if r.status != "pending" && r.status != "failed" {
 		return nil, model.Errorf(model.CodeConflict, "这一项已经处理过了")
 	}
-	steps := []model.TaskStep{{Key: "import", Label: "入库", State: "pending"}, {Key: "index", Label: "索引", State: "pending"}}
+	steps := []model.TaskStep{{Key: "import", Label: "入库", State: "pending"}, {Key: "metadata", Label: "元数据", State: "pending"}, {Key: "index", Label: "索引", State: "pending"}}
 	return m.tasks.Submit(ctx, model.TaskImport, "入库《"+r.proposal.title()+"》", userID, importPayload{ItemID: itemID, LibraryID: libraryID, AddAsFormatOf: addAsFormatOf}, nil, steps)
 }
 
@@ -456,6 +456,10 @@ func (m *Manager) runImport(ctx context.Context, h *tasks.Handle, raw json.RawMe
 		r.IngestItemIDs = []int64{p.ItemID}
 	})
 	h.Step("import", "done")
+	h.Step("metadata", "active")
+	h.Message("正在补全元数据")
+	m.Enrich(ctx, ids)
+	h.Step("metadata", "done")
 	h.Step("index", "active")
 	if err := m.Reindex(ctx, ids); err != nil {
 		return err

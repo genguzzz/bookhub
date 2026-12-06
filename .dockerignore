@@ -1,0 +1,17 @@
+# Only what the image build needs (Dockerfile): sources, lock files, no local builds or data.
+**/node_modules
+**/dist
+**/.expo
+app
+data
+qa
+docs
+.git
+.github
+server/bookhub
+server/.env
+server/internal/webui/dist/*
+!server/internal/webui/dist/.gitkeep
+server/internal/webui/reader/*
+!server/internal/webui/reader/.gitkeep
+*.log

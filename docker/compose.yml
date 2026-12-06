@@ -1,0 +1,13 @@
+# bookhub with Docker Compose (docs/DOCKER.md). Copy this folder, adjust the paths and the env file, then:
+#   docker compose up -d
+services:
+  bookhub:
+    image: ghcr.io/genguzzz/bookhub:latest
+    container_name: bookhub
+    restart: unless-stopped
+    ports:
+      - "8090:8090"            # put a reverse proxy with HTTPS in front for use outside your network
+    env_file: bookhub.env
+    volumes:
+      - ./data:/data           # database, covers, caches, logs: back this up
+      - ./library:/library     # book and comic folders; add libraries under /library in the web app settings (Libraries)

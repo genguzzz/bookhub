@@ -53,9 +53,34 @@ The user interface is in Simplified Chinese.
 | `shared/` | TypeScript types, API client and reader protocol shared by all three clients |
 | `scripts/` | `dev.sh` (local development), `instance.sh` (instance config), `ota.sh`, `release.sh`, `publish.sh`, smoke and end-to-end tests |
 | `docs/` | Design, API, reader, sources, AI, local development, deploy prompt, fork maintenance |
+| `Dockerfile`, `docker/` | Server image and a Compose example ([`docs/DOCKER.md`](docs/DOCKER.md)) |
 | `.github/workflows/ios.yml` | GitHub Actions build of an unsigned IPA |
+| `.github/workflows/docker.yml` | GitHub Actions build of the server image (amd64, arm64), pushed to GHCR on release tags |
 
 ## Deploying
+
+There are two ways to run the server; the web app and the reader come with it either way.
+
+### Docker (quickest)
+
+A ready image for amd64 and arm64 is published with every release: `ghcr.io/genguzzz/bookhub`.
+
+```bash
+mkdir bookhub && cd bookhub
+curl -fsSLO https://raw.githubusercontent.com/genguzzz/bookhub/main/docker/compose.yml
+curl -fsSLO https://raw.githubusercontent.com/genguzzz/bookhub/main/docker/bookhub.env
+mkdir -p data library/books library/comics
+# edit bookhub.env: set BOOKHUB_BASE_URL to the address people will open
+docker compose up -d
+```
+
+Open `http://<host>:8090`: the first visit creates the admin account. Add libraries for `/library/books` and
+`/library/comics` under 设置 → 书库 (files copied into those folders are scanned and kept in sync), and create invite
+codes in the admin console (`/admin`) — registration needs one. `data/` holds the database and caches: back it up.
+Updating is `docker compose pull && docker compose up -d`. Volumes, permissions, HTTPS, pinning versions and rolling
+back: [`docs/DOCKER.md`](docs/DOCKER.md).
+
+### systemd, and the iPhone app
 
 The server is one Go binary that needs only systemd (and a reverse proxy). The iPhone app's bundle id and server
 address are **compiled into the IPA**, so to use the app:
@@ -86,6 +111,7 @@ Open the web app, create the admin account on the first visit, and add folders u
 
 | Document | Contents |
 |---|---|
+| [`docs/DOCKER.md`](docs/DOCKER.md) | Running the server image: volumes, settings, HTTPS, updates and rollback |
 | [`docs/DEPLOY_PROMPT.md`](docs/DEPLOY_PROMPT.md) | Prompt template for the first deployment (adjust it to your environment) |
 | [`docs/UPSTREAM.md`](docs/UPSTREAM.md) | Fork maintenance: what goes in config, updating from upstream, releasing your own builds |
 | [`docs/DEV.md`](docs/DEV.md) | Local development: the whole stack in one command, test data, end-to-end tests |

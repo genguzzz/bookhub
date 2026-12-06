@@ -38,9 +38,32 @@ KOReader / OPDS ───┘              ├─ 书库文件夹（本地，或 
 | `shared/` | 三端共用的 TypeScript 类型、API 客户端、阅读器协议 |
 | `scripts/` | `dev.sh`（本地开发）、`instance.sh`（实例配置）、`ota.sh`、`release.sh`、`publish.sh`、冒烟与端到端测试 |
 | `docs/` | 设计、API、阅读器、来源、AI、本地开发、部署提示词、fork 维护 |
+| `Dockerfile`、`docker/` | 服务端镜像与 Compose 示例（[`docs/DOCKER.md`](docs/DOCKER.md)） |
 | `.github/workflows/ios.yml` | GitHub Actions 编译未签名 IPA |
+| `.github/workflows/docker.yml` | GitHub Actions 构建服务端镜像（amd64、arm64），发版时推到 GHCR |
 
 ## 部署
+
+服务端有两种运行方式，网页和阅读器都内置在里面。
+
+### Docker（最快）
+
+每次发版都会发布 amd64 和 arm64 的镜像：`ghcr.io/genguzzz/bookhub`。
+
+```bash
+mkdir bookhub && cd bookhub
+curl -fsSLO https://raw.githubusercontent.com/genguzzz/bookhub/main/docker/compose.yml
+curl -fsSLO https://raw.githubusercontent.com/genguzzz/bookhub/main/docker/bookhub.env
+mkdir -p data library/books library/comics
+# 编辑 bookhub.env：把 BOOKHUB_BASE_URL 设成大家访问的地址
+docker compose up -d
+```
+
+打开 `http://<主机>:8090`，第一次访问时创建管理员账号。在 设置 → 书库 添加 `/library/books` 和 `/library/comics`
+两个书库（放进这两个文件夹的文件会自动扫描和同步），在管理后台（`/admin`）生成邀请码，注册必须有邀请码。`data/` 里是数据库和缓存，
+记得备份。更新：`docker compose pull && docker compose up -d`。卷、权限、HTTPS、固定版本与回滚见 [`docs/DOCKER.md`](docs/DOCKER.md)。
+
+### systemd 与 iPhone App
 
 服务端是一个 Go 二进制，只需要 systemd（和一个反代）。iPhone App 的 bundle id 与服务器地址**编译时嵌进 IPA**，所以要用 App 的话：
 
@@ -65,6 +88,7 @@ KOReader / OPDS ───┘              ├─ 书库文件夹（本地，或 
 
 | 文档 | 内容 |
 |---|---|
+| [`docs/DOCKER.md`](docs/DOCKER.md) | 用 Docker 运行：卷、配置、HTTPS、更新与回滚 |
 | [`docs/DEPLOY_PROMPT.md`](docs/DEPLOY_PROMPT.md) | 首次部署的提示词模板（按你的环境调整） |
 | [`docs/UPSTREAM.md`](docs/UPSTREAM.md) | fork 维护：什么放配置、怎么从上游更新、怎么发自己的版本 |
 | [`docs/DEV.md`](docs/DEV.md) | 本地开发：一条命令起全套、测试数据、端到端测试 |

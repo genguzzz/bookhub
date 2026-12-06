@@ -21,6 +21,8 @@ svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-widt
 .stage { position: absolute; inset: 0; overflow: hidden; }
 .page { position: absolute; inset: 0; background: var(--page-bg); color: var(--page-fg); padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); }
 .book { position: absolute; inset: var(--inset-top) var(--safe-right) var(--inset-bottom) var(--safe-left); overflow: hidden; }
+/* comics and PDFs fill the screen edge to edge (the page image is the content; its controls sit over it) */
+.comic-ui .book { inset: 0; }
 .fx { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 5; display: block; }
 .dim { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 200ms var(--ease); z-index: 6; }
 
@@ -58,18 +60,24 @@ img.loading { opacity: 0; }
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
 /* chrome */
+/* bars fade (and the bottom panel slides) in; no backdrop-filter: WebKit pops the blur in after an opacity
+   animation, and the bar colours are nearly opaque anyway */
 .bar { position: absolute; left: 0; right: 0; z-index: 20; background: var(--ui-bar); color: var(--ui-text);
-  -webkit-backdrop-filter: saturate(1.6) blur(18px); backdrop-filter: saturate(1.6) blur(18px); transition: transform 280ms var(--ease), opacity 200ms var(--ease); }
-/* Apple Books style: round floating buttons on top (no bar), a floating rounded panel at the bottom */
-.top { top: 0; padding: calc(var(--safe-top) + 8px) calc(var(--safe-right) + 14px) 8px calc(var(--safe-left) + 14px); display: flex; align-items: center; gap: 10px;
-  background: none; -webkit-backdrop-filter: none; backdrop-filter: none; transform: translateY(-12px); opacity: 0; pointer-events: none; }
-.top .ib { width: 40px; height: 40px; border-radius: 50%; background: var(--ui-bar); -webkit-backdrop-filter: saturate(1.6) blur(18px); backdrop-filter: saturate(1.6) blur(18px);
-  box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+  transition: transform 280ms var(--ease), opacity 200ms var(--ease); }
+/* Apple Books style: round buttons on top, a floating rounded panel at the bottom. The top bar lies over the page
+   (it never pushes the text down) on a strip of the page colour that fades out below the buttons, so the title and
+   buttons never sit on bare text. No backdrop-filter there: WebKit skips the blur while the bar's opacity animates
+   and snaps it in at the end (a flash). Both bars move the same way: slide 16 px in from their edge while fading. */
+.top { top: 0; padding: calc(var(--safe-top) + 8px) calc(var(--safe-right) + 14px) 14px calc(var(--safe-left) + 14px); display: flex; align-items: center; gap: 10px;
+  background: none; transform: translateY(-16px); opacity: 0; pointer-events: none; isolation: isolate; }
+.top::before { content: ""; position: absolute; inset: 0 0 -22px 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(to bottom, var(--page-bg) 0%, var(--page-bg) 76%, color-mix(in srgb, var(--page-bg) 0%, transparent) 100%); }
+.top .ib { width: 40px; height: 40px; border-radius: 50%; background: var(--ui-chip); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
 .top .ib svg.i { width: 20px; height: 20px; }
 .bottom { bottom: calc(var(--safe-bottom) + 10px); left: calc(var(--safe-left) + 12px); right: calc(var(--safe-right) + 12px); max-width: 560px; margin: 0 auto;
   padding: 10px 12px 6px; border-radius: 22px; box-shadow: 0 8px 30px rgba(0,0,0,.16); transform: translateY(16px); opacity: 0; pointer-events: none; }
 .menu-on .top, .menu-on .bottom { transform: none; opacity: 1; pointer-events: auto; }
-.top .title { flex: 1; min-width: 0; text-align: center; font-size: 13px; font-weight: 600; color: var(--ui-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; }
+.top .title { flex: 1; min-width: 0; text-align: center; font-size: 14px; font-weight: 600; color: var(--ui-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; }
 .ib { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; transition: background 140ms var(--ease), transform 120ms var(--ease); }
 .ib:hover { background: var(--ui-chip); }
 .ib:active, .tb:active, .chip:active, .btn:active, .row-btn:active { transform: scale(0.94); }
@@ -178,7 +186,8 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
 .fontsz .fsv { width: 64px; text-align: center; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ui-text); }
 .stepper { display: flex; align-items: center; background: var(--ui-ctl); border-radius: 10px; flex: none; }
 .stepper button { width: 38px; height: 34px; font-size: 18px; border-radius: 10px; color: var(--ui-text); transition: transform 120ms var(--ease), background 120ms; }
-.stepper button:active { background: var(--ui-line); }
+.stepper button:active:not(:disabled) { background: var(--ui-line); }
+.stepper button:disabled { opacity: .3; }
 .stepper span { min-width: 46px; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums; }
 .switch { width: 50px; height: 30px; border-radius: 15px; background: var(--ui-ctl); position: relative; transition: background 180ms var(--ease); flex: none; }
 .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform 220ms var(--ease); }

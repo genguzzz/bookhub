@@ -27,8 +27,9 @@ export interface ComicSettings {
   tapLayout: "l" | "lr" | "kindle" | "off";
   /** Swap the back / forward zones. */
   tapInvert: boolean;
-  /** Behind the pages: the theme's page colour or a fixed one. */
-  background: "theme" | "black" | "gray" | "white";
+  /** Behind comic and PDF pages, which are images: black or white only. auto = black with a dark theme, white with
+   * a light one. Older settings ("theme", "gray") are read as auto (reader main.ts withDefaults). */
+  background: "auto" | "black" | "white";
   /** Page number pill while the menu is hidden. */
   pageNumber: boolean;
   doubleTapZoom: boolean;
@@ -83,7 +84,7 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   keepAwake: true,
   footer: { page: true, progress: true, clock: true, chapter: true },
   comic: { mode: "single", direction: "ltr", fit: "screen", coverAlone: true, turnMode: "slide", preload: 3, webtoonGap: 0,
-    tapLayout: "l", tapInvert: false, background: "theme", pageNumber: true, doubleTapZoom: true },
+    tapLayout: "l", tapInvert: false, background: "auto", pageNumber: true, doubleTapZoom: true },
 };
 
 // ---- message payloads ----

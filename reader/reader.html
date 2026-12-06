@@ -18,6 +18,10 @@
           }
           document.documentElement.style.setProperty("--page-bg", bg);
           document.documentElement.style.background = bg;
+          // the colour scheme too: a frame whose scheme differs from the page around it (the web app in night mode)
+          // gets an opaque white backdrop from the browser until its own first paint — a white flash on opening
+          var c = bg.replace("#", ""), lum = parseInt(c.slice(0, 2), 16) + parseInt(c.slice(2, 4), 16) + parseInt(c.slice(4, 6), 16);
+          document.documentElement.style.colorScheme = lum < 384 ? "dark" : "light";
         } catch (e) {}
       })();
     </script>

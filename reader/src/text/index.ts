@@ -38,6 +38,8 @@ export class TextEngine implements Engine {
   private tocTree: TocItem[] = [];
   private notes = new Map<string, Annotation>(); // cfi → annotation (highlights and notes)
   private docs = new Set<Document>();
+  /** Every loaded section of both views (the page and the ghost), for theme repaints. */
+  private sections = new Set<Document>();
   private turning = false;
   private lastAnnotationTap = 0;
   private wheelAt = 0;
@@ -176,7 +178,7 @@ export class TextEngine implements Engine {
   // ---------- settings ----------
   applySettings(s: ReaderSettings, colors: EngineContext["colors"]) {
     this.ctx.settings = s;
-    this.ctx.colors = colors;
+    this.setColors(colors);
     const r = this.view?.renderer;
     if (!r) return;
     this.layout(r, s, colors);
@@ -231,6 +233,7 @@ export class TextEngine implements Engine {
     this.ghost = ghost;
     this.mirror = mirror;
     mirror.addEventListener("draw-annotation", (e: CustomEvent) => this.onDraw(e.detail));
+    mirror.addEventListener("load", (e: CustomEvent) => this.markScript(e.detail.doc)); // same layout as the page (markScript)
     const t0 = performance.now();
     this.mirrorOpen = (async () => {
       await mirror.open(this.fbook);
@@ -526,17 +529,36 @@ export class TextEngine implements Engine {
     const root = doc.documentElement;
     root.style.setProperty("touch-action", scrolled ? "pan-y" : "none");
     root.style.setProperty("-webkit-touch-callout", "none");
-    if (!root.dataset.bhScript) {
-      // bookCss styles CJK and Latin text differently (fonts, tracking, indent, hyphenation); hyphenation needs a
-      // lang attribute, which many EPUBs leave out
-      const script = docScript(doc, this.bookLang);
-      root.dataset.bhScript = script;
-      const XML = "http://www.w3.org/XML/1998/namespace";
-      if (!root.getAttribute("lang") && !root.getAttributeNS(XML, "lang")) {
-        const fromBook = this.bookLang && !/^(zh|ja|ko)/.test(this.bookLang) ? this.bookLang : "";
-        root.setAttribute("lang", script === "cjk" ? (/^(zh|ja|ko)/.test(this.bookLang) ? this.bookLang : "zh") : fromBook || "en");
-      }
+    this.markScript(doc);
+  }
+
+  /** bookCss styles CJK and Latin text differently (fonts, tracking, indent, line height, hyphenation), keyed on
+   * `data-bh-script`; hyphenation also needs the right lang. Runs on the paginator's `load` (before the section is
+   * laid out) in BOTH views: a ghost section without the mark was laid out with the CJK rules, so its pages broke
+   * differently and a turn showed another page for a frame. */
+  private markScript(doc: Document) {
+    const root = doc.documentElement;
+    if (!this.sections.has(doc)) {
+      this.sections.add(doc);
+      doc.defaultView?.addEventListener("unload", () => this.sections.delete(doc));
+      paintDoc(doc, this.ctx.colors);
     }
+    if (root.dataset.bhScript) return;
+    const script = docScript(doc, this.bookLang);
+    root.dataset.bhScript = script;
+    const XML = "http://www.w3.org/XML/1998/namespace";
+    const declared = (root.getAttribute("lang") || root.getAttributeNS(XML, "lang") || "").toLowerCase();
+    const cjkLang = (l: string) => /^(zh|ja|ko)/.test(l);
+    // the text decides the hyphenation language: EPUB tags are often wrong (a Calibre English book tagged "nl" was
+    // hyphenated with the Dutch dictionary: "vie-wing"; Chinese-made EPUBs tag English sections zh)
+    let lang = "";
+    if (script === "latin") lang = looksEnglish(doc) ? "en" : declared && !cjkLang(declared) ? declared : this.bookLang && !cjkLang(this.bookLang) ? this.bookLang : "en";
+    else if (!declared) lang = cjkLang(this.bookLang) ? this.bookLang : "zh";
+    if (lang && lang !== declared) {
+      root.setAttribute("lang", lang);
+      root.removeAttributeNS(XML, "lang"); // xml:lang wins over lang in XHTML
+    }
+    markStructure(doc);
   }
 
   private hasSelection() {
@@ -635,6 +657,12 @@ export class TextEngine implements Engine {
     let i = 0;
     while (i + 1 < fr.length && fr[i + 1] <= fraction) i++;
     return this.chapterAtIndex(i);
+  }
+
+  /** Theme colours only: repaints every loaded section at once, no layout. */
+  setColors(colors: EngineContext["colors"]) {
+    this.ctx.colors = colors;
+    for (const d of this.sections) paintDoc(d, colors);
   }
 
   latin(): boolean {
@@ -860,41 +888,116 @@ export function docScript(doc: Document, bookLang: string): "cjk" | "latin" {
   return cjk * 4 >= latin ? "cjk" : "latin";
 }
 
+/** Common English function words make up well over a tenth of running English text and little of other languages'. */
+function looksEnglish(doc: Document): boolean {
+  const words = (doc.body?.textContent ?? "").slice(0, 6000).toLowerCase().match(/[a-z\u00c0-\u024f']+/g) ?? [];
+  if (words.length < 30) return false;
+  const common = new Set(["the", "and", "of", "to", "a", "in", "is", "that", "it", "was", "for", "with", "as", "his", "he", "they"]);
+  return words.filter((w) => common.has(w)).length / words.length > 0.15;
+}
+
+/** Marks what bookCss needs to know about the book's own structure, before the section is laid out:
+ * - `data-bh-align`: blocks the book centres or right-aligns (titles, epigraphs, signatures), so the user's
+ *   justify / left alignment, which overrides paragraphs, leaves them alone;
+ * - `data-bh-para`: blockquotes used as plain paragraphs (Calibre MOBI conversions put every paragraph in a
+ *   blockquote with its own margins and indent), so they get the paragraph layout instead of a quote's indent. */
+function markStructure(doc: Document) {
+  const body = doc.body;
+  if (!body) return;
+  const mark = (el: Element, v: string) => {
+    if (!body.contains(el) || el === body) return;
+    if (v === "center" || v === "-webkit-center") el.setAttribute("data-bh-align", "center");
+    else if (v === "right" || v === "end") el.setAttribute("data-bh-align", "end");
+  };
+  const walk = (rules: CSSRuleList) => {
+    for (const r of Array.from(rules)) {
+      if (r instanceof CSSStyleRule) {
+        const v = r.style.getPropertyValue("text-align").trim();
+        if (v && v !== "justify" && v !== "left" && v !== "start" && v !== "inherit") {
+          try {
+            doc.querySelectorAll(r.selectorText).forEach((el) => mark(el, v));
+          } catch {
+            /* a selector this engine doesn't support */
+          }
+        }
+      } else if ("cssRules" in r) walk((r as CSSGroupingRule).cssRules);
+    }
+  };
+  for (const sheet of Array.from(doc.styleSheets)) {
+    try {
+      walk(sheet.cssRules);
+    } catch {
+      /* a sheet we may not read */
+    }
+  }
+  body.querySelectorAll<HTMLElement>("[style*='text-align']").forEach((el) => mark(el, el.style.textAlign));
+  body.querySelectorAll("[align]").forEach((el) => mark(el, (el.getAttribute("align") ?? "").toLowerCase()));
+  const quotes = body.querySelectorAll("blockquote");
+  if (quotes.length >= 5 && quotes.length > body.querySelectorAll("p").length) {
+    quotes.forEach((q) => {
+      if (!q.hasAttribute("data-bh-align") && !q.querySelector("p, div, blockquote, ul, ol, table")) q.setAttribute("data-bh-para", "");
+    });
+  }
+}
+
 // Body text follows common practice in open readers (Readium CSS, KOReader, Apple Books): CJK text gets the
 // user's tracking and a 2-character indent; Latin text keeps the font's own spacing (no letter-spacing — it
 // breaks kerning and ligatures), a 1.5em indent with none after headings, hyphenation when justified so justify
 // doesn't open gaps between words on a phone-width column, widows/orphans, and a Latin font first in the stack
 // (a CJK-first stack gives Latin text the CJK font's Latin glyphs).
+/** The theme colours as custom properties on a section's root: bookCss uses only these, so switching themes
+ * repaints the page without laying the book out again. Sections are transparent: the page colour is the reader's
+ * `.page` behind them (ui/style.css --page-bg), which the chrome switches at once; the paginator samples a
+ * section's background only when it loads, so a painted one would keep the old colour. */
+export function paintDoc(doc: Document, c: EngineContext["colors"]) {
+  const st = doc.documentElement.style;
+  st.setProperty("--bh-fg", c.fg);
+  st.setProperty("--bh-link", c.link);
+  st.setProperty("--bh-sel", c.dark ? "rgba(120,160,255,.35)" : "rgba(60,120,255,.22)");
+  st.setProperty("color-scheme", c.dark ? "dark" : "light");
+}
+
 export function bookCss(s: ReaderSettings, c: EngineContext["colors"]): string {
   const keep = s.publisherStyles;
   const imp = keep ? "" : " !important";
-  const colorImp = keep && !c.dark ? "" : " !important";
+  // with the book's own styles on a light theme, its colours stay; otherwise the theme's text colour wins
+  const keepColors = keep && !c.dark;
+  const colorImp = keepColors ? "" : " !important";
   const justify = s.textAlign === "justify";
   const L = 'html[data-bh-script="latin"]';
   const C = 'html:not([data-bh-script="latin"])';
+  // CJK glyphs fill the em box; Latin text has a smaller x-height, so the same line height looks far looser. Latin
+  // books use a proportionally tighter one (1.8 → 1.52, 1.5 → 1.33), as Apple Books and KOReader do by default.
+  const latinLh = Math.max(1.2, Math.round((1 + (s.lineHeight - 1) * 0.65) * 100) / 100);
+  const para = ":is(p, [data-bh-para])";
   return `
 @namespace epub "http://www.idpf.org/2007/ops";
-html { color-scheme: ${c.dark ? "dark" : "light"}; color: ${c.fg}${colorImp}; background: ${c.bg} !important;
+html { color: var(--bh-fg)${colorImp}; background: transparent !important;
   -webkit-text-size-adjust: 100%; text-size-adjust: 100%; font-size: ${s.fontSize}px !important; }
 body { background: transparent !important; color: inherit${colorImp}; font-size: ${s.fontSize}px !important;
-  line-height: ${s.lineHeight}${imp}; overflow-wrap: break-word; widows: 2; orphans: 2;
-  font-kerning: normal; text-rendering: optimizeLegibility; }
-${C} body { font-family: ${FONT_STACKS[s.fontFamily]}${imp}; letter-spacing: ${s.letterSpacing}em; }
-${L} body { font-family: ${LATIN_STACKS[s.fontFamily]}${imp}; letter-spacing: normal; font-variant-ligatures: common-ligatures;
+  overflow-wrap: break-word; widows: 2; orphans: 2; font-kerning: normal; text-rendering: optimizeLegibility; }
+${keep ? "" : "body { margin-left: 0 !important; margin-right: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }"}
+${C} body { font-family: ${FONT_STACKS[s.fontFamily]}${imp}; letter-spacing: ${s.letterSpacing}em; line-height: ${s.lineHeight}${imp}; }
+${L} body { font-family: ${LATIN_STACKS[s.fontFamily]}${imp}; letter-spacing: normal; line-height: ${latinLh}${imp}; font-variant-ligatures: common-ligatures;
   ${justify ? `-webkit-hyphens: auto; hyphens: auto; -webkit-hyphenate-limit-before: 3; -webkit-hyphenate-limit-after: 2; -webkit-hyphenate-limit-lines: 2; hyphenate-limit-chars: 6 3 2;` : "-webkit-hyphens: manual; hyphens: manual;"} }
 ${keep ? "" : `body * { font-family: inherit !important; }`}
-${keep && !c.dark ? "" : `body *:not(a) { color: inherit !important; background-color: transparent !important; }`}
-p, li, blockquote, dd, div:not(:has(*)) { line-height: ${s.lineHeight}${imp}; text-align: ${justify ? "justify" : "start"}${imp}; }
-p { margin-top: 0${imp}; margin-bottom: ${s.paragraphSpacing}em${imp}; }
-${C} p { text-indent: ${s.textIndent ? "2em" : "0"}${s.textIndent ? imp : " !important"}; }
-${L} p { text-indent: ${s.textIndent ? "1.5em" : "0"}${s.textIndent ? imp : " !important"}; }
-${s.textIndent ? `${L} :is(h1, h2, h3, h4, h5, h6, hr) + p, ${L} :is(h1, h2, h3, h4, h5, h6) + div > p:first-child { text-indent: 0${imp}; }` : ""}
+${keepColors ? "" : `body *:not(a) { color: inherit !important; background-color: transparent !important; }`}
+${C} :is(p, li, blockquote, dd, div:not(:has(*))) { line-height: ${s.lineHeight}${imp}; }
+${L} :is(p, li, blockquote, dd, div:not(:has(*))) { line-height: ${latinLh}${imp}; }
+:is(p, li, blockquote, dd, div:not(:has(*))) { text-align: ${justify ? "justify" : "start"}${imp}; }
+[data-bh-align="center"] { text-align: center !important; text-indent: 0 !important; }
+[data-bh-align="end"] { text-align: end !important; text-indent: 0 !important; }
+${para} { margin-top: 0${imp}; margin-bottom: ${s.paragraphSpacing}em${imp}; }
+${keep ? "" : "[data-bh-para] { margin-left: 0 !important; margin-right: 0 !important; padding-left: 0 !important; padding-right: 0 !important; border: 0 !important; }"}
+${C} ${para} { text-indent: ${s.textIndent ? "2em" : "0"}${s.textIndent ? imp : " !important"}; }
+${L} ${para} { text-indent: ${s.textIndent ? "1.5em" : "0"}${s.textIndent ? imp : " !important"}; }
+${s.textIndent ? `${L} :is(h1, h2, h3, h4, h5, h6, hr, [data-bh-align]) + ${para}, ${L} :is(h1, h2, h3, h4, h5, h6) + div > p:first-child { text-indent: 0${imp}; }` : ""}
 h1, h2, h3, h4, h5, h6 { -webkit-hyphens: manual; hyphens: manual; line-height: 1.3; }
 pre, code, kbd, samp, tt { font-family: ui-monospace, Menlo, Consolas, monospace !important; letter-spacing: normal; -webkit-hyphens: none; hyphens: none; }
-a:any-link { color: ${c.link} !important; }
+a:any-link { color: var(--bh-link) !important; }
 img, svg, video { max-width: 100%; height: auto; }
 pre { white-space: pre-wrap !important; }
-::selection { background: ${c.dark ? "rgba(120,160,255,.35)" : "rgba(60,120,255,.22)"}; }
+::selection { background: var(--bh-sel); }
 aside[epub|type~="footnote"], aside[epub|type~="endnote"] { display: none; }
 `;
 }

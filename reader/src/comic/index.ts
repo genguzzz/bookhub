@@ -134,7 +134,7 @@ export class ComicEngine implements Engine {
     this.ctx.settings = s;
     this.ctx.colors = colors;
     if (!this.src) return;
-    this.root.style.background = comicBackground(s.comic.background, colors.bg);
+    this.root.style.background = comicBackground(s.comic.background, colors.dark);
     this.root.dataset.dir = this.rtl() ? "rtl" : "ltr";
     this.relayout(page);
   }
@@ -891,7 +891,7 @@ function stageCanvas(w: number, h: number, bg: string) {
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
-/** The colour behind comic pages (settings Display → Background). */
-export function comicBackground(b: ReaderSettings["comic"]["background"], themeBg: string): string {
-  return b === "black" ? "#000000" : b === "gray" ? "#2B2B2E" : b === "white" ? "#FFFFFF" : themeBg;
+/** The colour behind comic and PDF pages: black or white only (settings Display → Background). */
+export function comicBackground(b: ReaderSettings["comic"]["background"], dark: boolean): string {
+  return b === "black" || (b === "auto" && dark) ? "#000000" : "#FFFFFF";
 }

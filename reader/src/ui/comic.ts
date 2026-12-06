@@ -158,8 +158,11 @@ function rows(host: ComicHost, tab: Tab, rerender: () => void): HTMLElement[] {
   const c = s.comic;
   // mode and direction belong to the comic (a manga reads right-to-left): saved for this book; the rest globally
   const set = (patch: Partial<C>, perBook = false) => {
-    host.setSettings({ ...s, comic: { ...c, ...patch } }, perBook);
-    rerender();
+    const now = host.settings();
+    host.setSettings({ ...now, comic: { ...now.comic, ...patch } }, perBook);
+    // controls update themselves (ui/dom.ts); rebuild only when other sections or the tap diagrams change, after the
+    // tapped control's transition
+    if ("mode" in patch || "tapLayout" in patch || "tapInvert" in patch) setTimeout(rerender, 240);
   };
   const paged = c.mode !== "webtoon";
   if (tab === "mode") {
@@ -180,9 +183,9 @@ function rows(host: ComicHost, tab: Tab, rerender: () => void): HTMLElement[] {
     if (paged) out.push(section("页面适应", chips(FIT_ORDER.map((f) => [f, FIT_NAMES[f]] as [C["fit"], string]), c.fit, (v) => set({ fit: v }))));
     else out.push(section("条漫", line("页间距", stepper(c.webtoonGap, 4, 0, 40, (v) => `${v}px`, (v) => set({ webtoonGap: v })))));
     out.push(
-      section("背景", chips([["theme", "跟随主题"], ["black", "黑"], ["gray", "灰"], ["white", "白"]], c.background, (v) => set({ background: v }))),
+      section("背景", chips([["auto", "跟随深浅色"], ["black", "黑"], ["white", "白"]], c.background, (v) => set({ background: v }))),
       section("页面信息", line("显示页码", toggle(c.pageNumber, (v) => set({ pageNumber: v }), "显示页码"))),
-      brightness(host, rerender),
+      brightness(host),
     );
     return out;
   }
@@ -197,11 +200,11 @@ function rows(host: ComicHost, tab: Tab, rerender: () => void): HTMLElement[] {
       line("反转左右", toggle(c.tapInvert, (v) => set({ tapInvert: v }), "反转左右"))),
     section("手势", line("双击放大", toggle(c.doubleTapZoom, (v) => set({ doubleTapZoom: v }), "双击放大"))),
     section("加载", line("预加载页数", stepper(c.preload, 1, 1, 10, (v) => `${v}`, (v) => set({ preload: v })))),
-    section("屏幕", line("阅读时保持常亮", toggle(s.keepAwake, (v) => { host.setSettings({ ...s, keepAwake: v }); rerender(); }, "保持常亮"))),
+    section("屏幕", line("阅读时保持常亮", toggle(s.keepAwake, (v) => host.setSettings({ ...host.settings(), keepAwake: v }), "保持常亮"))),
   ];
 }
 
-function brightness(host: ComicHost, rerender: () => void): HTMLElement {
+function brightness(host: ComicHost): HTMLElement {
   const s = host.settings();
   const bright = h("input", { type: "range", min: "5", max: "100", value: String(Math.round((s.brightness ?? 1) * 100)), "aria-label": "亮度" });
   bright.style.setProperty("--fill", `${(s.brightness ?? 1) * 100}%`);
@@ -212,7 +215,10 @@ function brightness(host: ComicHost, rerender: () => void): HTMLElement {
     host.setSettings({ ...host.settings(), brightness: v });
   });
   return section("亮度", h("div", { class: "row slider" }, icon("sun"), bright),
-    line("跟随系统", toggle(s.brightness === null, (v) => { host.setSettings({ ...host.settings(), brightness: v ? null : 0.8 }); rerender(); }, "亮度跟随系统")));
+    line("跟随系统", toggle(s.brightness === null, (v) => {
+      bright.disabled = v;
+      host.setSettings({ ...host.settings(), brightness: v ? null : Number(bright.value) / 100 });
+    }, "亮度跟随系统")));
 }
 
 // ---------- page grid ----------

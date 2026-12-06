@@ -174,6 +174,19 @@ given `lang` when it has none. CJK: the user's letter spacing, CJK-first font st
 breaks kerning and ligatures), Latin-first font stack (a CJK face would set ’ “ ” full-width), kerning and common
 ligatures, and when justified `hyphens: auto` with limits (3/2 letters, 2 lines) so justify does not open wide gaps
 on a phone-width column. Both: widows/orphans 2, headings never hyphenated, code in a monospace face.
+The hyphenation language comes from the text too (`looksEnglish`; declared languages are often wrong, e.g. a
+Calibre English book tagged `nl`). Latin line height is derived from the setting (1 + (lh − 1) × 0.65, ≥ 1.2:
+1.8 → 1.52). `markStructure` marks blocks the book centres or right-aligns (`data-bh-align`, exempt from the user's
+alignment) and blockquotes used as paragraphs (`data-bh-para`, Calibre MOBI conversions: paragraph margins and
+indent instead of a quote's). Marks are set on the paginator's `load`, before layout, in the page view AND the
+ghost: a ghost laid out with other rules breaks pages differently and a turn shows another page.
+
+**Applying settings.** Sheet controls update themselves in place (`ui/dom.ts`: switches slide, steppers count,
+the chosen button lights up) and the sheet is rebuilt only when rows appear or disappear. The reader applies the
+chrome and theme colours at once and everything that needs layout 160 ms after the last change. Theme colours
+reach the book as custom properties on each section's root (`paintDoc`: `--bh-fg`, `--bh-link`, `--bh-sel`,
+`color-scheme`), set at load in both views; sections are transparent and the page colour is the reader's `.page`
+(`--page-bg`), so a theme switch never lays the book out again.
 
 Themes (colours defined once in `reader/src/themes.ts`): 白天 `#FFFFFF/#1F1F1F`, 护眼 `#F4ECD8/#3B3127`,
 夜间 `#1C1C1E/#C8C8C8`, 纯黑 `#000000/#A8A8A8`; links and highlights adapt per theme.
@@ -232,7 +245,7 @@ starts before it is ready waits for it. If it cannot be created (logged), turns 
   grid, `Engine.thumbnail`) / 适应 (cycles `fit`) / 下一话 (`open.book.next`) / 设置; no bookmark, footer or
   ribbon; a page-number pill (`pageNumber`) while the menu is hidden. The settings sheet has three tabs: 模式 (cards:
   从左到右, 从右到左·日漫, 双页, 条漫 — mode and direction, saved for the book; 双页 direction and 封面单独; 翻页动画),
-  显示 (页面适应 or 条漫页间距, `background` 跟随主题/黑/灰/白, 显示页码, 亮度), 操作 (点击区域, 反转左右, 双击放大, 预加载,
+  显示 (页面适应 or 条漫页间距, `background` 跟随深浅色/黑/白 (comics and PDFs are images: black or white only; auto follows the theme's darkness, and the page around them and the colour reported to the host use it too), 显示页码, 亮度), 操作 (点击区域, 反转左右, 双击放大, 预加载,
   常亮).
 - **Comic taps** replace the 3×3 `tapZones` of text books: `tapLayout` l (L-shape: left column and top centre back,
   right column and bottom centre forward), lr (left / right thirds), kindle (left column back, the rest forward), off;

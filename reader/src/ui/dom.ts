@@ -67,28 +67,67 @@ export function leave(el: HTMLElement, cls = "show", ms = 320) {
 }
 
 // ---- settings form controls (text and comic settings sheets) ----
+// Controls keep their own state and show a tap at once (the switch slides, the number changes, the chosen
+// button lights up), then report the new value. Sheets are not rebuilt for a value change, so the transitions
+// run and taps don't wait for a re-render.
 
-export const chips = <T extends string>(opts: [T, string][], cur: T, fn: (v: T) => void) =>
-  h("div", { class: "chips" }, ...opts.map(([v, label]) => h("button", { class: `chip${v === cur ? " on" : ""}`, on: { click: () => fn(v) } }, label)));
+/** Buttons of which one is on; tapping another moves `on` to it. */
+function oneOf<T extends string>(box: HTMLElement, opts: [T, string][], cur: T, fn: (v: T) => void, btnClass = "") {
+  for (const [v, label] of opts) {
+    const b = h("button", { class: `${btnClass}${v === cur ? " on" : ""}`.trim(), "aria-pressed": String(v === cur) }, label);
+    b.addEventListener("click", () => {
+      if (b.classList.contains("on")) return;
+      for (const x of Array.from(box.children)) {
+        x.classList.toggle("on", x === b);
+        x.setAttribute("aria-pressed", String(x === b));
+      }
+      fn(v);
+    });
+    box.append(b);
+  }
+  return box;
+}
 
-export const toggle = (on: boolean, fn: (v: boolean) => void, label: string) =>
-  h("button", { class: `switch${on ? " on" : ""}`, role: "switch", "aria-checked": String(on), "aria-label": label, on: { click: () => fn(!on) } });
+export const chips = <T extends string>(opts: [T, string][], cur: T, fn: (v: T) => void) => oneOf(h("div", { class: "chips" }), opts, cur, fn, "chip");
+
+/** Equal-width choices in one pill (alignment, page-turn style, …). */
+export const seg = <T extends string>(opts: [T, string][], cur: T, fn: (v: T) => void) => oneOf(h("div", { class: "seg inline" }), opts, cur, fn);
+
+export function toggle(on: boolean, fn: (v: boolean) => void, label: string) {
+  const el = h("button", { class: `switch${on ? " on" : ""}`, role: "switch", "aria-checked": String(on), "aria-label": label });
+  el.addEventListener("click", () => {
+    const v = !el.classList.contains("on");
+    el.classList.toggle("on", v);
+    el.setAttribute("aria-checked", String(v));
+    fn(v);
+  });
+  return el;
+}
 
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
-export const stepper = (val: number, step: number, lo: number, hi: number, fmt: (v: number) => string, fn: (v: number) => void) =>
-  h(
-    "div",
-    { class: "stepper" },
-    h("button", { "aria-label": "减小", on: { click: () => fn(round2(clamp(val - step, lo, hi))) } }, "−"),
-    h("span", null, fmt(val)),
-    h("button", { "aria-label": "增大", on: { click: () => fn(round2(clamp(val + step, lo, hi))) } }, "+"),
-  );
-
-/** Equal-width choices in one pill (alignment, page-turn style, …). */
-export const seg = <T extends string>(opts: [T, string][], cur: T, fn: (v: T) => void) =>
-  h("div", { class: "seg inline", role: "radiogroup" }, ...opts.map(([v, label]) =>
-    h("button", { class: v === cur ? "on" : "", role: "radio", "aria-checked": String(v === cur), on: { click: () => fn(v) } }, label)));
+export function stepper(val: number, step: number, lo: number, hi: number, fmt: (v: number) => string, fn: (v: number) => void) {
+  let cur = val;
+  const out = h("span", null);
+  const less = h("button", { "aria-label": "减小" }, "−");
+  const more = h("button", { "aria-label": "增大" }, "+");
+  const show = () => {
+    out.textContent = fmt(cur);
+    less.disabled = cur <= lo;
+    more.disabled = cur >= hi;
+  };
+  const by = (d: number) => {
+    const next = round2(clamp(cur + d, lo, hi));
+    if (next === cur) return;
+    cur = next;
+    show();
+    fn(cur);
+  };
+  less.addEventListener("click", () => by(-step));
+  more.addEventListener("click", () => by(step));
+  show();
+  return h("div", { class: "stepper" }, less, out, more);
+}
 
 /** One row of a settings card: name on the left, control on the right (iOS grouped list). */
 export const line = (name: string, ctl: HTMLElement, sub?: string) =>

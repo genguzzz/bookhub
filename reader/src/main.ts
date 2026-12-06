@@ -2,7 +2,7 @@
 import type { Annotation, AnnotationInput, HighlightColor, Progress } from "@shared/api-types";
 import { DEFAULT_READER_SETTINGS, type HostToReader, type Locator, type ReaderSettings, type TapAction } from "@shared/reader-protocol";
 import { onHostMessage, send } from "./bridge";
-import { ComicEngine } from "./comic";
+import { comicBackground, ComicEngine } from "./comic";
 import type { Engine, EngineContext, EngineEvents, Relocation, SearchHit, SelectionInfo } from "./engine";
 import { TextEngine } from "./text";
 import { effectiveTheme, THEMES } from "./themes";
@@ -47,7 +47,7 @@ class Reader implements ReaderApi {
   private opening = 0;
   private openAt = 0;
   private loadedInfo: Parameters<EngineEvents["loaded"]>[0] | null = null;
-  private applyFrame = 0;
+  private applyTimer: ReturnType<typeof setTimeout> | undefined;
   bookScope = false;
 
   constructor(mount: HTMLElement) {
@@ -222,15 +222,19 @@ class Reader implements ReaderApi {
 
   private applyAppearance() {
     const id = effectiveTheme(this.s, this.systemDark);
-    this.chrome.applyTheme(THEMES[id], this.s, this.platformName);
-    if (this.sentBg !== THEMES[id].bg) {
-      this.sentBg = THEMES[id].bg;
-      send({ type: "theme", bg: THEMES[id].bg, dark: THEMES[id].dark });
+    const t = THEMES[id];
+    // comics and PDFs are images: the page around them (and what the host paints around the reader) is black or
+    // white, never a text theme's colour; the chrome keeps the theme
+    const bg = this.open && this.open.book.engine !== "foliate" ? comicBackground(this.s.comic.background, t.dark) : t.bg;
+    this.chrome.applyTheme(bg === t.bg ? t : { ...t, bg }, this.s, this.platformName);
+    if (this.sentBg !== bg) {
+      this.sentBg = bg;
+      send({ type: "theme", bg, dark: bg === "#000000" || t.dark });
     }
     if (this.open) {
       try {
         localStorage.setItem(LAST_THEME, id);
-        localStorage.setItem(LAST_BG, THEMES[id].bg);
+        localStorage.setItem(LAST_BG, bg);
       } catch {
         /* storage unavailable: the next loading screen uses the default */
       }
@@ -238,21 +242,21 @@ class Reader implements ReaderApi {
   }
 
   private applySettings() {
-    cancelAnimationFrame(this.applyFrame);
+    clearTimeout(this.applyTimer);
     this.applyAppearance();
     this.engine?.applySettings(this.s, this.colors());
   }
 
   /** A change from the settings sheet: the sheet and the bars update now; the book (a relayout can take a while)
    * after the next paint, once for a burst of changes (a slider drag). */
+  /** A change from the settings sheet: chrome and theme colours at once (no layout), the rest once the taps pause,
+   * so stepping the line height five times lays the book out once. */
   private applySettingsSoon() {
     this.applyAppearance();
-    cancelAnimationFrame(this.applyFrame);
-    this.applyFrame = requestAnimationFrame(() => {
-      this.applyFrame = requestAnimationFrame(() => this.engine?.applySettings(this.s, this.colors()));
-    });
+    this.engine?.setColors?.(this.colors());
+    clearTimeout(this.applyTimer);
+    this.applyTimer = setTimeout(() => this.engine?.applySettings(this.s, this.colors()), 160);
   }
-
   /** After the first page has painted: mark it, log where the time went and send `loaded`. */
   private firstPage(engine: Engine, my: number) {
     requestAnimationFrame(() =>
@@ -597,7 +601,7 @@ function withDefaults(s: Partial<ReaderSettings> | undefined): ReaderSettings {
     ...s,
     ...(old ? { layout: 2, marginX: s?.marginX === undefined || s.marginX === 24 ? d.marginX : s.marginX, marginY: s?.marginY === undefined || s.marginY === 32 ? d.marginY : s.marginY } : {}),
     footer: { ...d.footer, ...s?.footer },
-    comic: { ...d.comic, ...s?.comic },
+    comic: { ...d.comic, ...s?.comic, background: s?.comic?.background === "black" || s?.comic?.background === "white" ? s.comic.background : "auto" },
     tapZones: s?.tapZones?.length === 9 ? s.tapZones : d.tapZones,
   };
 }

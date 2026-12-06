@@ -4,7 +4,7 @@ import type { Annotation, HighlightColor } from "@shared/api-types";
 import type { Locator, ReaderSettings, TapAction, TocItem, TurnMode } from "@shared/reader-protocol";
 import type { Relocation, SearchHit, SelectionInfo } from "../engine";
 import { FONT_NAMES, fontInstalled, HIGHLIGHT_COLORS, LATIN_FONT_NAMES, THEME_ORDER, THEMES, type ThemeColors } from "../themes";
-import { clamp, h, icon, line, pct, section, seg, stepper, toggle } from "./dom";
+import { chips, clamp, h, icon, line, pct, section, seg, stepper, toggle } from "./dom";
 import { ComicPanel, openComicSettings, type ComicHost } from "./comic";
 import "./style.css";
 
@@ -654,39 +654,57 @@ export class Chrome {
 
   private settingsRows(): HTMLElement[] {
     const api = this.api;
-    const s = api.settings();
-    const set = (patch: Partial<ReaderSettings>) => {
-      api.setSettings({ ...s, ...patch });
-      this.rerenderSettings?.();
+    const s = api.settings(); // the initial values; handlers read api.settings() at tap time
+    // Controls update themselves (ui/dom.ts); the sheet is rebuilt only when rows appear or disappear, after the
+    // tapped control has finished its transition.
+    const set = (patch: Partial<ReaderSettings>, rebuild = false) => {
+      api.setSettings({ ...api.settings(), ...patch });
+      if (rebuild) setTimeout(() => this.rerenderSettings?.(), 240);
     };
     const sw = toggle;
     const latin = api.latin();
     const rows: HTMLElement[] = [];
 
     // Apple Books order: text size and themes first, then brightness; the finer settings below
-    const size = (d: number) => set({ fontSize: clamp(s.fontSize + d, 12, 40) });
-    const sws = THEME_ORDER.map((t) => {
+    const fsv = h("span", { class: "fsv" }, String(s.fontSize));
+    const smaller = h("button", { "aria-label": "缩小字号" }, h("span", { style: "font-size:15px" }, "A"));
+    const larger = h("button", { "aria-label": "放大字号" }, h("span", { style: "font-size:24px" }, "A"));
+    const showSize = (v: number) => {
+      fsv.textContent = String(v);
+      smaller.disabled = v <= 12;
+      larger.disabled = v >= 40;
+    };
+    const size = (d: number) => {
+      const v = clamp(api.settings().fontSize + d, 12, 40);
+      showSize(v);
+      set({ fontSize: v });
+    };
+    smaller.addEventListener("click", () => size(-1));
+    larger.addEventListener("click", () => size(1));
+    showSize(s.fontSize);
+
+    const swatches = h("div", { class: "swatches" });
+    for (const t of THEME_ORDER) {
       const c = THEMES[t];
-      const active = s.followSystem ? false : s.theme === t;
-      return h(
+      const b = h(
         "button",
-        { class: `swatch${active ? " on" : ""}`, "aria-label": c.name, on: { click: () => set({ theme: t, followSystem: false }) } },
+        { class: `swatch${!s.followSystem && s.theme === t ? " on" : ""}`, "aria-label": c.name },
         h("span", { class: "aa", style: `background:${c.bg};color:${c.fg}` }, "Aa"),
         h("span", { class: "nm" }, c.name),
       );
-    });
+      b.addEventListener("click", () => {
+        for (const x of Array.from(swatches.children)) x.classList.toggle("on", x === b);
+        const following = api.settings().followSystem;
+        set({ theme: t, followSystem: false }, following); // leaving follow-system hides its two rows
+      });
+      swatches.append(b);
+    }
     rows.push(
       section(
         "",
-        h(
-          "div",
-          { class: "fontsz" },
-          h("button", { "aria-label": "缩小字号", disabled: s.fontSize <= 12, on: { click: () => size(-1) } }, h("span", { style: "font-size:15px" }, "A")),
-          h("span", { class: "fsv" }, String(s.fontSize)),
-          h("button", { "aria-label": "放大字号", disabled: s.fontSize >= 40, on: { click: () => size(1) } }, h("span", { style: "font-size:24px" }, "A")),
-        ),
-        h("div", { class: "swatches" }, ...sws),
-        line("跟随系统深浅色", sw(s.followSystem, (v) => set({ followSystem: v }), "跟随系统")),
+        h("div", { class: "fontsz" }, smaller, fsv, larger),
+        swatches,
+        line("跟随系统深浅色", sw(s.followSystem, (v) => set({ followSystem: v }, true), "跟随系统")),
         s.followSystem ? line("浅色时", seg([["day", "白天"], ["sepia", "护眼"]], s.dayTheme, (v) => set({ dayTheme: v }))) : "",
         s.followSystem ? line("深色时", seg([["night", "夜间"], ["black", "纯黑"]], s.nightTheme, (v) => set({ nightTheme: v }))) : "",
       ),
@@ -699,21 +717,31 @@ export class Chrome {
     bright.addEventListener("input", () => {
       const v = Number(bright.value) / 100;
       bright.style.setProperty("--fill", `${v * 100}%`);
-      api.setSettings({ ...api.settings(), brightness: v });
+      set({ brightness: v });
     });
-    rows.push(section("亮度", h("div", { class: "row slider" }, icon("sun"), bright), line("跟随系统", sw(s.brightness === null, (v) => set({ brightness: v ? null : 0.8 }), "亮度跟随系统"))));
+    const followBright = (v: boolean) => {
+      bright.disabled = v;
+      set({ brightness: v ? null : Number(bright.value) / 100 });
+    };
+    rows.push(section("亮度", h("div", { class: "row slider" }, icon("sun"), bright), line("跟随系统", sw(s.brightness === null, followBright, "亮度跟随系统"))));
 
     // fonts: CJK books name the CJK faces; Latin books get a Latin face per choice (themes.ts LATIN_STACKS)
+    const families = Object.keys(FONT_NAMES) as ReaderSettings["fontFamily"][];
     const names = latin ? LATIN_FONT_NAMES : FONT_NAMES;
-    rows.push(
-      section(
-        "字体",
-        h("div", { class: "chips scroll" }, ...(Object.keys(FONT_NAMES) as ReaderSettings["fontFamily"][]).map((f) =>
-          h("button", { class: `chip${s.fontFamily === f ? " on" : ""}${latin || fontInstalled(f) ? "" : " missing"}`, on: { click: () => set({ fontFamily: f }) } }, names[f]),
-        )),
-        latin || fontInstalled(s.fontFamily) ? "" : h("div", { class: "hint" }, `这台设备没有安装${FONT_NAMES[s.fontFamily]}字体，正文用默认字体显示`),
-      ),
-    );
+    const missingHint = h("div", { class: "hint" });
+    const showMissing = (f: ReaderSettings["fontFamily"]) => {
+      const missing = !latin && !fontInstalled(f);
+      missingHint.hidden = !missing;
+      missingHint.textContent = missing ? `这台设备没有安装${FONT_NAMES[f]}字体，正文用默认字体显示` : "";
+    };
+    const fonts = chips(families.map((f) => [f, names[f]] as [ReaderSettings["fontFamily"], string]), s.fontFamily, (f) => {
+      showMissing(f);
+      set({ fontFamily: f });
+    });
+    fonts.classList.add("scroll");
+    families.forEach((f, i) => fonts.children[i].classList.toggle("missing", !latin && !fontInstalled(f)));
+    showMissing(s.fontFamily);
+    rows.push(section("字体", fonts, missingHint));
 
     rows.push(
       section(
@@ -733,31 +761,40 @@ export class Chrome {
 
     // tap zones: a page-shaped map, centred; tap a cell to cycle its action
     const DEFAULT_ZONES: TapAction[] = ["prev", "menu", "next", "prev", "menu", "next", "prev", "menu", "next"];
-    const isDefault = s.tapZones.every((z, i) => z === DEFAULT_ZONES[i]);
-    const zones = h(
-      "div",
-      { class: "zones" },
-      ...s.tapZones.map((a, i) =>
-        h("button", { "data-a": a, "aria-label": `第 ${i + 1} 格：${ZONE_NAMES[a]}`, on: { click: () => {
-          const z = [...s.tapZones];
-          z[i] = ZONE_CYCLE[(ZONE_CYCLE.indexOf(a) + 1) % ZONE_CYCLE.length];
-          set({ tapZones: z });
-        } } }, ZONE_NAMES[a]),
-      ),
-    );
-    const reset = h("button", { class: "grp-act", disabled: isDefault, on: { click: () => set({ tapZones: DEFAULT_ZONES }) } }, "恢复默认");
-    rows.push(section(["点击区域", reset], h("div", { class: "zonebox" }, zones, h("div", { class: "hint" }, "点格子切换：上一页、菜单、下一页、无"))));
+    const cells = Array.from({ length: 9 }, () => h("button"));
+    const reset = h("button", { class: "grp-act" }, "恢复默认");
+    const showZones = (z: TapAction[]) => {
+      cells.forEach((c, i) => {
+        c.dataset.a = z[i];
+        c.textContent = ZONE_NAMES[z[i]];
+        c.setAttribute("aria-label", `第 ${i + 1} 格：${ZONE_NAMES[z[i]]}`);
+      });
+      reset.disabled = z.every((a, i) => a === DEFAULT_ZONES[i]);
+    };
+    const setZones = (z: TapAction[]) => {
+      showZones(z);
+      set({ tapZones: z });
+    };
+    cells.forEach((c, i) => c.addEventListener("click", () => {
+      const z = [...api.settings().tapZones];
+      z[i] = ZONE_CYCLE[(ZONE_CYCLE.indexOf(z[i]) + 1) % ZONE_CYCLE.length];
+      setZones(z);
+    }));
+    reset.addEventListener("click", () => setZones(DEFAULT_ZONES));
+    showZones(s.tapZones);
+    rows.push(section(["点击区域", reset], h("div", { class: "zonebox" }, h("div", { class: "zones" }, ...cells), h("div", { class: "hint" }, "点格子切换：上一页、菜单、下一页、无"))));
 
+    const footer = (k: keyof ReaderSettings["footer"]) => (v: boolean) => set({ footer: { ...api.settings().footer, [k]: v } });
     rows.push(
       section(
         "页脚",
-        line("章节名", sw(s.footer.chapter, (v) => set({ footer: { ...s.footer, chapter: v } }), "章节名")),
-        line("页码", sw(s.footer.page, (v) => set({ footer: { ...s.footer, page: v } }), "页码")),
-        line("进度", sw(s.footer.progress, (v) => set({ footer: { ...s.footer, progress: v } }), "进度")),
-        line("时间", sw(s.footer.clock, (v) => set({ footer: { ...s.footer, clock: v } }), "时间")),
+        line("章节名", sw(s.footer.chapter, footer("chapter"), "章节名")),
+        line("页码", sw(s.footer.page, footer("page"), "页码")),
+        line("进度", sw(s.footer.progress, footer("progress"), "进度")),
+        line("时间", sw(s.footer.clock, footer("clock"), "时间")),
       ),
     );
-    rows.push(section("", line("仅对本书生效", sw(api.bookScope, (v) => { api.bookScope = v; this.toast(v ? "之后的修改只用于这本书" : "之后的修改用于所有书"); this.rerenderSettings?.(); }, "仅对本书生效"))));
+    rows.push(section("", line("仅对本书生效", sw(api.bookScope, (v) => { api.bookScope = v; this.toast(v ? "之后的修改只用于这本书" : "之后的修改用于所有书"); }, "仅对本书生效"))));
     return rows;
   }
 

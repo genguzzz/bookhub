@@ -69,6 +69,8 @@ export interface Engine {
   chapterAt(fraction: number): string | null;
   /** Current chapter's href, to step chapters. */
   currentHref(): string | null;
+  /** Text books: whether the page on screen is Latin-script text (the settings sheet adapts its font names). */
+  latin?(): boolean;
   search?(query: string, onHit: (h: SearchHit) => void, signal: AbortSignal): Promise<void>;
   clearSearch?(): void;
   setAnnotations(list: Annotation[]): void;

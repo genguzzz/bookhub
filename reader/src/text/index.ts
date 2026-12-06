@@ -10,7 +10,7 @@ import { Overlayer } from "foliate/overlayer.js";
 import * as CFI from "foliate/epubcfi.js";
 import { openRemote, RemoteFile } from "../remote";
 import { loadBytes, ReaderError, type Engine, type EngineContext, type OpenTiming, type Relocation, type SearchHit } from "../engine";
-import { HIGHLIGHT_COLORS, FONT_STACKS } from "../themes";
+import { HIGHLIGHT_COLORS, FONT_STACKS, LATIN_STACKS } from "../themes";
 import { inCorner, TurnController, topPoint, type Drag } from "../turn/controller";
 import { LayerTurn } from "../turn/layerTurn";
 import { COMMIT_DISTANCE, FLING_VELOCITY } from "../turn/motion";
@@ -45,6 +45,8 @@ export class TextEngine implements Engine {
   private tapTimer: ReturnType<typeof setTimeout> | undefined;
   private last: { index: number; range: Range | null; cfi: string; fraction: number; href: string | null } | null = null;
   private fbook: any = null;
+  /** The book's declared language (OPF dc:language), lower case; documents without lang= get it. */
+  private bookLang = "";
   // second view for animated turns (the ghost layer), kept on the page the reader shows
   private ghost: HTMLElement | null = null;
   private mirror: FoliateView = null;
@@ -96,6 +98,8 @@ export class TextEngine implements Engine {
     // Every section starts on a new spread (like a printed book): in the two-page layout a chapter never shares
     // a spread with the tail of the one before, so a TOC jump shows the chapter's first page on the left and the
     // footer, progress and bookmarks name that chapter. Spine page-spread properties from the book win.
+    const lang0 = fbook.metadata?.language;
+    this.bookLang = String((Array.isArray(lang0) ? lang0[0] : lang0) ?? "").toLowerCase();
     if (fbook.rendition?.layout !== "pre-paginated")
       for (const sec of fbook.sections ?? []) if (!sec.pageSpread) sec.pageSpread = fbook.dir === "rtl" ? "right" : "left";
     this.fbook = fbook;
@@ -194,8 +198,10 @@ export class TextEngine implements Engine {
     if (this.laidOut.get(r) === key) return;
     this.laidOut.set(r, key);
     if (r.getAttribute("flow") !== (scrolled ? "scrolled" : "paginated")) r.setAttribute("flow", scrolled ? "scrolled" : "paginated");
-    r.setAttribute("margin-top", `${s.marginY + (footer ? 8 : 0)}px`);
-    r.setAttribute("margin-bottom", `${s.marginY + (footer ? 14 : 0)}px`);
+    // marginY is the gap between the text and the page edge (ui/style.css --inset-*: the safe area less what a
+    // hidden status bar / home indicator leaves free); the footer gets its own band below the text
+    r.setAttribute("margin-top", `${s.marginY}px`);
+    r.setAttribute("margin-bottom", `${s.marginY + (footer ? FOOTER_BAND : 0)}px`);
     r.setAttribute("margin-left", `${s.marginX}px`);
     r.setAttribute("margin-right", `${s.marginX}px`);
     // the gap is a percentage of the view width; pick one that comes out at whole pixels, so columns and pages
@@ -517,8 +523,20 @@ export class TextEngine implements Engine {
 
   private prepareDoc(doc: Document) {
     const scrolled = this.ctx.settings.turnMode === "scroll";
-    doc.documentElement.style.setProperty("touch-action", scrolled ? "pan-y" : "none");
-    doc.documentElement.style.setProperty("-webkit-touch-callout", "none");
+    const root = doc.documentElement;
+    root.style.setProperty("touch-action", scrolled ? "pan-y" : "none");
+    root.style.setProperty("-webkit-touch-callout", "none");
+    if (!root.dataset.bhScript) {
+      // bookCss styles CJK and Latin text differently (fonts, tracking, indent, hyphenation); hyphenation needs a
+      // lang attribute, which many EPUBs leave out
+      const script = docScript(doc, this.bookLang);
+      root.dataset.bhScript = script;
+      const XML = "http://www.w3.org/XML/1998/namespace";
+      if (!root.getAttribute("lang") && !root.getAttributeNS(XML, "lang")) {
+        const fromBook = this.bookLang && !/^(zh|ja|ko)/.test(this.bookLang) ? this.bookLang : "";
+        root.setAttribute("lang", script === "cjk" ? (/^(zh|ja|ko)/.test(this.bookLang) ? this.bookLang : "zh") : fromBook || "en");
+      }
+    }
   }
 
   private hasSelection() {
@@ -617,6 +635,11 @@ export class TextEngine implements Engine {
     let i = 0;
     while (i + 1 < fr.length && fr[i + 1] <= fraction) i++;
     return this.chapterAtIndex(i);
+  }
+
+  latin(): boolean {
+    for (const d of this.docs) if (d.documentElement.dataset.bhScript === "latin") return true;
+    return this.docs.size === 0 && !!this.bookLang && !/^(zh|ja|ko)/.test(this.bookLang);
   }
 
   currentHref(): string | null {
@@ -821,21 +844,53 @@ function people(x: unknown): string[] {
   return arr.map((p) => (typeof p === "string" ? p : text((p as { name?: unknown }).name))).filter(Boolean);
 }
 
+/** Below the text when the footer is on: room for its one line (ui/style.css .ftr). */
+const FOOTER_BAND = 22;
+
+/** CJK or Latin, from the document's own text (EPUB lang= is often wrong: Chinese books tagged "en"); the
+ * declared language decides only when there is too little text to tell. */
+export function docScript(doc: Document, bookLang: string): "cjk" | "latin" {
+  const XML = "http://www.w3.org/XML/1998/namespace";
+  const declared = (doc.documentElement.getAttribute("lang") || doc.documentElement.getAttributeNS(XML, "lang") || doc.body?.getAttribute("lang") || bookLang || "").toLowerCase();
+  const sample = (doc.body?.textContent ?? "").slice(0, 6000);
+  const cjk = (sample.match(/[぀-ヿ㐀-鿿가-힯豈-﫿]/g) ?? []).length;
+  const latin = (sample.match(/[A-Za-zÀ-ɏ]/g) ?? []).length;
+  if (cjk + latin < 80) return /^(zh|ja|ko)/.test(declared) ? "cjk" : declared ? "latin" : cjk >= latin / 4 ? "cjk" : "latin";
+  // a Latin word is ~5 letters, a CJK character is a word: compare words, not characters
+  return cjk * 4 >= latin ? "cjk" : "latin";
+}
+
+// Body text follows common practice in open readers (Readium CSS, KOReader, Apple Books): CJK text gets the
+// user's tracking and a 2-character indent; Latin text keeps the font's own spacing (no letter-spacing — it
+// breaks kerning and ligatures), a 1.5em indent with none after headings, hyphenation when justified so justify
+// doesn't open gaps between words on a phone-width column, widows/orphans, and a Latin font first in the stack
+// (a CJK-first stack gives Latin text the CJK font's Latin glyphs).
 export function bookCss(s: ReaderSettings, c: EngineContext["colors"]): string {
   const keep = s.publisherStyles;
   const imp = keep ? "" : " !important";
-  const font = FONT_STACKS[s.fontFamily];
   const colorImp = keep && !c.dark ? "" : " !important";
+  const justify = s.textAlign === "justify";
+  const L = 'html[data-bh-script="latin"]';
+  const C = 'html:not([data-bh-script="latin"])';
   return `
 @namespace epub "http://www.idpf.org/2007/ops";
 html { color-scheme: ${c.dark ? "dark" : "light"}; color: ${c.fg}${colorImp}; background: ${c.bg} !important;
   -webkit-text-size-adjust: 100%; text-size-adjust: 100%; font-size: ${s.fontSize}px !important; }
 body { background: transparent !important; color: inherit${colorImp}; font-size: ${s.fontSize}px !important;
-  ${font ? `font-family: ${font}${imp};` : ""} line-height: ${s.lineHeight}${imp}; letter-spacing: ${s.letterSpacing}em; }
+  line-height: ${s.lineHeight}${imp}; overflow-wrap: break-word; widows: 2; orphans: 2;
+  font-kerning: normal; text-rendering: optimizeLegibility; }
+${C} body { font-family: ${FONT_STACKS[s.fontFamily]}${imp}; letter-spacing: ${s.letterSpacing}em; }
+${L} body { font-family: ${LATIN_STACKS[s.fontFamily]}${imp}; letter-spacing: normal; font-variant-ligatures: common-ligatures;
+  ${justify ? `-webkit-hyphens: auto; hyphens: auto; -webkit-hyphenate-limit-before: 3; -webkit-hyphenate-limit-after: 2; -webkit-hyphenate-limit-lines: 2; hyphenate-limit-chars: 6 3 2;` : "-webkit-hyphens: manual; hyphens: manual;"} }
 ${keep ? "" : `body * { font-family: inherit !important; }`}
 ${keep && !c.dark ? "" : `body *:not(a) { color: inherit !important; background-color: transparent !important; }`}
-p, li, blockquote, dd, div:not(:has(*)) { line-height: ${s.lineHeight}${imp}; text-align: ${s.textAlign === "justify" ? "justify" : "start"}${imp}; }
-p { margin-top: 0${imp}; margin-bottom: ${s.paragraphSpacing}em${imp}; text-indent: ${s.textIndent ? "2em" : "0"}${s.textIndent ? imp : " !important"}; }
+p, li, blockquote, dd, div:not(:has(*)) { line-height: ${s.lineHeight}${imp}; text-align: ${justify ? "justify" : "start"}${imp}; }
+p { margin-top: 0${imp}; margin-bottom: ${s.paragraphSpacing}em${imp}; }
+${C} p { text-indent: ${s.textIndent ? "2em" : "0"}${s.textIndent ? imp : " !important"}; }
+${L} p { text-indent: ${s.textIndent ? "1.5em" : "0"}${s.textIndent ? imp : " !important"}; }
+${s.textIndent ? `${L} :is(h1, h2, h3, h4, h5, h6, hr) + p, ${L} :is(h1, h2, h3, h4, h5, h6) + div > p:first-child { text-indent: 0${imp}; }` : ""}
+h1, h2, h3, h4, h5, h6 { -webkit-hyphens: manual; hyphens: manual; line-height: 1.3; }
+pre, code, kbd, samp, tt { font-family: ui-monospace, Menlo, Consolas, monospace !important; letter-spacing: normal; -webkit-hyphens: none; hyphens: none; }
 a:any-link { color: ${c.link} !important; }
 img, svg, video { max-width: 100%; height: auto; }
 pre { white-space: pre-wrap !important; }
@@ -843,3 +898,4 @@ pre { white-space: pre-wrap !important; }
 aside[epub|type~="footnote"], aside[epub|type~="endnote"] { display: none; }
 `;
 }
+

@@ -28,7 +28,13 @@ Research: [research/readers.md](research/readers.md).
 - **Reader UI** — the reader draws its own chrome: top bar (back, title, bookmark, more), bottom bar (chapter
   −/+, progress slider with chapter preview, 目录, 设置, 搜索, 笔记), sheets for TOC / bookmarks / highlights,
   settings panel, search panel, selection menu (高亮颜色 / 下划线 / 笔记 / 复制 / 搜索), toasts. Hosts draw nothing
-  over the reader; they provide persistence, haptics and brightness.
+  over the reader; they provide persistence, haptics and brightness. The bars draw over the page and never resize
+  it; the app keeps the safe area it sends at the largest seen per orientation, so the status bar coming and going
+  with the menu does not re-lay out the book. Settings sheets are grouped cards (`ui/dom.ts` `section` / `line` /
+  `seg`; theme tokens `group`/`card`/`ctl`); the tap-zone map sits centred in its card with 恢复默认 in the heading.
+  Wide windows show sheets as side panels: 目录 on the left, the others on the right. With a mouse (hover + fine
+  pointer, ≥ 760 px) a 22 px hot zone on each edge opens 目录 (left) or 主题与设置 (right) as a panel that closes
+  when the mouse goes back to the page (typing in it keeps it open).
 
 Output: `reader/dist/reader.html` — one self-contained file (JS and CSS inlined, about 420 kB) for text and
 comic engines, plus `reader/dist/pdf/` (PDF.js + worker from `pdfjs-dist/legacy/build`, the polyfilled build older iOS Safari needs; loaded the first time a PDF opens). `npm run build` in `reader/` also copies `dist/` to
@@ -122,15 +128,16 @@ ReaderSettings = {
   theme: "day" | "sepia" | "night" | "black",     // 白天 / 护眼 / 夜间 / 纯黑
   followSystem: boolean,                          // true: dayTheme in light mode, nightTheme in dark mode
   dayTheme: "day" | "sepia", nightTheme: "night" | "black",
-  fontFamily: "system" | "serif" | "sans" | "kai" | "fangsong",   // 系统 / 宋体 / 黑体 / 楷体 / 仿宋 (system fonts only; a family the device lacks is dimmed and the panel says so)
+  fontFamily: "system" | "serif" | "sans" | "kai" | "fangsong",   // 系统 / 宋体 / 黑体 / 楷体 / 仿宋 (system fonts only; a family the device lacks is dimmed and the panel says so); Latin books: 系统 / Charter / Helvetica / Palatino / Baskerville (themes.ts LATIN_STACKS)
   fontSize: number,        // px, 12–40, default 19
   lineHeight: number,      // 1.2–2.6, default 1.8
   paragraphSpacing: number,// em, 0–2, default 0.6
-  letterSpacing: number,   // em, 0–0.2, default 0.02
-  marginX: number,         // px, 0–64, default 24
-  marginY: number,         // px, 0–80, default 32
+  letterSpacing: number,   // em, 0–0.2, default 0.02; CJK text only (hidden for Latin books)
+  marginX: number,         // px, 0–64, default 20
+  marginY: number,         // px, 0–80, default 20; from the page insets (below), the footer gets its own 22 px band
+  layout?: 2,              // margins as here; settings without it (old: from the full safe area, 24/32) are migrated once
   textAlign: "justify" | "start",
-  textIndent: boolean,     // 首行缩进 2em
+  textIndent: boolean,     // 首行缩进: CJK 2em; Latin 1.5em, none right after a heading
   publisherStyles: boolean,// keep the book's own CSS (fonts, colours) where it doesn't fight the theme
   turnMode: "curl" | "slide" | "cover" | "none" | "scroll",       // 仿真 / 滑动 / 覆盖 / 无动画 / 上下滚动
   tapZones: TapAction[],   // 9 zones, row-major 3×3; default [prev,menu,next, prev,menu,next, prev,menu,next]
@@ -156,6 +163,17 @@ Global settings live at `/api/me/reader-settings`; per-book overrides (`Partial<
 reader saves mode/direction changes to the book's override automatically, because comics differ.
 `settingsChanged.changed` carries only the changed top-level keys, so a global change never copies a book's
 override into the global settings.
+
+**Page insets.** The page content starts at `--inset-top` = safe top − 14 px and ends at `--inset-bottom` = safe
+bottom − 16 px (`ui/style.css`): while reading the status bar is hidden, so only the camera cutout needs room at the
+top, and the home indicator is a thin line the footer sits beside. Margins are added to these.
+
+**Typography** (`text/index.ts` `bookCss`, after Readium CSS / KOReader / Apple Books). Each document is classified
+CJK or Latin from its own text (`docScript`; EPUB `lang` is often wrong), marked `data-bh-script` on `<html>`, and
+given `lang` when it has none. CJK: the user's letter spacing, CJK-first font stack. Latin: no letter spacing (it
+breaks kerning and ligatures), Latin-first font stack (a CJK face would set ’ “ ” full-width), kerning and common
+ligatures, and when justified `hyphens: auto` with limits (3/2 letters, 2 lines) so justify does not open wide gaps
+on a phone-width column. Both: widows/orphans 2, headings never hyphenated, code in a monospace face.
 
 Themes (colours defined once in `reader/src/themes.ts`): 白天 `#FFFFFF/#1F1F1F`, 护眼 `#F4ECD8/#3B3127`,
 夜间 `#1C1C1E/#C8C8C8`, 纯黑 `#000000/#A8A8A8`; links and highlights adapt per theme.

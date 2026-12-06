@@ -18,12 +18,12 @@ import { setSettings, useSettings } from "@/lib/settings";
 import { colors, radius } from "@/lib/theme";
 import { signedInOnly } from "@/components/SignedOut";
 import { Bone } from "@/components/Skeletons";
+import { gridColumns } from "@/components/BookCards";
 
 const PREVIEW = 5;
 const TILE = 104;
 const SHELF = 15;
 const PAD = 18;
-const GAP = 16;
 
 type Section = ExploreSections["sections"][number];
 
@@ -92,7 +92,8 @@ function Shelves({ src }: { src: SourceInfo }) {
 /** Two-column feed of one recommendation list (chips pick the list), more pages as it scrolls. */
 function Feed({ src, header }: { src: SourceInfo; header: ReactElement }) {
   const { width } = useWindowDimensions();
-  const tile = Math.floor((Math.min(width, 700) - PAD * 2 - GAP) / 2);
+  const g = gridColumns(width - PAD * 2);
+  const tile = g.tile;
   const sections = useSections(src);
   const [picked, setPicked] = useState<string | null>(null);
   const sec = picked ?? sections.data?.sections[0]?.id ?? null;
@@ -100,11 +101,11 @@ function Feed({ src, header }: { src: SourceInfo; header: ReactElement }) {
   const list = usePages(sec ? `${src.id}|feed|${sec}` : null, fetchPage);
   return (
     <FlatList
-      key={`feed${tile}`}
+      key={`feed${g.cols}`}
       data={list.items}
       keyExtractor={(it) => it.id}
-      numColumns={2}
-      columnWrapperStyle={{ gap: GAP, paddingHorizontal: PAD }}
+      numColumns={g.cols}
+      columnWrapperStyle={{ gap: g.gap, paddingHorizontal: PAD, alignItems: "flex-start" }}
       contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE, gap: 22 }}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
@@ -121,8 +122,8 @@ function Feed({ src, header }: { src: SourceInfo; header: ReactElement }) {
           {sections.data && !sections.data.sections.length ? <EmptyState icon="sparkles-outline" text={`${src.name}没有推荐列表，可以直接搜索`} /> : null}
           <View style={{ height: 14 }} />
           {list.loading && !list.items.length ? (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: GAP, paddingHorizontal: PAD }}>
-              {[0, 1, 2, 3].map((i) => <View key={i} style={{ gap: 8 }}><Bone width={tile} height={tile * 1.5} /><Bone width={tile * 0.7} height={13} /></View>)}
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: g.gap, paddingHorizontal: PAD }}>
+              {Array.from({ length: g.cols * 2 }, (_, i) => i).map((i) => <View key={i} style={{ gap: 8 }}><Bone width={tile} height={tile * 1.5} /><Bone width={tile * 0.7} height={13} /></View>)}
             </View>
           ) : null}
         </>
@@ -139,10 +140,11 @@ function Feed({ src, header }: { src: SourceInfo; header: ReactElement }) {
 function SourceResults({ s, q, grid }: { s: SourceInfo; q: string; grid: boolean }) {
   const router = useRouter();
   const { width } = useWindowDimensions();
-  const tile = Math.floor((Math.min(width, 700) - PAD * 2 - GAP) / 2);
+  const g = gridColumns(width - PAD * 2);
+  const tile = g.tile;
   const r = useQuery(`srcsearch:${s.id}:${q}`, () => api.sourceSearch(s.id, q, 1), { staleMs: 5 * 60_000 });
   const items = r.data?.items ?? [];
-  const preview = grid ? 4 : PREVIEW;
+  const preview = grid ? g.cols * 2 : PREVIEW;
   return (
     <View style={{ marginTop: 22 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: grid ? 12 : 4 }}>
@@ -168,7 +170,7 @@ function SourceResults({ s, q, grid }: { s: SourceInfo; q: string; grid: boolean
       ) : null}
       {r.data && !items.length ? <Text style={[styles.faint, { paddingVertical: 8 }]}>没有找到</Text> : null}
       {grid ? (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: GAP, rowGap: 20, alignItems: "flex-start" }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: g.gap, rowGap: 20, alignItems: "flex-start" }}>
           {items.slice(0, preview).map((it) => <SourceItemCard key={it.id} item={it} width={tile} />)}
         </View>
       ) : items.slice(0, preview).map((it) => <SourceItemRow key={it.id} item={it} />)}

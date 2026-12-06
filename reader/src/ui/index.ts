@@ -3,8 +3,8 @@
 import type { Annotation, HighlightColor } from "@shared/api-types";
 import type { Locator, ReaderSettings, TapAction, TocItem, TurnMode } from "@shared/reader-protocol";
 import type { Relocation, SearchHit, SelectionInfo } from "../engine";
-import { FONT_NAMES, fontInstalled, HIGHLIGHT_COLORS, THEME_ORDER, THEMES, type ThemeColors } from "../themes";
-import { chips, clamp, h, icon, line, pct, section, stepper, toggle } from "./dom";
+import { FONT_NAMES, fontInstalled, HIGHLIGHT_COLORS, LATIN_FONT_NAMES, THEME_ORDER, THEMES, type ThemeColors } from "../themes";
+import { clamp, h, icon, line, pct, section, seg, stepper, toggle } from "./dom";
 import { ComicPanel, openComicSettings, type ComicHost } from "./comic";
 import "./style.css";
 
@@ -18,6 +18,8 @@ export interface ReaderApi {
   annotations(): Annotation[];
   canAnnotate(): boolean;
   chapterAt(fraction: number): string | null;
+  /** Text books: the page on screen is Latin-script text. */
+  latin(): boolean;
   setSettings(s: ReaderSettings, comicAuto?: boolean): void;
   bookScope: boolean;
   goto(target: Locator | { href: string } | { fraction: number }): void;
@@ -61,7 +63,10 @@ export class Chrome {
   private dim: HTMLElement;
   private cover: HTMLElement;
   private menuOn = false;
-  private sheet: { el: HTMLElement; backdrop: HTMLElement; onClose?: () => void } | null = null;
+  private sheet: { el: HTMLElement; backdrop: HTMLElement; onClose?: () => void; hover: boolean } | null = null;
+  /** Options for the next openSheet (set by the edge hot zones; comic sheets open through ComicHost). */
+  private sheetOpts: { side?: "left"; hover?: boolean } = {};
+  private edgeTimer: ReturnType<typeof setTimeout> | undefined;
   private selMenu: HTMLElement | null = null;
   private selKind: "selection" | "annotation" | null = null;
   private pop: HTMLElement | null = null;
@@ -129,7 +134,7 @@ export class Chrome {
     this.cover = h("div", { class: "cover" });
     this.toastEl = h("div", { class: "toast", role: "status" });
     this.comic = new ComicPanel(this.comicHost());
-    this.root.append(stage, this.top, this.bottom, this.comic.el, this.comic.pill, this.cover, this.toastEl);
+    this.root.append(stage, this.top, this.bottom, this.comic.el, this.comic.pill, this.cover, this.toastEl, ...this.edges());
     this.clockTimer = setInterval(() => this.renderFooter(), 30_000);
   }
 
@@ -148,6 +153,9 @@ export class Chrome {
     st.setProperty("--ui-accent", c.ui.accent);
     st.setProperty("--ui-sheet", c.ui.sheet);
     st.setProperty("--ui-chip", c.ui.chip);
+    st.setProperty("--ui-group", c.ui.group);
+    st.setProperty("--ui-card", c.ui.card);
+    st.setProperty("--ui-ctl", c.ui.ctl);
     st.setProperty("--mx", `${this.api.kind() === "comic" ? 12 : s.marginX}px`);
     document.documentElement.dataset.turn = s.turnMode;
     this.root.classList.toggle("no-pgnum", !s.comic.pageNumber);
@@ -341,13 +349,43 @@ export class Chrome {
     this.pop = null;
   }
 
+  // ---------- edge hot zones (desktop) ----------
+  /** Mouse at the left edge shows 目录, at the right edge 主题与设置, as side panels that close again when the
+   * mouse goes back to the page. CSS shows the strips only with a fine hovering pointer on a wide window. */
+  private edges(): HTMLElement[] {
+    return (["left", "right"] as const).map((side) => {
+      const el = h("div", { class: `edge ${side}`, "aria-hidden": "true" });
+      el.addEventListener("mouseenter", () => {
+        clearTimeout(this.edgeTimer);
+        this.edgeTimer = setTimeout(() => this.openFromEdge(side), 140);
+      });
+      el.addEventListener("mouseleave", () => clearTimeout(this.edgeTimer));
+      el.addEventListener("click", () => this.openFromEdge(side));
+      return el;
+    });
+  }
+
+  private openFromEdge(side: "left" | "right") {
+    clearTimeout(this.edgeTimer);
+    if (this.dialog || this.selMenu || this.pop || this.api.kind() === null) return;
+    if (this.sheet && !this.sheet.hover) return; // a panel opened from the menu stays until closed
+    if (this.sheet?.hover && this.sheet.el.classList.contains("left") === (side === "left")) return;
+    this.closePop();
+    if (this.menuOn) this.toggleMenu(false);
+    this.sheetOpts = { hover: true, side: side === "left" ? "left" : undefined };
+    if (side === "left") this.openToc("toc");
+    else this.openSettings();
+  }
+
   // ---------- sheets ----------
   private openSheet(title: string, body: HTMLElement, extra: HTMLElement[] = [], onClose?: () => void) {
     this.closeSheet(true);
-    const backdrop = h("div", { class: "backdrop", on: { click: () => this.closeSheet() } });
+    const opts = this.sheetOpts;
+    this.sheetOpts = {};
+    const backdrop = h("div", { class: `backdrop${opts.hover ? " clear" : ""}`, on: { click: () => this.closeSheet() } });
     const el = h(
       "div",
-      { class: "sheet", role: "dialog", "aria-label": title },
+      { class: `sheet${opts.side === "left" ? " left" : ""}${opts.hover ? " hover" : ""}`, role: "dialog", "aria-label": title },
       h("div", { class: "grip" }),
       h("div", { class: "sheet-head" }, h("h3", null, title), h("button", { class: "ib", "aria-label": "关闭", on: { click: () => this.closeSheet() } }, icon("close"))),
       ...extra,
@@ -358,8 +396,21 @@ export class Chrome {
       backdrop.classList.add("show");
       el.classList.add("show");
     });
-    this.sheet = { el, backdrop, onClose };
+    this.sheet = { el, backdrop, onClose, hover: !!opts.hover };
     this.dragToClose(el);
+    if (opts.hover) {
+      // a panel shown by hovering an edge closes when the mouse leaves it for the page
+      let t: ReturnType<typeof setTimeout> | undefined;
+      el.addEventListener("mouseleave", () => {
+        clearTimeout(t);
+        t = setTimeout(() => {
+          if (this.sheet?.el === el && this.sheet.hover && !el.matches(":hover") && !el.contains(document.activeElement)) this.closeSheet();
+        }, 260);
+      });
+      el.addEventListener("mouseenter", () => clearTimeout(t));
+      // working in the panel (typing, a click) keeps it open like one opened from the menu
+      el.addEventListener("keydown", () => this.sheet?.el === el && (this.sheet.hover = false));
+    }
     return el;
   }
 
@@ -429,6 +480,7 @@ export class Chrome {
       body.scrollTop = 0;
       if (t === "toc") body.querySelector(".cur")?.scrollIntoView({ block: "center" });
     };
+    this.sheetOpts = { ...this.sheetOpts, side: "left" };
     this.openSheet(this.api.title() || "目录", body, [seg]);
     render(tab);
   }
@@ -586,7 +638,7 @@ export class Chrome {
   // Settings
   openSettings() {
     if (this.api.kind() === "comic") return openComicSettings(this.comicHost(), "display");
-    const body = h("div", { class: "sheet-body" });
+    const body = h("div", { class: "sheet-body grouped" });
     const render = () => body.replaceChildren(...this.settingsRows());
     this.rerenderSettings = render;
     this.openSheet("主题与设置", body, [], () => (this.rerenderSettings = null));
@@ -608,28 +660,11 @@ export class Chrome {
       this.rerenderSettings?.();
     };
     const sw = toggle;
-    const sec = section;
+    const latin = api.latin();
     const rows: HTMLElement[] = [];
 
-    // Apple Books order: text size, themes, brightness first; the finer settings below
-    if (api.kind() !== "comic") {
-      const size = (d: number) => set({ fontSize: clamp(s.fontSize + d, 12, 40) });
-      rows.push(
-        h(
-          "div",
-          { class: "set" },
-          h(
-            "div",
-            { class: "fontsz" },
-            h("button", { "aria-label": "缩小字号", disabled: s.fontSize <= 12, on: { click: () => size(-1) } }, h("span", { style: "font-size:15px" }, "A")),
-            h("span", { class: "fsv" }, String(s.fontSize)),
-            h("button", { "aria-label": "放大字号", disabled: s.fontSize >= 40, on: { click: () => size(1) } }, h("span", { style: "font-size:24px" }, "A")),
-          ),
-        ),
-      );
-    }
-
-    // theme
+    // Apple Books order: text size and themes first, then brightness; the finer settings below
+    const size = (d: number) => set({ fontSize: clamp(s.fontSize + d, 12, 40) });
     const sws = THEME_ORDER.map((t) => {
       const c = THEMES[t];
       const active = s.followSystem ? false : s.theme === t;
@@ -641,18 +676,19 @@ export class Chrome {
       );
     });
     rows.push(
-      sec(
-        "主题",
+      section(
+        "",
+        h(
+          "div",
+          { class: "fontsz" },
+          h("button", { "aria-label": "缩小字号", disabled: s.fontSize <= 12, on: { click: () => size(-1) } }, h("span", { style: "font-size:15px" }, "A")),
+          h("span", { class: "fsv" }, String(s.fontSize)),
+          h("button", { "aria-label": "放大字号", disabled: s.fontSize >= 40, on: { click: () => size(1) } }, h("span", { style: "font-size:24px" }, "A")),
+        ),
         h("div", { class: "swatches" }, ...sws),
         line("跟随系统深浅色", sw(s.followSystem, (v) => set({ followSystem: v }), "跟随系统")),
-        s.followSystem
-          ? h(
-              "div",
-              null,
-              line("浅色时", chips([["day", "白天"], ["sepia", "护眼"]], s.dayTheme, (v) => set({ dayTheme: v }))),
-              line("深色时", chips([["night", "夜间"], ["black", "纯黑"]], s.nightTheme, (v) => set({ nightTheme: v }))),
-            )
-          : "",
+        s.followSystem ? line("浅色时", seg([["day", "白天"], ["sepia", "护眼"]], s.dayTheme, (v) => set({ dayTheme: v }))) : "",
+        s.followSystem ? line("深色时", seg([["night", "夜间"], ["black", "纯黑"]], s.nightTheme, (v) => set({ nightTheme: v }))) : "",
       ),
     );
 
@@ -665,49 +701,55 @@ export class Chrome {
       bright.style.setProperty("--fill", `${v * 100}%`);
       api.setSettings({ ...api.settings(), brightness: v });
     });
-    rows.push(sec("亮度", h("div", { class: "line" }, icon("sun"), bright), line("跟随系统", sw(s.brightness === null, (v) => set({ brightness: v ? null : 0.8 }), "亮度跟随系统"))));
+    rows.push(section("亮度", h("div", { class: "row slider" }, icon("sun"), bright), line("跟随系统", sw(s.brightness === null, (v) => set({ brightness: v ? null : 0.8 }), "亮度跟随系统"))));
 
-    {
-      rows.push(
-        sec(
-          "文字",
-          h("div", { class: "chips", style: "margin-bottom:10px" }, ...(Object.keys(FONT_NAMES) as ReaderSettings["fontFamily"][]).map((f) =>
-            h("button", { class: `chip${s.fontFamily === f ? " on" : ""}${fontInstalled(f) ? "" : " missing"}`, on: { click: () => set({ fontFamily: f }) } }, FONT_NAMES[f]),
-          )),
-          fontInstalled(s.fontFamily) ? "" : h("div", { class: "hint", style: "margin:-4px 0 10px" }, `这台设备没有安装${FONT_NAMES[s.fontFamily]}字体，正文用默认字体显示`),
-          line("行距", stepper(s.lineHeight, 0.1, 1.2, 2.6, (v) => v.toFixed(1), (v) => set({ lineHeight: v }))),
-          line("段距", stepper(s.paragraphSpacing, 0.2, 0, 2, (v) => v.toFixed(1), (v) => set({ paragraphSpacing: v }))),
-          line("字距", stepper(s.letterSpacing, 0.02, 0, 0.2, (v) => v.toFixed(2), (v) => set({ letterSpacing: v }))),
-          line("左右边距", stepper(s.marginX, 4, 0, 64, (v) => `${v}`, (v) => set({ marginX: v }))),
-          line("上下边距", stepper(s.marginY, 4, 0, 80, (v) => `${v}`, (v) => set({ marginY: v }))),
-          line("对齐", chips([["justify", "两端对齐"], ["start", "左对齐"]], s.textAlign, (v) => set({ textAlign: v }))),
-          line("首行缩进", sw(s.textIndent, (v) => set({ textIndent: v }), "首行缩进")),
-          line("保留原书样式", sw(s.publisherStyles, (v) => set({ publisherStyles: v }), "保留原书样式")),
-        ),
-        sec("翻页方式", chips((Object.keys(TURN_NAMES) as TurnMode[]).map((m) => [m, TURN_NAMES[m]] as [TurnMode, string]), s.turnMode, (v) => set({ turnMode: v }))),
-      );
-    }
+    // fonts: CJK books name the CJK faces; Latin books get a Latin face per choice (themes.ts LATIN_STACKS)
+    const names = latin ? LATIN_FONT_NAMES : FONT_NAMES;
+    rows.push(
+      section(
+        "字体",
+        h("div", { class: "chips scroll" }, ...(Object.keys(FONT_NAMES) as ReaderSettings["fontFamily"][]).map((f) =>
+          h("button", { class: `chip${s.fontFamily === f ? " on" : ""}${latin || fontInstalled(f) ? "" : " missing"}`, on: { click: () => set({ fontFamily: f }) } }, names[f]),
+        )),
+        latin || fontInstalled(s.fontFamily) ? "" : h("div", { class: "hint" }, `这台设备没有安装${FONT_NAMES[s.fontFamily]}字体，正文用默认字体显示`),
+      ),
+    );
 
-    // tap zones
+    rows.push(
+      section(
+        "排版",
+        line("行距", stepper(s.lineHeight, 0.1, 1.2, 2.6, (v) => v.toFixed(1), (v) => set({ lineHeight: v }))),
+        line("段距", stepper(s.paragraphSpacing, 0.2, 0, 2, (v) => v.toFixed(1), (v) => set({ paragraphSpacing: v }))),
+        // Latin text keeps the font's own letter spacing (text/index.ts bookCss)
+        latin ? "" : line("字距", stepper(s.letterSpacing, 0.02, 0, 0.2, (v) => v.toFixed(2), (v) => set({ letterSpacing: v }))),
+        line("左右边距", stepper(s.marginX, 4, 0, 64, (v) => `${v}`, (v) => set({ marginX: v }))),
+        line("上下边距", stepper(s.marginY, 4, 0, 80, (v) => `${v}`, (v) => set({ marginY: v })), "从屏幕边缘算起"),
+        line("对齐", seg([["justify", "两端对齐"], ["start", "左对齐"]], s.textAlign, (v) => set({ textAlign: v }))),
+        line("首行缩进", sw(s.textIndent, (v) => set({ textIndent: v }), "首行缩进")),
+        line("保留原书样式", sw(s.publisherStyles, (v) => set({ publisherStyles: v }), "保留原书样式")),
+      ),
+      section("翻页方式", h("div", { class: "pad" }, seg((Object.keys(TURN_NAMES) as TurnMode[]).map((m) => [m, TURN_NAMES[m]] as [TurnMode, string]), s.turnMode, (v) => set({ turnMode: v })))),
+    );
+
+    // tap zones: a page-shaped map, centred; tap a cell to cycle its action
+    const DEFAULT_ZONES: TapAction[] = ["prev", "menu", "next", "prev", "menu", "next", "prev", "menu", "next"];
+    const isDefault = s.tapZones.every((z, i) => z === DEFAULT_ZONES[i]);
     const zones = h(
       "div",
       { class: "zones" },
       ...s.tapZones.map((a, i) =>
-        h("button", { "data-a": a, on: { click: () => {
+        h("button", { "data-a": a, "aria-label": `第 ${i + 1} 格：${ZONE_NAMES[a]}`, on: { click: () => {
           const z = [...s.tapZones];
           z[i] = ZONE_CYCLE[(ZONE_CYCLE.indexOf(a) + 1) % ZONE_CYCLE.length];
           set({ tapZones: z });
         } } }, ZONE_NAMES[a]),
       ),
     );
+    const reset = h("button", { class: "grp-act", disabled: isDefault, on: { click: () => set({ tapZones: DEFAULT_ZONES }) } }, "恢复默认");
+    rows.push(section(["点击区域", reset], h("div", { class: "zonebox" }, zones, h("div", { class: "hint" }, "点格子切换：上一页、菜单、下一页、无"))));
+
     rows.push(
-      sec(
-        "点击区域（点格子切换）",
-        h("div", { class: "line", style: "align-items:flex-start" }, zones, h("div", { style: "flex:1;font-size:12px;color:var(--ui-soft);line-height:1.6;padding-left:8px" }, "把屏幕分成九格，每格可设为上一页、下一页、菜单或无。", h("br"), h("button", { class: "chip", style: "margin-top:8px", on: { click: () => set({ tapZones: ["prev", "menu", "next", "prev", "menu", "next", "prev", "menu", "next"] }) } }, "恢复默认"))),
-      ),
-    );
-    rows.push(
-      sec(
+      section(
         "页脚",
         line("章节名", sw(s.footer.chapter, (v) => set({ footer: { ...s.footer, chapter: v } }), "章节名")),
         line("页码", sw(s.footer.page, (v) => set({ footer: { ...s.footer, page: v } }), "页码")),
@@ -715,7 +757,7 @@ export class Chrome {
         line("时间", sw(s.footer.clock, (v) => set({ footer: { ...s.footer, clock: v } }), "时间")),
       ),
     );
-    rows.push(h("div", { class: "set" }, line("仅对本书生效", sw(api.bookScope, (v) => { api.bookScope = v; this.toast(v ? "之后的修改只用于这本书" : "之后的修改用于所有书"); this.rerenderSettings?.(); }, "仅对本书生效"))));
+    rows.push(section("", line("仅对本书生效", sw(api.bookScope, (v) => { api.bookScope = v; this.toast(v ? "之后的修改只用于这本书" : "之后的修改用于所有书"); this.rerenderSettings?.(); }, "仅对本书生效"))));
     return rows;
   }
 

@@ -14,6 +14,7 @@ import { useSettings } from "@/lib/settings";
 import { colors, radius } from "@/lib/theme";
 import { ago } from "@/lib/format";
 import { Bone } from "@/components/Skeletons";
+import { gridColumns } from "@/components/BookCards";
 function SettingsForm({ src }: { src: SourceInfoWithSettings }) {
   const [vals, setVals] = useState<Record<string, string | null>>({});
   const [busy, setBusy] = useState(false);
@@ -83,7 +84,7 @@ export default function SourceScreen() {
   const id = decodeURIComponent(raw);
   const admin = useSettings((s) => s.userRole === "admin");
   const { width } = useWindowDimensions();
-  const tile = Math.floor((Math.min(width, 700) - 16 * 2 - 16) / 2);
+  const grid = gridColumns(width - 16 * 2);
   const src = useQuery(`source:${id}`, () => api.source(id));
   const s = src.data;
   const [tab, setTab] = useState<"search" | "explore" | "settings">(sec0 ? "explore" : "search");
@@ -208,7 +209,7 @@ export default function SourceScreen() {
                 {!list.loading && !list.error && list.key && list.items.length === 0 ? <EmptyState icon="file-tray-outline" text="没有找到" /> : null}
                 {list.total ? <Text style={[styles.faint, { marginVertical: 6 }]}>共 {list.total} 条</Text> : null}
                 {!list.total && list.items.length ? <View style={{ height: 6 }} /> : null}
-                {list.items[0]?.torrent ? list.items.map((it) => <SourceItemRow key={it.id} item={it} />) : <SourceItemGrid items={list.items} tile={tile} />}
+                {list.items[0]?.torrent ? list.items.map((it) => <SourceItemRow key={it.id} item={it} />) : <SourceItemGrid items={list.items} cols={grid.cols} tile={grid.tile} gap={grid.gap} />}
                 <MoreFooter show={list.items.length > 0 && (list.hasMore || (!!list.error && list.items.length > 0))} error={list.items.length ? list.error ?? undefined : undefined} onRetry={list.retryMore} />
               </View>
             ) : null}

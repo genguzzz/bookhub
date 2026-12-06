@@ -43,9 +43,14 @@ export interface ReaderSettings {
   fontSize: number;
   lineHeight: number;
   paragraphSpacing: number;
-  letterSpacing: number;
+  letterSpacing: number; // em, CJK text only (Latin text keeps the font's spacing)
   marginX: number;
+  /** Text to page edge, px, measured from the reader's insets (the safe area less what a hidden status bar and
+   * the home indicator leave free), not from the full safe area. */
   marginY: number;
+  /** 2 = margins as above. Absent in older settings (measured from the full safe area) and in the defaults, which
+   * hosts merge under stored settings: the reader migrates them once (main.ts withDefaults). */
+  layout?: number;
   textAlign: "justify" | "start";
   textIndent: boolean;
   publisherStyles: boolean;
@@ -67,8 +72,8 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   lineHeight: 1.8,
   paragraphSpacing: 0.6,
   letterSpacing: 0.02,
-  marginX: 24,
-  marginY: 32,
+  marginX: 20,
+  marginY: 20,
   textAlign: "justify",
   textIndent: true,
   publisherStyles: false,

@@ -144,7 +144,7 @@ const modeId = (c: C) => (c.mode === "webtoon" ? "webtoon" : c.mode === "double"
 export function openComicSettings(host: ComicHost, start: Tab) {
   let tab: Tab = start;
   const seg = h("div", { class: "seg" });
-  const body = h("div", { class: "sheet-body" });
+  const body = h("div", { class: "sheet-body grouped" });
   const render = () => {
     seg.replaceChildren(...TAB_NAMES.map(([t, label]) => h("button", { class: t === tab ? "on" : "", on: { click: () => { tab = t; render(); } } }, label)));
     body.replaceChildren(...rows(host, tab, render));
@@ -211,7 +211,7 @@ function brightness(host: ComicHost, rerender: () => void): HTMLElement {
     bright.style.setProperty("--fill", `${v * 100}%`);
     host.setSettings({ ...host.settings(), brightness: v });
   });
-  return section("亮度", h("div", { class: "line" }, icon("sun"), bright),
+  return section("亮度", h("div", { class: "row slider" }, icon("sun"), bright),
     line("跟随系统", toggle(s.brightness === null, (v) => { host.setSettings({ ...host.settings(), brightness: v ? null : 0.8 }); rerender(); }, "亮度跟随系统")));
 }
 

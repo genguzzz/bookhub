@@ -126,15 +126,16 @@ export function RatingText({ rating, count, size = 12 }: { rating: NonNullable<S
   );
 }
 
-/** Splits items into two columns by running height, so the cards pack tight (a waterfall, not ragged rows). */
-export function SourceItemGrid({ items, tile, gap = 16 }: { items: SourceItem[]; tile: number; gap?: number }) {
-  const cols: SourceItem[][] = [[], []];
-  const h = [0, 0];
+/** Splits items into `cols` columns by running height, so the cards pack tight (a waterfall, not ragged rows). */
+export function SourceItemGrid({ items, cols: n, tile, gap = 14 }: { items: SourceItem[]; cols: number; tile: number; gap?: number }) {
+  const cols: SourceItem[][] = Array.from({ length: n }, () => []);
+  const h: number[] = Array(n).fill(0);
+  const perLine = Math.max(4, Math.floor(tile / 14)); // characters of a 14 pt title per line
   for (const it of items) {
-    const c = h[0] <= h[1] ? 0 : 1;
+    const c = h.indexOf(Math.min(...h));
     cols[c].push(it);
     // cover + title (1–2 lines) + author + meta, enough to balance the columns
-    h[c] += tile * 1.5 + 7 + (it.title.length > 11 ? 38 : 19) + (it.authors.length ? 16 : 0) + (it.rating ? 16 : 0) + 15 + gap;
+    h[c] += tile * 1.5 + 7 + (it.title.length > perLine ? 38 : 19) + (it.authors.length ? 16 : 0) + (it.rating ? 16 : 0) + 15 + gap;
   }
   return (
     <View style={{ flexDirection: "row", gap, alignItems: "flex-start" }}>

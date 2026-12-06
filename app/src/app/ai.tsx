@@ -4,7 +4,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Animated, Easing, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
+import { Orb } from "@/components/ai/Orb";
 import * as Clipboard from "expo-clipboard";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -47,9 +47,9 @@ const clock = (ts?: number) => (ts ? new Date(ts).toLocaleTimeString("zh-CN", { 
 
 function Mark({ size }: { size: number }) {
   return (
-    <LinearGradient colors={["#FFB347", colors.primary, "#E85D04"]} start={{ x: 0.15, y: 0.1 }} end={{ x: 0.9, y: 0.95 }} style={{ width: size, height: size, borderRadius: size / 2, alignItems: "center", justifyContent: "center" }}>
-      <Ionicons name="sparkles" size={size * 0.45} color="#fff" />
-    </LinearGradient>
+    <Orb size={size} ring={Math.max(2, Math.round(size / 14))} period={6000} glow={0.3}>
+      <Ionicons name="sparkles" size={size * 0.42} color="#f4ffe0" />
+    </Orb>
   );
 }
 

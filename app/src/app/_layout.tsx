@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Appearance, Platform, Text, useColorScheme, View } from "react-native";
-import { Stack, router, type Href } from "expo-router";
+import { Stack, router, usePathname, type Href } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -30,6 +30,7 @@ onServerEvent((ev) => {
 });
 
 export default function RootLayout() {
+  const pathname = usePathname();
   const loaded = useSettingsLoaded();
   const pref = useSettings((s) => s.theme);
   const token = useSettings((s) => s.token);
@@ -106,7 +107,9 @@ export default function RootLayout() {
             <ActivityIndicator color={colors.primary} />
           </View>
         )}
-        {loaded ? <FloatingOrb /> : null}
+        {/* iOS: a window overlay sits above native sheets but only below what was presented before it, so it is
+            re-attached per page (keyed by pathname), as in 影库 */}
+        {loaded ? (Platform.OS === "ios" ? <FullWindowOverlay key={pathname}><FloatingOrb /></FullWindowOverlay> : <FloatingOrb />) : null}
         {loaded ? <BookMenuHost /> : null}
         {loaded ? (Platform.OS === "ios" ? <FullWindowOverlay><ToastHost /></FullWindowOverlay> : <ToastHost />) : null}
       </SafeAreaProvider>

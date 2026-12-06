@@ -1,22 +1,24 @@
-// The assistant orb: floats in the bottom-right corner — above the tab bar on the tab screens, near the bottom
-// elsewhere — on every screen but the reader and the sheet itself, while signed in. Tap opens the assistant sheet
-// (app/ai.tsx); a book / series / person / source item / library / collection page becomes its context. It
-// circles while an answer is being written and shows a dot when one finished unseen. Tap only: this build has no
-// speech recognition.
-import { useEffect, useState } from "react";
-import { Animated, Easing, Platform, View } from "react-native";
+// The assistant orb, styled and moving like 影库's: centred above the tab bar on the tab screens, a little
+// smaller in the bottom-right corner elsewhere, springing between the two; hidden in the reader and the sheet
+// itself, and while signed out. Tap opens the assistant sheet (app/ai.tsx) with the page as context (a book /
+// series / person / source item / library / collection); press and hold starts a new conversation. The ring
+// spins faster and a dot circles it while an answer is being written; a dot shows when one finished unseen.
+// No hold-to-talk: this build has no speech recognition.
+import { useEffect, useRef, useState } from "react";
+import { Animated, Easing, Platform, Pressable, View } from "react-native";
 import { router, usePathname, type Href } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
+import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { initAi, setContext, useAiSelect } from "@/lib/ai";
+import { Orb } from "@/components/ai/Orb";
+import { initAi, newChat, setContext, useAiSelect } from "@/lib/ai";
 import { useSettings } from "@/lib/settings";
 import { colors } from "@/lib/theme";
-import { Press, TAB_BAR_SPACE } from "@/components/ui";
 
-const SIZE = 52;
+const SIZE = 54;
 const TAB_ROUTES = new Set(["/", "/library", "/discover", "/tasks", "/me"]);
 const HIDDEN = [/^\/ai/, /^\/read/, /^\/account/, /^\/feedback/];
+const native = Platform.OS !== "web";
 
 /** The page the orb was tapped on, as context the assistant can look up with its tools. */
 export function contextOf(pathname: string): string | null {
@@ -46,46 +48,83 @@ function Orbit() {
   const unread = useAiSelect((a) => a.unread);
   const hidden = HIDDEN.some((r) => r.test(pathname));
   const onTab = TAB_ROUTES.has(pathname);
-  // tab screens: above the system tab bar (on web the tab bar is at the top); other screens: near the bottom
-  const bottom = onTab && Platform.OS !== "web" ? TAB_BAR_SPACE - 18 : insets.bottom + 18;
 
+  // One absolute anchor near the bottom; the orb moves by translateY (spring) between "above the tab bar"
+  // and "near the bottom" as the tab bar comes and goes. On web the tab bar is at the top.
+  const base = insets.bottom + 18;
+  const lift = onTab && native ? 49 - 4 : 0; // tab bar ≈ 49 pt
+  const [y] = useState(() => new Animated.Value(-lift));
   const [show] = useState(() => new Animated.Value(hidden ? 0 : 1));
   useEffect(() => {
-    Animated.timing(show, { toValue: hidden ? 0 : 1, duration: hidden ? 140 : 220, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== "web" }).start();
-  }, [hidden, show]);
-  const [spin] = useState(() => new Animated.Value(0));
+    Animated.spring(y, { toValue: -lift, useNativeDriver: native, damping: 18, stiffness: 180, mass: 0.9 }).start();
+  }, [lift, y]);
   useEffect(() => {
-    if (!running) return;
-    spin.setValue(0);
-    const l = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 1400, easing: Easing.linear, useNativeDriver: Platform.OS !== "web" }));
-    l.start();
-    return () => l.stop();
-  }, [running, spin]);
+    Animated.timing(show, { toValue: hidden ? 0 : 1, duration: hidden ? 160 : 240, easing: Easing.out(Easing.cubic), useNativeDriver: native }).start();
+  }, [hidden, show]);
 
-  const open = () => {
+  // press feedback: shrink while held, spring back with a little overshoot
+  const [scale] = useState(() => new Animated.Value(1));
+  const press = (to: number) => Animated.spring(scale, { toValue: to, useNativeDriver: native, damping: 9, stiffness: 260 }).start();
+  const held = useRef(false);
+
+  const open = (fresh: boolean) => {
+    if (fresh) newChat();
     const c = contextOf(pathname);
     if (c) setContext(c);
     router.push("/ai" as Href);
   };
 
+  const showScale = show.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] });
   return (
     <Animated.View
       pointerEvents={hidden ? "none" : "box-none"}
-      style={{ position: "absolute", right: 16, bottom, zIndex: 40, opacity: show, transform: [{ scale: show.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }}
+      style={{ position: "absolute", left: 0, right: 0, bottom: base, alignItems: onTab ? "center" : "flex-end", paddingRight: onTab ? 0 : 14, zIndex: 41, opacity: show,
+        transform: [{ translateY: y }, { scale: onTab ? showScale : Animated.multiply(showScale, 0.86) }] }}
     >
-      <Press label="书库助手" onPress={open} scale={0.9} style={{ width: SIZE, height: SIZE }}>
-        <View testID="ai-orb" style={{ width: SIZE, height: SIZE, borderRadius: SIZE / 2, shadowColor: colors.primary, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>
-          <LinearGradient colors={["#FFB347", colors.primary, "#E85D04"]} start={{ x: 0.15, y: 0.1 }} end={{ x: 0.9, y: 0.95 }} style={{ width: SIZE, height: SIZE, borderRadius: SIZE / 2, alignItems: "center", justifyContent: "center" }}>
-            <Ionicons name="sparkles" size={22} color="#fff" />
-          </LinearGradient>
-        </View>
-        {running ? (
-          <Animated.View pointerEvents="none" style={{ position: "absolute", left: -5, top: -5, width: SIZE + 10, height: SIZE + 10, transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }}>
-            <View style={{ position: "absolute", top: 0, left: (SIZE + 10) / 2 - 4, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary, borderWidth: 1.5, borderColor: colors.bg }} />
-          </Animated.View>
-        ) : null}
-        {unread && !running ? <View pointerEvents="none" style={{ position: "absolute", top: 1, right: 1, width: 12, height: 12, borderRadius: 6, backgroundColor: colors.danger, borderWidth: 2, borderColor: colors.bg }} /> : null}
-      </Press>
+      <Pressable
+        testID="ai-orb"
+        accessibilityRole="button"
+        accessibilityLabel="书库助手：点按打开，长按开始新对话"
+        delayLongPress={450}
+        onPressIn={() => {
+          held.current = false;
+          press(0.92);
+        }}
+        onPressOut={() => press(1)}
+        onLongPress={() => {
+          held.current = true;
+          if (native) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+          open(true);
+        }}
+        onPress={() => {
+          if (!held.current) open(false);
+        }}
+        style={{ width: SIZE, height: SIZE, alignItems: "center", justifyContent: "center" }}
+      >
+        <Animated.View style={{ transform: [{ scale }] }}>
+          <Orb size={SIZE} ring={3} aura period={running ? 1800 : 6000} glow={0.4}>
+            <Ionicons name="sparkles" size={22} color="#f4ffe0" style={{ textShadowColor: "rgba(188,255,47,0.55)", textShadowRadius: 6, textShadowOffset: { width: 0, height: 0 } }} />
+          </Orb>
+        </Animated.View>
+        {running ? <Satellite /> : null}
+        {unread && !running ? <View pointerEvents="none" style={{ position: "absolute", top: 2, right: 2, width: 11, height: 11, borderRadius: 6, backgroundColor: colors.danger, borderWidth: 2, borderColor: colors.bg }} /> : null}
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+/** A dot circling the orb while an answer is being written. */
+function Satellite() {
+  const [spin] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const l = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 1600, easing: Easing.linear, useNativeDriver: native }));
+    l.start();
+    return () => l.stop();
+  }, [spin]);
+  const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] });
+  return (
+    <Animated.View pointerEvents="none" style={{ position: "absolute", width: SIZE + 10, height: SIZE + 10, transform: [{ rotate }] }}>
+      <View style={{ position: "absolute", top: -1, left: (SIZE + 10) / 2 - 4, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary, shadowColor: colors.primary, shadowOpacity: 0.9, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } }} />
     </Animated.View>
   );
 }

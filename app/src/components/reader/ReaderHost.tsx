@@ -6,10 +6,10 @@
 // cover (with download progress while a book is fetched the first time); if the page or the book cannot open it
 // shows the reason with 重试 / 返回. After `loaded`, `Prepared.sync` brings what changed on the server.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, BackHandler, Platform, Pressable, Text, View, useColorScheme } from "react-native";
+import { ActivityIndicator, Animated, BackHandler, Platform, Pressable, Text, View, useColorScheme, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets, type EdgeInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import * as Brightness from "expo-brightness";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
@@ -82,8 +82,25 @@ const HAPTIC: Record<string, () => void> = {
   warning: () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning),
 };
 
+/** The safe area the reader lays out with: the largest seen per orientation (a device fact, kept for the app's
+ * life). The status bar comes and goes with the reader's menu, and on some iPhones that changes the top inset;
+ * following it would re-lay out the book (the text jumps) every time the menu opens. The bars draw over the page. */
+const stableInsets = new Map<string, EdgeInsets>();
+function useStableInsets(): EdgeInsets {
+  const raw = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const key = width > height ? "landscape" : "portrait";
+  const prev = stableInsets.get(key);
+  if (!prev || raw.top > prev.top || raw.bottom > prev.bottom || raw.left > prev.left || raw.right > prev.right) {
+    stableInsets.set(key, prev
+      ? { top: Math.max(prev.top, raw.top), bottom: Math.max(prev.bottom, raw.bottom), left: Math.max(prev.left, raw.left), right: Math.max(prev.right, raw.right) }
+      : raw);
+  }
+  return stableInsets.get(key)!;
+}
+
 export function ReaderHost({ bookId, title, prepare }: { bookId: number | null; title: string; prepare: (ctx: PrepareCtx) => Promise<Prepared> }) {
-  const insets = useSafeAreaInsets();
+  const insets = useStableInsets();
   // the app's day/night (Settings: follow system or manual), which the reader treats as "system"
   const pref = useSettings((s) => s.theme);
   const sys = useColorScheme();

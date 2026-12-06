@@ -134,6 +134,11 @@ class Reader implements ReaderApi {
     this.engine = null;
     this.open = m;
     this.s = withDefaults(m.settings);
+    if ((m.settings?.layout ?? 1) < 2) {
+      // save the migrated margins once (withDefaults), so the host's copy and other devices agree
+      const { layout, marginX, marginY } = this.s;
+      send({ type: "settingsChanged", settings: this.s, scope: "global", changed: { layout, marginX, marginY } });
+    }
     this.bookScope = !!m.override && Object.keys(m.override).some((k) => k !== "comic");
     this.systemDark = m.device.systemDark;
     this.platformName = m.device.platform;
@@ -416,6 +421,9 @@ class Reader implements ReaderApi {
   currentHref() {
     return this.engine?.currentHref() ?? null;
   }
+  latin() {
+    return this.engine?.latin?.() ?? false;
+  }
   annotations() {
     return this.notes;
   }
@@ -579,12 +587,15 @@ class Reader implements ReaderApi {
   }
 }
 
-/** Settings saved by an older reader may miss newer keys. */
+/** Settings saved by an older reader may miss newer keys. Layout 1 margins (measured from the full safe area,
+ * defaults 24/32) move to layout 2: the old defaults become the new ones, chosen values stay. */
 function withDefaults(s: Partial<ReaderSettings> | undefined): ReaderSettings {
   const d = DEFAULT_READER_SETTINGS;
+  const old = (s?.layout ?? 1) < 2;
   return {
     ...d,
     ...s,
+    ...(old ? { layout: 2, marginX: s?.marginX === undefined || s.marginX === 24 ? d.marginX : s.marginX, marginY: s?.marginY === undefined || s.marginY === 32 ? d.marginY : s.marginY } : {}),
     footer: { ...d.footer, ...s?.footer },
     comic: { ...d.comic, ...s?.comic },
     tapZones: s?.tapZones?.length === 9 ? s.tapZones : d.tapZones,

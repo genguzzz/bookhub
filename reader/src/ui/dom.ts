@@ -85,6 +85,17 @@ export const stepper = (val: number, step: number, lo: number, hi: number, fmt: 
     h("button", { "aria-label": "增大", on: { click: () => fn(round2(clamp(val + step, lo, hi))) } }, "+"),
   );
 
-export const line = (name: string, ctl: HTMLElement) => h("div", { class: "line", style: "margin:6px 0" }, h("span", { class: "name" }, name), ctl);
+/** Equal-width choices in one pill (对齐, 翻页方式, …). */
+export const seg = <T extends string>(opts: [T, string][], cur: T, fn: (v: T) => void) =>
+  h("div", { class: "seg inline", role: "radiogroup" }, ...opts.map(([v, label]) =>
+    h("button", { class: v === cur ? "on" : "", role: "radio", "aria-checked": String(v === cur), on: { click: () => fn(v) } }, label)));
 
-export const section = (label: string, ...kids: (HTMLElement | string)[]) => h("div", { class: "set" }, h("div", { class: "lbl" }, label), ...kids);
+/** One row of a settings card: name on the left, control on the right (iOS grouped list). */
+export const line = (name: string, ctl: HTMLElement, sub?: string) =>
+  h("div", { class: "row" }, h("span", { class: "name" }, name, sub ? h("small", null, sub) : ""), ctl);
+
+/** A settings group: a small heading (with an optional action on its right) over a card of rows and blocks. */
+export const section = (label: string | [string, HTMLElement], ...kids: (HTMLElement | string)[]) => {
+  const [title, action] = Array.isArray(label) ? label : [label, null];
+  return h("div", { class: "grp" }, title || action ? h("div", { class: "grp-h" }, h("span", null, title), action) : "", h("div", { class: "card" }, ...kids));
+};

@@ -13,6 +13,7 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-top: env(safe-area-inset-top, 0px);
   --tabbar-h: calc(58px + var(--safe-bottom)); /* phone tab bar, home indicator included */
+  --app-h: 100lvh; /* the app's full height; the home-screen app sets the screen height (lib/viewport.ts) */
 }
 :root[data-theme="light"] {
   /* white page, white cards with a hairline border; colour only where it means something (accent, error) */

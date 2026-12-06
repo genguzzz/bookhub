@@ -5,6 +5,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router";
 import type { Book, BookFile, Progress } from "@shared/api-types";
 import { DEFAULT_READER_SETTINGS, isReaderMessage, PROTOCOL_VERSION, type HostToReader, type OpenBook, type ReaderSettings, type ReaderToHost } from "@shared/reader-protocol";
 import { READER_URL, takeReading } from "@/lib/readerUrl";
+import { standalone } from "@/lib/viewport";
 import { api } from "@/api";
 import { useServerEvent, useBack } from "@/lib/hooks";
 import { markChapter } from "@/lib/readMarks";
@@ -27,8 +28,10 @@ const rank = (f: string) => {
 };
 
 /** What covers the full-screen reader: the notch / home indicator (env(safe-area-inset-*), given by
- * viewport-fit=cover) and, in iOS Safari, the toolbar the frame reaches under (.reader-frame is 100lvh tall, the
- * visible part is innerHeight). The reader keeps text and controls out of these; its background fills them. */
+ * viewport-fit=cover) and, in iOS Safari, the toolbar the frame reaches under (.reader-frame is --app-h tall, the
+ * visible part is innerHeight). The home-screen app has no toolbar: there innerHeight can be short of the screen
+ * (lib/viewport.ts) without anything covering the frame. The reader keeps text and controls out of these; its
+ * background fills them. */
 export function safeArea(frame?: HTMLElement | null) {
   const probe = document.createElement("div");
   probe.style.cssText =
@@ -38,7 +41,7 @@ export function safeArea(frame?: HTMLElement | null) {
   const px = (v: string) => Math.round(parseFloat(v) || 0);
   const inset = { top: px(cs.paddingTop), right: px(cs.paddingRight), bottom: px(cs.paddingBottom), left: px(cs.paddingLeft) };
   probe.remove();
-  const under = frame ? Math.round(frame.getBoundingClientRect().bottom - window.innerHeight) : 0;
+  const under = frame && !standalone ? Math.round(frame.getBoundingClientRect().bottom - window.innerHeight) : 0;
   return { ...inset, bottom: Math.max(inset.bottom, under) };
 }
 

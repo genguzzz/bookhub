@@ -47,7 +47,9 @@ svg.i.lg { width: 26px; height: 26px; }
      translucent one, so the reader's colour stayed above the page after leaving a book */
   .topbar { padding: var(--safe-top) 14px 0; background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .page { padding: 4px 14px calc(84px + var(--safe-bottom)); }
-  .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); align-items: start; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; height: var(--tabbar-h); padding: 6px 4px var(--safe-bottom); background: var(--glass); -webkit-backdrop-filter: saturate(1.5) blur(16px); backdrop-filter: saturate(1.5) blur(16px); border-top: 1px solid var(--border); }
+  .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); align-items: start; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; height: var(--tabbar-h); padding: 6px 4px var(--safe-bottom); border-top: 1px solid var(--border);
+    /* near-opaque, no backdrop blur: WebKit drops or flashes a blurred pinned bar's content while the page under it is swapped (tab switches) */
+    background: color-mix(in srgb, var(--bg) 94%, transparent); }
   .tabbar a { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--text-faint); padding: 4px 0; position: relative; transition: color 160ms, transform 120ms var(--ease); }
   .tabbar a:active { transform: scale(0.92); }
   .tabbar a.active { color: var(--primary); }
@@ -344,8 +346,8 @@ a.chip:hover, button.chip:hover { background: var(--primary-soft); color: var(--
 /* ---------- reader page ---------- */
 /* Full screen to the glass: the large viewport height reaches under iOS Safari's toolbar (the reader keeps its text
    above it, see safeArea() in pages/Reader.tsx); the page colour of the book fills what the browser covers. */
-.reader-frame { position: fixed; top: 0; left: 0; width: 100%; height: 100%; height: 100lvh; border: 0; background: var(--reader-bg, var(--bg)); z-index: 300; }
-.reader-veil { position: fixed; top: 0; left: 0; width: 100%; height: 100%; height: 100lvh; z-index: 299; background: var(--reader-bg, var(--bg)); display: grid; place-items: center; }
+.reader-frame { position: fixed; top: 0; left: 0; width: 100%; height: var(--app-h); border: 0; background: var(--reader-bg, var(--bg)); z-index: 300; }
+.reader-veil { position: fixed; top: 0; left: 0; width: 100%; height: var(--app-h); z-index: 299; background: var(--reader-bg, var(--bg)); display: grid; place-items: center; }
 
 /* ---------- login ---------- */
 .login { min-height: 100%; display: grid; place-items: center; padding: 24px; background: radial-gradient(1200px 600px at 20% -10%, var(--primary-soft), transparent 60%), var(--bg); }
@@ -423,14 +425,12 @@ a.btn:active, a.ibtn:active, a.chip:active, [role="button"]:active, [role="check
 .chtile b { font-size: 17px; font-variant-numeric: tabular-nums; }
 .chtile span { font-size: 12px; color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Home-screen app (manifest display standalone, translucent status bar): on pages shorter than the screen (the library
-   and settings tabs) iOS makes the window a status-bar height shorter than the screen, so anything pinned to the window's bottom
-   floated above the real bottom. 100lvh stays the full screen (the reader frame relies on it too): what sits at
-   the bottom or spans the screen is placed from the top with it. */
+/* Home-screen app: the window can be shorter than the screen (lib/viewport.ts), so what sits at the bottom or spans
+   the screen is placed from the top with --app-h, the measured screen height. */
 @media (display-mode: standalone) {
-  .ai-panel { bottom: auto; height: 100lvh; }
+  .ai-panel { bottom: auto; height: var(--app-h); }
 }
 @media (display-mode: standalone) and (max-width: 820px) {
-  .tabbar { bottom: auto; top: calc(100lvh - var(--tabbar-h)); }
-  .toasts { bottom: auto; top: calc(100lvh - var(--tabbar-h) - 28px); transform: translateY(-100%); }
+  .tabbar { bottom: auto; top: calc(var(--app-h) - var(--tabbar-h)); }
+  .toasts { bottom: auto; top: calc(var(--app-h) - var(--tabbar-h) - 28px); transform: translateY(-100%); }
 }

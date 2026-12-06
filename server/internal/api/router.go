@@ -74,11 +74,12 @@ func (s *Server) Router() http.Handler {
 	r.Use(middleware.RealIP, middleware.Recoverer, requestLog, cors)
 
 	r.Route("/api", func(r chi.Router) {
-		// public
+		// public (registration needs an invite code)
 		r.Get("/health", s.health)
 		r.Get("/auth/state", s.authState)
 		r.Post("/auth/setup", s.authSetup)
 		r.Post("/auth/login", s.authLogin)
+		r.Post("/auth/register", s.authRegister)
 		r.Post("/logs", s.logUpload) // works signed out too: a crash can happen before login
 		// share links: the token is the access (docs/API.md "Shares")
 		r.Get("/public/shares/{token}", handle(s.publicShare))
@@ -91,7 +92,10 @@ func (s *Server) Router() http.Handler {
 			r.Use(s.requireAuth)
 
 			r.Post("/auth/logout", s.authLogout)
-			r.Get("/me", s.me)
+			r.Get("/me", handle(s.me))
+			r.Post("/me/library", handle(s.myLibraryAdd))
+			r.Delete("/me/library/books/{id}", withID("id", s.myLibraryRemoveBook))
+			r.Delete("/me/library/series/{id}", withID("id", s.myLibraryRemoveSeries))
 			r.Put("/me/password", handle(s.changePassword))
 			r.Get("/me/tokens", handle(s.tokens))
 			r.Post("/me/tokens", handle(s.tokenCreate))
@@ -118,7 +122,6 @@ func (s *Server) Router() http.Handler {
 			r.Get("/works", handle(s.works))
 			r.Get("/books/{id}", withID("id", s.bookGet))
 			r.Patch("/books/{id}", withID("id", s.bookPatch))
-			r.Delete("/books/{id}", withID("id", s.bookDelete))
 			r.Put("/books/{id}/cover", withID("id", s.bookCoverPut))
 			r.Delete("/books/{id}/cover", withID("id", s.bookCoverDelete))
 			r.Post("/books/{id}/metadata/search", withID("id", s.metadataSearch))
@@ -170,8 +173,6 @@ func (s *Server) Router() http.Handler {
 			r.Post("/collections/{id}/items", withID("id", s.collectionAdd))
 			r.Delete("/collections/{id}/items", withID("id", s.collectionRemove))
 			r.Put("/collections/{id}/order", withID("id", s.collectionOrder))
-			r.Get("/trash", handle(s.trash))
-			r.Post("/trash/{bookId}/restore", withID("bookId", s.trashRestore))
 
 			// online sources
 			r.Get("/sources", s.sourcesList)
@@ -216,9 +217,19 @@ func (s *Server) Router() http.Handler {
 			// admin only
 			r.Group(func(r chi.Router) {
 				r.Use(requireAdmin)
-				r.Get("/users", handle(s.users))
-				r.Post("/users", handle(s.userCreate))
-				r.Delete("/users/{id}", withID("id", s.userDelete))
+				r.Get("/admin/users", handle(s.adminUsers))
+				r.Post("/admin/users", handle(s.adminUserCreate))
+				r.Patch("/admin/users/{id}", withID("id", s.adminUserPatch))
+				r.Delete("/admin/users/{id}", withID("id", s.adminUserDelete))
+				r.Get("/admin/stats", handle(s.adminStats))
+				r.Get("/admin/invites", handle(s.adminInvites))
+				r.Post("/admin/invites", handle(s.adminInviteCreate))
+				r.Patch("/admin/invites/{id}", withID("id", s.adminInvitePatch))
+				r.Delete("/admin/invites/{id}", withID("id", s.adminInviteDelete))
+				// the store itself: trash and delete affect everyone (docs/MULTIUSER.md §1)
+				r.Delete("/books/{id}", withID("id", s.bookDelete))
+				r.Get("/trash", handle(s.trash))
+				r.Post("/trash/{bookId}/restore", withID("bookId", s.trashRestore))
 				r.Post("/libraries", handle(s.libraryCreate))
 				r.Patch("/libraries/{id}", withID("id", s.libraryUpdate))
 				r.Delete("/libraries/{id}", withID("id", s.libraryDelete))

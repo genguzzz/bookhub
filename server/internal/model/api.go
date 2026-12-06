@@ -17,8 +17,21 @@ type Paged[T any] struct {
 type User struct {
 	ID        int64     `json:"id"`
 	Name      string    `json:"name"`
+	Email     *string   `json:"email"`
 	Role      string    `json:"role"` // admin | user
 	CreatedAt time.Time `json:"createdAt"`
+}
+
+// Quota is a user's book quota in works (a series counts once); Limit nil = unlimited (docs/MULTIUSER.md).
+type Quota struct {
+	Limit *int `json:"limit"`
+	Used  int  `json:"used"`
+}
+
+// Me is GET /api/me: the user plus their quota.
+type Me struct {
+	User
+	Quota Quota `json:"quota"`
 }
 
 type LoginResult struct {

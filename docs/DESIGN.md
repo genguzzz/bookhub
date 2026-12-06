@@ -57,6 +57,7 @@ real environment wins). Full list in `server/internal/config/config.go` (single 
 | `BOOKHUB_DATA_DIR` | `./data` | db, covers, cache, staging, inbox, source state |
 | `BOOKHUB_BASE_URL` | `http://127.0.0.1:8090` | public URL, used in OPDS links |
 | `BOOKHUB_LIBRARY_ROOTS` | empty | colon-separated allowlist of folders libraries may live under (empty = anywhere) |
+| `BOOKHUB_DEFAULT_QUOTA` | `200` | book quota (works; a series counts once) of new non-admin users; admins are unlimited ([MULTIUSER.md](MULTIUSER.md)) |
 | `BOOKHUB_PROXY` | from `HTTPS_PROXY`/`HTTP_PROXY`/`NO_PROXY` | outbound proxy for sources and metadata |
 | `BOOKHUB_SOURCE_PROXY` | empty | per-source override, `zlib=socks5://…,mangadex=direct` |
 | `FLARESOLVERR_URL` | empty | optional challenge solver, used only by sources that need one (e.g. Anna's Archive behind DDoS-Guard, if that path is enabled); no source needs it today — Z-Library uses its EAPI |
@@ -98,9 +99,14 @@ CBZ, page-image chapters) for offline tests; point two libraries at `data/sample
 Schema is `server/internal/db/migrations/*.sql` (single source; this is the overview).
 All ids are `INTEGER PRIMARY KEY`; times are unix seconds in the DB and RFC 3339 UTC in JSON.
 
-- `user(id, name UNIQUE, password_hash, role[admin|user], created_at)`;
+- `user(id, name UNIQUE, email UNIQUE NOCASE, password_hash, role[admin|user], book_quota NULL=unlimited, disabled,
+  last_seen_at ms, invite_id, created_at)`;
   `token(id, user_id, name, hash UNIQUE, kind[session|api], created_at, last_used_at)` — opaque random tokens,
   only the SHA-256 is stored. `kosync_user(user_id, username UNIQUE, key_hash)` for KOReader.
+- Multiple users ([MULTIUSER.md](MULTIUSER.md)): `user_book(user_id, book_id, added_at)` is each user's personal
+  library over the shared store; `invite(id, code UNIQUE, note, max_uses, uses, quota, expires_at, disabled,
+  created_by, created_at)`; `user_activity(user_id, day)` (days a user was active, for the admin statistics);
+  `ingest_item.user_id` = who uploaded or downloaded a pending file (NULL = inbox: admins only).
 - `library(id, name, kind[ebook|comic], root_path UNIQUE, watch, naming_pattern, auto_import, created_at, scanned_at,
   storage[local|openlist])`.
 - `book(id, library_id, kind[ebook|comic], title, sort_title, subtitle, description, language, publisher,
@@ -370,19 +376,27 @@ UI shows a generated placeholder (title on a tinted card).
 ## 11. Auth
 
 Users with roles `admin` / `user`. First run: `POST /api/auth/setup` creates the admin (only while no user
-exists). Login returns an opaque token (`kind=session`, named after the device); the web also gets it as an
+exists). Others register with email + password + an invite code, or are created in the admin console; login takes
+the name or the email; a disabled account cannot log in and loses its tokens. Login returns an opaque token (`kind=session`, named after the device); the web also gets it as an
 HttpOnly cookie `bookhub_token` so `<img>`/`EventSource`/iframe requests work. The app sends
 `Authorization: Bearer`. API tokens (`kind=api`) are for OPDS readers and scripts. OPDS accepts HTTP Basic
 (username + password or username + API token). KOSync uses its own `x-auth-user`/`x-auth-key` with a separate
-KOReader password. Admin-only: libraries, sources settings and actions, users, ingest approval into shared libraries.
-Every user sees every library (single household); progress, annotations, collections and settings are per user.
+KOReader password. Admin-only: libraries, sources settings and actions, users and invites, trash and deleting books.
+Each user sees only their personal library (`user_book`, [MULTIUSER.md](MULTIUSER.md)): every list, search and
+detail route filters by it and book, file and cover routes answer 404 outside it — admins included, except on admin
+routes. A folder scan or the inbox adds new books to every admin's library; an upload, an approved ingest item or a
+download to the library of the user who started it. "Recently added" on the home screen is by the time a book joined
+the user's library. Tasks and pending ingest items are the starting user's (admins see all). Progress, annotations,
+collections (a shared list shows each user their own books of it) and settings are per user.
 
 ## 12. Events (SSE)
 
 `GET /api/events` — one stream per client, `data: <json>` lines, `: ping` every 20 s, `id:` = sequence number,
 `Last-Event-ID` replays up to 500 recent events. Types: `task.updated`, `task.removed`, `library.changed`,
 `library.scan`, `ingest.changed`, `progress.updated`, `source.status`. Clients refetch what an event names;
-they never poll for task progress. Exact shapes in API.md.
+they never poll for task progress. Exact shapes in API.md. Each event has an audience (`tasks.Audience`): events
+naming books go only to users who have them (`library.changed` carries each user only their ids; admins get every
+event), task events to the task's user and the admins, `ingest.changed` to the admins and the item's user.
 
 ## 13. OPDS and KOSync
 

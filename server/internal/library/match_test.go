@@ -37,7 +37,13 @@ func TestMatchItem(t *testing.T) {
 	if got := e.m.MatchItem(e.ctx, model.KindComic, "", []string{"進擊的巨人", "進撃の巨人"}, []string{"諫山創"}); got == nil || got.SeriesID == nil || *got.SeriesID != 81 {
 		t.Errorf("series match: %+v", got)
 	}
-	ids := e.m.PersonIDs(e.ctx, []string{"[美] 洛莉·戈特利布", "余华", "无名"})
+	// persons link only when one of their books is in the user's library
+	mustExec(`INSERT INTO book_person (book_id, person_id, role) VALUES (902, 72, 'translator')`)
+	if ids := e.m.PersonIDs(e.ctx, e.uid, []string{"余华"}); len(ids) != 0 {
+		t.Errorf("person outside the library: %v", ids)
+	}
+	mustExec(`INSERT INTO user_book (user_id, book_id, added_at) VALUES (?, 902, 0), (?, 903, 0)`, e.uid, e.uid)
+	ids := e.m.PersonIDs(e.ctx, e.uid, []string{"[美] 洛莉·戈特利布", "余华", "无名"})
 	if ids["[美] 洛莉·戈特利布"] != 72 || ids["余华"] != 71 || len(ids) != 2 {
 		t.Errorf("persons %v", ids)
 	}

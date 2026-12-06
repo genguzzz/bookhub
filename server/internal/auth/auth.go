@@ -25,10 +25,28 @@ var log = logx.Logger("auth")
 const CookieName = "bookhub_token"
 
 type Service struct {
-	db *sql.DB
+	db           *sql.DB
+	defaultQuota int // book quota of new non-admin users (BOOKHUB_DEFAULT_QUOTA)
 }
 
-func New(db *sql.DB) *Service { return &Service{db: db} }
+func New(db *sql.DB, defaultQuota int) *Service { return &Service{db: db, defaultQuota: defaultQuota} }
+
+// userCols / scanUser read the public fields of a user row (alias u).
+const userCols = `u.id, u.name, u.email, u.role, u.created_at`
+
+func scanUser(sc interface{ Scan(...any) error }, extra ...any) (*model.User, error) {
+	var u model.User
+	var email sql.NullString
+	var created int64
+	if err := sc.Scan(append([]any{&u.ID, &u.Name, &email, &u.Role, &created}, extra...)...); err != nil {
+		return nil, err
+	}
+	if email.Valid {
+		u.Email = &email.String
+	}
+	u.CreatedAt = time.Unix(created, 0).UTC()
+	return &u, nil
+}
 
 // Principal is the authenticated caller.
 type Principal struct {
@@ -58,42 +76,95 @@ func (s *Service) Setup(ctx context.Context, name, password, device string) (*mo
 	if !need {
 		return nil, model.Errorf(model.CodeConflict, "已经完成初始设置")
 	}
-	if _, err := s.CreateUser(ctx, name, password, "admin"); err != nil {
+	if _, err := s.CreateUser(ctx, NewUser{Name: name, Password: password, Role: "admin"}); err != nil {
 		return nil, err
 	}
 	return s.Login(ctx, name, password, device)
 }
 
-func (s *Service) CreateUser(ctx context.Context, name, password, role string) (*model.User, error) {
-	name = strings.TrimSpace(name)
-	if name == "" || len(password) < 6 {
+// NewUser is a user to create (first setup, registration, the admin console).
+type NewUser struct {
+	Name, Email, Password, Role string
+	Quota                       *int  // works; nil = the default for users (admins are unlimited)
+	Unlimited                   bool  // a user without quota
+	InviteID                    int64 // registration
+}
+
+// CreateUser inserts a user; tx may be nil (registration runs it in its transaction).
+func (s *Service) CreateUser(ctx context.Context, in NewUser) (*model.User, error) {
+	return s.createUser(ctx, s.db, in)
+}
+
+type execer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+func (s *Service) createUser(ctx context.Context, db execer, in NewUser) (*model.User, error) {
+	name := strings.TrimSpace(in.Name)
+	if name == "" || len(in.Password) < 6 {
 		return nil, model.Errorf(model.CodeBadRequest, "用户名不能为空，密码至少 6 位")
 	}
-	if role != "admin" && role != "user" {
+	if strings.Contains(name, "@") {
+		return nil, model.Errorf(model.CodeBadRequest, "用户名不能包含 @")
+	}
+	if in.Role != "admin" && in.Role != "user" {
 		return nil, model.Errorf(model.CodeBadRequest, "角色只能是 admin 或 user")
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	var email any
+	if e := strings.TrimSpace(in.Email); e != "" {
+		if !validEmail(e) {
+			return nil, model.Errorf(model.CodeBadRequest, "邮箱格式不正确")
+		}
+		email = e
+	}
+	var quota any
+	switch {
+	case in.Role == "admin" || in.Unlimited:
+	case in.Quota != nil:
+		if *in.Quota < 0 {
+			return nil, model.Errorf(model.CodeBadRequest, "额度不能是负数")
+		}
+		quota = *in.Quota
+	default:
+		quota = s.defaultQuota
+	}
+	var invite any
+	if in.InviteID > 0 {
+		invite = in.InviteID
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(in.Password), bcrypt.DefaultCost)
 	if err != nil {
 		return nil, err
 	}
 	now := time.Now()
-	res, err := s.db.ExecContext(ctx, `INSERT INTO user (name, password_hash, role, created_at) VALUES (?, ?, ?, ?)`, name, string(hash), role, now.Unix())
+	res, err := db.ExecContext(ctx, `INSERT INTO user (name, email, password_hash, role, book_quota, invite_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		name, email, string(hash), in.Role, quota, invite, now.Unix())
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
+			if strings.Contains(err.Error(), "email") {
+				return nil, model.Errorf(model.CodeEmailTaken, "这个邮箱已经注册过")
+			}
 			return nil, model.Errorf(model.CodeConflict, "用户名已存在")
 		}
 		return nil, err
 	}
 	id, _ := res.LastInsertId()
-	return &model.User{ID: id, Name: name, Role: role, CreatedAt: now.UTC()}, nil
+	u := &model.User{ID: id, Name: name, Role: in.Role, CreatedAt: now.Truncate(time.Second).UTC()}
+	if email != nil {
+		e := email.(string)
+		u.Email = &e
+	}
+	log.Info("user created", "user", name, "role", in.Role, "invite", in.InviteID)
+	return u, nil
 }
 
-// CheckPassword verifies a user's password (also used by OPDS Basic auth).
+// CheckPassword verifies a user's password; name may be the user name or the email (also used by OPDS Basic auth).
 func (s *Service) CheckPassword(ctx context.Context, name, password string) (*model.User, error) {
-	var u model.User
 	var hash string
-	var created int64
-	err := s.db.QueryRowContext(ctx, `SELECT id, name, role, password_hash, created_at FROM user WHERE name = ?`, name).Scan(&u.ID, &u.Name, &u.Role, &hash, &created)
+	var disabled bool
+	name = strings.TrimSpace(name)
+	u, err := scanUser(s.db.QueryRowContext(ctx, `SELECT `+userCols+`, u.password_hash, u.disabled FROM user u
+		WHERE u.name = ? OR (u.email = ? COLLATE NOCASE) ORDER BY u.name = ? DESC LIMIT 1`, name, name, name), &hash, &disabled)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, model.Errorf(model.CodeUnauthorized, "用户名或密码错误")
 	}
@@ -103,8 +174,11 @@ func (s *Service) CheckPassword(ctx context.Context, name, password string) (*mo
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
 		return nil, model.Errorf(model.CodeUnauthorized, "用户名或密码错误")
 	}
-	u.CreatedAt = time.Unix(created, 0).UTC()
-	return &u, nil
+	if disabled {
+		log.Info("login of a disabled account refused", "user", u.Name)
+		return nil, model.Errorf(model.CodeAccountDisabled, "这个账号已停用，请联系管理员")
+	}
+	return u, nil
 }
 
 func (s *Service) Login(ctx context.Context, name, password, device string) (*model.LoginResult, error) {
@@ -119,6 +193,7 @@ func (s *Service) Login(ctx context.Context, name, password, device string) (*mo
 	if err != nil {
 		return nil, err
 	}
+	s.touch(ctx, u.ID)
 	log.Info("login", "user", u.Name, "device", device)
 	return &model.LoginResult{Token: tok, User: *u}, nil
 }
@@ -144,22 +219,39 @@ func (s *Service) RevokeToken(ctx context.Context, userID, tokenID int64) error 
 	return err
 }
 
-// Authenticate resolves a token value to its principal.
+// Authenticate resolves a token value to its principal. Disabling an account deletes its tokens, so a disabled
+// user has none left to present.
 func (s *Service) Authenticate(ctx context.Context, tok string) (*Principal, error) {
 	var p Principal
-	var created int64
-	err := s.db.QueryRowContext(ctx, `SELECT t.id, u.id, u.name, u.role, u.created_at FROM token t JOIN user u ON u.id = t.user_id WHERE t.hash = ?`, hashToken(tok)).
-		Scan(&p.TokenID, &p.User.ID, &p.User.Name, &p.User.Role, &created)
+	u, err := scanUser(s.db.QueryRowContext(ctx, `SELECT `+userCols+`, t.id FROM token t JOIN user u ON u.id = t.user_id WHERE t.hash = ? AND u.disabled = 0`, hashToken(tok)), &p.TokenID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, model.Errorf(model.CodeUnauthorized, "登录已失效，请重新登录").WithAction(model.ActionReauth, "重新登录")
 	}
 	if err != nil {
 		return nil, err
 	}
-	p.User.CreatedAt = time.Unix(created, 0).UTC()
+	p.User = *u
 	// last_used_at at minute granularity to avoid a write per request
 	s.db.ExecContext(ctx, `UPDATE token SET last_used_at = ? WHERE id = ? AND (last_used_at IS NULL OR last_used_at < ?)`, time.Now().Unix(), p.TokenID, time.Now().Unix()-60)
+	s.touch(ctx, u.ID)
 	return &p, nil
+}
+
+// seenEvery: last_seen_at (and the day of activity) is written at most this often per user.
+const seenEvery = 5 * time.Minute
+
+// touch records that the user is active: user.last_seen_at and the day in user_activity (admin statistics).
+func (s *Service) touch(ctx context.Context, userID int64) {
+	now := time.Now()
+	res, err := s.db.ExecContext(ctx, `UPDATE user SET last_seen_at = ? WHERE id = ? AND (last_seen_at IS NULL OR last_seen_at < ?)`,
+		now.UnixMilli(), userID, now.Add(-seenEvery).UnixMilli())
+	if err != nil {
+		log.Warn("last seen not recorded", "user", userID, "err", err)
+		return
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		s.db.ExecContext(ctx, `INSERT OR IGNORE INTO user_activity (user_id, day) VALUES (?, ?)`, userID, now.UTC().Format("2006-01-02"))
+	}
 }
 
 // TokenFromRequest reads the Bearer header or the cookie.
@@ -253,38 +345,6 @@ func (s *Service) DeleteToken(ctx context.Context, userID, id int64) error {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return model.Errorf(model.CodeNotFound, "没有这个令牌")
 	}
-	return nil
-}
-
-func (s *Service) Users(ctx context.Context) ([]model.User, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, name, role, created_at FROM user ORDER BY id`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []model.User{}
-	for rows.Next() {
-		var u model.User
-		var created int64
-		rows.Scan(&u.ID, &u.Name, &u.Role, &created)
-		u.CreatedAt = time.Unix(created, 0).UTC()
-		out = append(out, u)
-	}
-	return out, rows.Err()
-}
-
-func (s *Service) DeleteUser(ctx context.Context, actorID, id int64) error {
-	if actorID == id {
-		return model.Errorf(model.CodeBadRequest, "不能删除自己")
-	}
-	res, err := s.db.ExecContext(ctx, `DELETE FROM user WHERE id = ?`, id)
-	if err != nil {
-		return err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return model.Errorf(model.CodeNotFound, "没有这个用户")
-	}
-	log.Info("user deleted", "id", id)
 	return nil
 }
 

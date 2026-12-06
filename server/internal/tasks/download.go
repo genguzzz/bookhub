@@ -26,6 +26,9 @@ type downloadPayload struct {
 	UserID    int64                 `json:"userId"`
 }
 
+// StoreStep is the only step of a download whose item was already on the server: the book joined the user's library.
+var StoreStep = model.TaskStep{Key: "library", Label: "已在服务器，已加入书库", State: "done"}
+
 // SubmitDownload validates the request against the source registry and queues a download task
 // (steps Download → Verify → Import → Metadata → Index, docs/DESIGN.md §6).
 func (m *Manager) SubmitDownload(ctx context.Context, userID int64, req model.DownloadRequest) (*model.Task, error) {
@@ -71,6 +74,44 @@ func (m *Manager) SubmitDownload(ctx context.Context, userID int64, req model.Do
 		title = req.ItemID
 	}
 	label := "下载《" + title + "》"
+	src_ := &model.SourceRef{SourceID: req.SourceID, ItemID: req.ItemID, Title: title}
+	if userID > 0 && m.importer != nil {
+		// already on the server: add it to the user's library instead of downloading it again (docs/MULTIUSER.md §3)
+		var have []int64
+		switch info.Kind {
+		case model.KindEbook:
+			if mt := m.importer.StoreMatch(ctx, &model.SourceItem{SourceID: req.SourceID, ID: req.ItemID, Kind: info.Kind}); mt != nil && mt.BookID != nil {
+				have = []int64{*mt.BookID}
+			}
+		case model.KindComic:
+			var rest []string
+			for _, c := range req.ChapterIDs {
+				if b := m.importer.StoreChapter(ctx, req.SourceID, req.ItemID, c); b > 0 {
+					have = append(have, b)
+				} else {
+					rest = append(rest, c)
+				}
+			}
+			if len(have) > 0 && len(rest) > 0 {
+				// the chapters on the server join the library now, the rest is downloaded
+				if _, err := m.importer.AddToLibrary(ctx, userID, have); err != nil {
+					return nil, err
+				}
+				req.ChapterIDs, have = rest, nil
+			}
+		}
+		if len(have) > 0 {
+			if _, err := m.importer.AddToLibrary(ctx, userID, have); err != nil {
+				return nil, err
+			}
+			log.Info("download: already on the server, added to library", "user", userID, "source", req.SourceID, "item", req.ItemID, "books", have)
+			return m.SubmitDone(ctx, model.TaskDownload, label, userID, src_, []model.TaskStep{StoreStep}, StoreStep.Label,
+				&model.TaskResult{BookIDs: have, IngestItemIDs: []int64{}})
+		}
+		if err := m.importer.CheckRoom(ctx, userID, req.SourceID, req.ItemID); err != nil {
+			return nil, err
+		}
+	}
 	steps := append([]model.TaskStep(nil), model.DownloadSteps...)
 	switch {
 	case torrent:
@@ -79,7 +120,6 @@ func (m *Manager) SubmitDownload(ctx context.Context, userID int64, req model.Do
 	case info.Kind == model.KindComic:
 		label += fmt.Sprintf(" %d 话", len(req.ChapterIDs))
 	}
-	src_ := &model.SourceRef{SourceID: req.SourceID, ItemID: req.ItemID, Title: title}
 	return m.Submit(ctx, model.TaskDownload, label, userID, downloadPayload{Req: req, LibraryID: libID, Kind: info.Kind, UserID: userID}, src_, steps)
 }
 
@@ -140,6 +180,20 @@ func (m *Manager) runDownload(ctx context.Context, h *Handle, raw json.RawMessag
 	if p.Kind == model.KindComic {
 		return m.downloadComic(ctx, h, p, src, detail, dir)
 	}
+	if p.UserID > 0 {
+		// the detail carries the MD5 / ISBN the request did not: a store copy found by them joins the library instead
+		if mt := m.importer.StoreMatch(ctx, &detail.SourceItem); mt != nil && mt.BookID != nil {
+			if _, err := m.importer.AddToLibrary(ctx, p.UserID, []int64{*mt.BookID}); err != nil {
+				return err
+			}
+			os.RemoveAll(dir)
+			log.Info("download: already on the server, added to library", "user", p.UserID, "task", h.ID(), "book", *mt.BookID)
+			h.SetSteps([]model.TaskStep{StoreStep})
+			h.Result(func(r *model.TaskResult) { r.BookIDs = []int64{*mt.BookID} })
+			h.Message(StoreStep.Label)
+			return nil
+		}
+	}
 	return m.downloadEbook(ctx, h, p, src.(model.EbookFetcher), detail, dir)
 }
 
@@ -169,7 +223,7 @@ func (m *Manager) downloadEbook(ctx context.Context, h *Handle, p downloadPayloa
 	h.Step("import", "active")
 	h.Message("正在入库")
 	itemID, err := m.importer.CreateIngestItem(ctx, IngestInput{
-		TaskID: &tid, Origin: "download", StagingPath: final, FormatID: ff.ID,
+		TaskID: &tid, UserID: p.UserID, Origin: "download", StagingPath: final, FormatID: ff.ID,
 		Source: h.Task.Source, SourceItem: detail, LibraryID: &libID, AutoImport: auto,
 	})
 	if err != nil {
@@ -188,7 +242,7 @@ func (m *Manager) downloadEbook(ctx context.Context, h *Handle, p downloadPayloa
 		}
 		return nil
 	}
-	bookIDs, err := m.importer.Approve(ctx, itemID, &libID, nil)
+	bookIDs, err := m.importer.Approve(ctx, p.UserID, itemID, &libID, nil)
 	if err != nil {
 		return err
 	}
@@ -435,7 +489,7 @@ func (m *Manager) downloadComic(ctx context.Context, h *Handle, p downloadPayloa
 		}
 		h.Message(fmt.Sprintf("正在入库「%s」", c.Title))
 		itemID, err := m.importer.CreateIngestItem(ctx, IngestInput{
-			TaskID: &tid, Origin: "download", StagingPath: cbzs[i], FormatID: "cbz",
+			TaskID: &tid, UserID: p.UserID, Origin: "download", StagingPath: cbzs[i], FormatID: "cbz",
 			Source: h.Task.Source, SourceItem: detail, LibraryID: &libID, AutoImport: auto,
 			Series: detail.Title, SeriesIndex: idx, ChapterID: c.ID, Title: c.Title,
 		})
@@ -450,7 +504,7 @@ func (m *Manager) downloadComic(ctx context.Context, h *Handle, p downloadPayloa
 			waiting++
 			continue
 		}
-		ids, err := m.importer.Approve(ctx, itemID, &libID, nil)
+		ids, err := m.importer.Approve(ctx, p.UserID, itemID, &libID, nil)
 		if err != nil {
 			return err
 		}

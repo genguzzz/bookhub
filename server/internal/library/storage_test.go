@@ -41,7 +41,7 @@ func (e *env) remoteLibrary(t *testing.T, kind model.Kind, root string) *model.L
 	if l.Storage != StorageOpenList || l.Watch {
 		t.Fatalf("library: %+v", l)
 	}
-	tks, _ := e.tm.List(e.ctx, "recent", "scan", 1)
+	tks, _ := e.tm.List(e.ctx, 0, "recent", "scan", 1)
 	if tk := e.wait(t, tks[0].ID); tk.Status != model.TaskDone {
 		t.Fatalf("scan task: %+v", tk)
 	}
@@ -70,7 +70,7 @@ func TestOpenListLibrary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ids, err := e.m.Approve(e.ctx, id, &l.ID, nil)
+	ids, err := e.m.Approve(e.ctx, e.uid, id, &l.ID, nil)
 	if err != nil || len(ids) != 1 {
 		t.Fatalf("approve: %v %v", err, ids)
 	}

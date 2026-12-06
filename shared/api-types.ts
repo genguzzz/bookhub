@@ -26,7 +26,8 @@ export type ErrorCode =
   | "bad_request" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "too_large"
   | "unsupported_format" | "source_error" | "source_needs_verification" | "source_needs_login"
   | "source_limit" | "rate_limited" | "internal" | "not_implemented" | "unavailable"
-  | "share_expired" | "share_password";
+  | "share_expired" | "share_password"
+  | "quota_exceeded" | "email_taken" | "invite_invalid" | "account_disabled";
 export interface ApiErrorBody {
   error: { code: ErrorCode; message: string; action?: ErrorAction };
 }
@@ -35,8 +36,89 @@ export interface ApiErrorBody {
 export interface User {
   id: Id;
   name: string;
+  email: string | null;
   role: "admin" | "user";
   createdAt: Time;
+}
+/** GET /api/auth/state: registration always needs an invite code (docs/MULTIUSER.md). */
+export interface AuthState {
+  setupRequired: boolean;
+  registration: "invite";
+}
+/** A book quota in works (a series counts once); limit null = unlimited (admins). */
+export interface Quota {
+  limit: number | null;
+  used: number;
+}
+/** GET /api/me */
+export interface Me extends User {
+  quota: Quota;
+}
+/** POST /api/me/library → added; DELETE /api/me/library/books|series/{id} → removed. */
+export interface LibraryChange {
+  added?: number;
+  removed?: number;
+  quota: Quota;
+}
+
+// ---- admin console (docs/MULTIUSER.md §3 Admin) ----
+export interface AdminUser extends User {
+  disabled: boolean;
+  quota: Quota;
+  lastSeenAt: Time | null;
+  invite: { code: string; note: string | null } | null;
+  stats: { works: number; books: number; reading: number; finished: number; annotations: number; downloads: number };
+}
+export interface AdminUserInput {
+  name: string;
+  email?: string;
+  password: string;
+  role: "admin" | "user";
+  quota?: number;
+}
+/** PATCH /api/admin/users/{id}: quota null = unlimited. */
+export interface AdminUserPatch {
+  quota?: number | null;
+  role?: "admin" | "user";
+  disabled?: boolean;
+  password?: string;
+}
+export interface AdminStats {
+  users: number;
+  activeUsers7d: number;
+  registrations7d: number;
+  storeBooks: number;
+  storeWorks: number;
+  storeBytes: number;
+  personalBooks: number;
+  downloads7d: number;
+  /** last 30 days (UTC), oldest first; date = "YYYY-MM-DD" */
+  daily: { date: string; registrations: number; activeUsers: number; downloads: number }[];
+  /** books in the most personal libraries */
+  topBooks: { bookId: Id; title: string; users: number }[];
+}
+export interface Invite {
+  id: Id;
+  /** "XXXXX-XXXXX"; compared case-insensitively without the dash */
+  code: string;
+  note: string | null;
+  maxUses: number;
+  uses: number;
+  /** quota of the users it registers; null = the server default */
+  quota: number | null;
+  expiresAt: Time | null;
+  disabled: boolean;
+  createdAt: Time;
+  status: "active" | "used" | "expired" | "disabled";
+  users: { id: Id; name: string; email: string | null; at: Time }[];
+}
+export interface InviteInput {
+  /** 1–100 */
+  count: number;
+  maxUses?: number;
+  expiresInDays?: number;
+  quota?: number;
+  note?: string;
 }
 export interface LoginResult {
   token: string;
@@ -466,7 +548,10 @@ export interface SourceItem {
   latestChapter: string | null;
   tags: string[];
   url: string | null;
+  /** in my personal library */
   inLibrary: { bookId: Id | null; seriesId: Id | null } | null;
+  /** on the server but not in my library (set only when inLibrary is null): the "already on the server" / "add to library" action */
+  inStore: InStore | null;
   /** BitTorrent sources (prowlarr): swarm and indexer of the result. */
   torrent?: TorrentInfo;
   /** Index sources: the site's rating (shown as `text`, e.g. a Douban star rating or a recommendation percentage) and the place in a ranking. */
@@ -517,6 +602,13 @@ export interface SourceDetail extends SourceItem {
   /** Other names of the work (original, romanized, English); Find sources offers them as queries. */
   altTitles: string[];
 }
+/** A source item already on the server (matched by source link, MD5, ISBN; index items also by title and author),
+ * but not in my library. Downloading it adds it to my library at once (quota applies). */
+export interface InStore {
+  bookId?: Id;
+  seriesId?: Id;
+  title?: string;
+}
 /** Find sources: GET /api/sources/{id}/items/{itemId}/find — every enabled download source of the item's kind, searched in
  * parallel; each group has its first page or its error. */
 export interface FindResult {
@@ -525,6 +617,7 @@ export interface FindResult {
   queries: string[];
   kind: Kind;
   inLibrary: { bookId: Id | null; seriesId: Id | null } | null;
+  inStore: InStore | null;
   authors: { name: string; personId: Id | null }[];
   groups: FindGroup[];
 }

@@ -98,9 +98,18 @@ type Query struct {
 	Filters map[string][]string
 }
 
+// InLibrary: the item is in the caller's personal library.
 type InLibrary struct {
 	BookID   *int64 `json:"bookId"`
 	SeriesID *int64 `json:"seriesId"`
+}
+
+// InStore: the item is on the server but not in the caller's library (set only when InLibrary is nil); the add
+// button needs no more than this (docs/MULTIUSER.md §1 Privacy).
+type InStore struct {
+	BookID   *int64 `json:"bookId,omitempty"`
+	SeriesID *int64 `json:"seriesId,omitempty"`
+	Title    string `json:"title,omitempty"`
 }
 
 type SourceItem struct {
@@ -119,7 +128,8 @@ type SourceItem struct {
 	LatestChapter *string    `json:"latestChapter"`
 	Tags          []string   `json:"tags"`
 	URL           *string    `json:"url"`
-	InLibrary     *InLibrary `json:"inLibrary"` // filled by core (api), not by sources
+	InLibrary     *InLibrary `json:"inLibrary"` // filled by core (api) for the caller, not by sources
+	InStore       *InStore   `json:"inStore"`   // likewise
 	// Torrent is set by BitTorrent sources (prowlarr): swarm and indexer of the result.
 	Torrent *TorrentInfo `json:"torrent,omitempty"`
 	// Index sources: the site's rating and the item's place in a ranking section (nil elsewhere).

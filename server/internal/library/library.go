@@ -411,6 +411,7 @@ func (m *Manager) DeleteLibrary(ctx context.Context, id int64) error {
 	}
 	m.stopWatch(id)
 	ids, _ := collectIDs(m.db.QueryContext(ctx, `SELECT id FROM book WHERE library_id = ?`, id))
+	m.publishChanged(ctx, id, ids, nil, "removed") // before the memberships go with the books
 	if _, err := m.db.ExecContext(ctx, `DELETE FROM library WHERE id = ?`, id); err != nil {
 		return err
 	}
@@ -423,7 +424,6 @@ func (m *Manager) DeleteLibrary(ctx context.Context, id int64) error {
 	delete(m.state, id)
 	m.mu.Unlock()
 	log.Info("library removed", "library", l.Name, "books", len(ids))
-	m.hub.Publish(0, model.Event{Type: "library.changed", Data: map[string]any{"libraryId": id, "bookIds": ids, "seriesIds": []int64{}, "change": "removed"}})
 	return nil
 }
 

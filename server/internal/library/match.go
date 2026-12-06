@@ -126,8 +126,9 @@ func anyName(people string, names map[string]bool) bool {
 	return false
 }
 
-// PersonIDs maps author names (as an index source writes them: "[US] Lori Gottlieb" in Chinese) to library persons.
-func (m *Manager) PersonIDs(ctx context.Context, names []string) map[string]int64 {
+// PersonIDs maps author names (as an index source writes them: "[US] Lori Gottlieb" in Chinese) to persons with a
+// book in the user's library.
+func (m *Manager) PersonIDs(ctx context.Context, userID int64, names []string) map[string]int64 {
 	out := map[string]int64{}
 	for _, n := range names {
 		clean := strings.TrimSpace(bracketRE.ReplaceAllString(n, ""))
@@ -135,7 +136,8 @@ func (m *Manager) PersonIDs(ctx context.Context, names []string) map[string]int6
 			continue
 		}
 		var id int64
-		m.db.QueryRowContext(ctx, `SELECT id FROM person WHERE name = ? OR name = ? OR original_name = ? LIMIT 1`, n, clean, clean).Scan(&id)
+		m.db.QueryRowContext(ctx, `SELECT p.id FROM person p WHERE (p.name = ? OR p.name = ? OR p.original_name = ?) AND EXISTS (SELECT 1 FROM book_person bp
+			JOIN book b ON b.id = bp.book_id AND b.deleted_at IS NULL WHERE bp.person_id = p.id AND `+member+`) LIMIT 1`, n, clean, clean, userID).Scan(&id)
 		if id > 0 {
 			out[n] = id
 		}

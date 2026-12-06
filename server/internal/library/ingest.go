@@ -134,9 +134,13 @@ func (m *Manager) CreateIngestItem(ctx context.Context, in tasks.IngestInput) (i
 	if in.Source != nil {
 		src = toJSON(in.Source)
 	}
-	res, err := m.db.ExecContext(ctx, `INSERT INTO ingest_item (task_id, origin, staging_path, filename, format, size, md5, detected, source, library_id, target_path, status, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
-		in.TaskID, in.Origin, in.StagingPath, filepath.Base(in.StagingPath), f.ID, st.Size(), sum, toJSON(p), src, libID, target, time.Now().Unix())
+	var owner any
+	if in.UserID > 0 {
+		owner = in.UserID
+	}
+	res, err := m.db.ExecContext(ctx, `INSERT INTO ingest_item (task_id, user_id, origin, staging_path, filename, format, size, md5, detected, source, library_id, target_path, status, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+		in.TaskID, owner, in.Origin, in.StagingPath, filepath.Base(in.StagingPath), f.ID, st.Size(), sum, toJSON(p), src, libID, target, time.Now().Unix())
 	if err != nil {
 		return 0, err
 	}
@@ -146,13 +150,13 @@ func (m *Manager) CreateIngestItem(ctx context.Context, in tasks.IngestInput) (i
 }
 
 func (m *Manager) publishIngest(ctx context.Context, itemID int64) {
-	var n int
-	m.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM ingest_item WHERE status = 'pending'`).Scan(&n)
+	var owner int64
+	m.db.QueryRowContext(ctx, `SELECT COALESCE(user_id, 0) FROM ingest_item WHERE id = ?`, itemID).Scan(&owner)
 	var item any
 	if itemID > 0 {
 		item = itemID
 	}
-	m.hub.Publish(0, model.Event{Type: "ingest.changed", Data: map[string]any{"pending": n, "itemId": item}})
+	m.publishIngestTo(ctx, owner, item)
 }
 
 // renderPattern builds the target path (relative to the library root) from the naming pattern.
@@ -182,7 +186,7 @@ func (m *Manager) renderPattern(l *libRow, p *ingestProposal, f *formats.Format)
 }
 
 type ingestRow struct {
-	id                    int64
+	id, owner             int64
 	taskID, libraryID     sql.NullInt64
 	origin, staging, name string
 	format, status        string
@@ -194,11 +198,11 @@ type ingestRow struct {
 	proposal              ingestProposal
 }
 
-const ingestCols = `id, task_id, origin, staging_path, filename, format, size, md5, detected, source, metadata, library_id, target_path, status, message, created_at`
+const ingestCols = `id, task_id, origin, staging_path, filename, format, size, md5, detected, source, metadata, library_id, target_path, status, message, created_at, COALESCE(user_id, 0)`
 
 func scanIngest(sc interface{ Scan(...any) error }) (*ingestRow, error) {
 	var r ingestRow
-	if err := sc.Scan(&r.id, &r.taskID, &r.origin, &r.staging, &r.name, &r.format, &r.size, &r.md5, &r.detected, &r.source, &r.meta, &r.libraryID, &r.target, &r.status, &r.message, &r.created); err != nil {
+	if err := sc.Scan(&r.id, &r.taskID, &r.origin, &r.staging, &r.name, &r.format, &r.size, &r.md5, &r.detected, &r.source, &r.meta, &r.libraryID, &r.target, &r.status, &r.message, &r.created, &r.owner); err != nil {
 		return nil, err
 	}
 	json.Unmarshal([]byte(r.detected), &r.proposal)
@@ -259,11 +263,12 @@ func (m *Manager) DuplicateOf(ctx context.Context, itemID int64) *model.BookRef 
 	return it.DuplicateOf
 }
 
-func (m *Manager) IngestItems(ctx context.Context, status string) ([]model.IngestItem, error) {
+// IngestItems lists the queue: userID > 0 only that user's uploads and downloads (non-admins), else everything.
+func (m *Manager) IngestItems(ctx context.Context, userID int64, status string) ([]model.IngestItem, error) {
 	if status == "" {
 		status = "pending"
 	}
-	rows, err := m.db.QueryContext(ctx, `SELECT `+ingestCols+` FROM ingest_item WHERE status = ? ORDER BY id DESC LIMIT 500`, status)
+	rows, err := m.db.QueryContext(ctx, `SELECT `+ingestCols+` FROM ingest_item WHERE status = ? AND (? = 0 OR user_id = ?) ORDER BY id DESC LIMIT 500`, status, userID, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -282,6 +287,18 @@ func (m *Manager) IngestItems(ctx context.Context, status string) ([]model.Inges
 		out = append(out, m.toIngestItem(ctx, r))
 	}
 	return out, nil
+}
+
+// CheckIngest answers not_found for an item of another user (admins reach every item).
+func (m *Manager) CheckIngest(ctx context.Context, id, userID int64, admin bool) error {
+	r, err := m.ingestRow(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !admin && r.owner != userID {
+		return model.Errorf(model.CodeNotFound, "没有这个待入库项")
+	}
+	return nil
 }
 
 func (m *Manager) IngestItem(ctx context.Context, id int64) (*model.IngestItem, error) {
@@ -423,6 +440,7 @@ func (m *Manager) IngestCover(ctx context.Context, id int64) ([]byte, string, er
 // ---- approve / import ----
 
 type importPayload struct {
+	UserID        int64  `json:"userId,omitempty"` // whose library the books join (0 = every admin's)
 	ItemID        int64  `json:"itemId"`
 	LibraryID     *int64 `json:"libraryId,omitempty"`
 	AddAsFormatOf *int64 `json:"addAsFormatOf,omitempty"`
@@ -437,8 +455,22 @@ func (m *Manager) ApproveTask(ctx context.Context, userID, itemID int64, library
 	if r.status != "pending" && r.status != "failed" {
 		return nil, model.Errorf(model.CodeConflict, "这一项已经处理过了")
 	}
+	// the books join the library of who uploaded or downloaded the file, else of who approves it (0: the inbox)
+	owner := r.owner
+	if owner == 0 {
+		owner = userID
+	}
+	if owner > 0 {
+		if addAsFormatOf != nil {
+			if err := m.RequireBook(ctx, owner, *addAsFormatOf); err != nil && !m.isAdmin(ctx, userID) {
+				return nil, err
+			}
+		} else if err := m.NeedRoom(ctx, owner, 1); err != nil {
+			return nil, err
+		}
+	}
 	steps := []model.TaskStep{{Key: "import", Label: "入库", State: "pending"}, {Key: "metadata", Label: "元数据", State: "pending"}, {Key: "index", Label: "索引", State: "pending"}}
-	return m.tasks.Submit(ctx, model.TaskImport, "入库《"+r.proposal.title()+"》", userID, importPayload{ItemID: itemID, LibraryID: libraryID, AddAsFormatOf: addAsFormatOf}, nil, steps)
+	return m.tasks.Submit(ctx, model.TaskImport, "入库《"+r.proposal.title()+"》", userID, importPayload{UserID: owner, ItemID: itemID, LibraryID: libraryID, AddAsFormatOf: addAsFormatOf}, nil, steps)
 }
 
 func (m *Manager) runImport(ctx context.Context, h *tasks.Handle, raw json.RawMessage) error {
@@ -447,7 +479,7 @@ func (m *Manager) runImport(ctx context.Context, h *tasks.Handle, raw json.RawMe
 		return err
 	}
 	h.Step("import", "active")
-	ids, err := m.Approve(ctx, p.ItemID, p.LibraryID, p.AddAsFormatOf)
+	ids, err := m.Approve(ctx, p.UserID, p.ItemID, p.LibraryID, p.AddAsFormatOf)
 	if err != nil {
 		return err
 	}
@@ -471,8 +503,9 @@ func (m *Manager) runImport(ctx context.Context, h *tasks.Handle, raw json.RawMe
 
 // Approve implements tasks.Importer: moves the staging file into the library by the naming pattern
 // (or next to the book it is another format of), scans it right away (the watcher later sees it
-// unchanged), applies the user's edits and records the source link.
-func (m *Manager) Approve(ctx context.Context, itemID int64, libraryID *int64, addAsFormatOf *int64) ([]int64, error) {
+// unchanged), applies the user's edits and records the source link. The books join userID's library (0 = every
+// admin's).
+func (m *Manager) Approve(ctx context.Context, userID, itemID int64, libraryID *int64, addAsFormatOf *int64) ([]int64, error) {
 	r, err := m.ingestRow(ctx, itemID)
 	if err != nil {
 		return nil, err
@@ -528,11 +561,12 @@ func (m *Manager) Approve(ctx context.Context, itemID int64, libraryID *int64, a
 	if addAsFormatOf != nil {
 		hints[dest] = *addAsFormatOf
 	}
-	res, err := m.scanPaths(ctx, l, []candidate{placed}, hints)
+	res, err := m.scanPaths(ctx, l, []candidate{placed}, hints, userID)
 	if err != nil {
 		return nil, m.failIngest(ctx, r, err)
 	}
 	ids := uniq(append(res.added, res.updated...))
+	m.grant(ctx, m.owners(ctx, userID), ids) // also a file added to a book that was there
 	now := time.Now().Unix()
 	for _, bid := range ids {
 		m.db.ExecContext(ctx, `UPDATE book_file SET md5 = ? WHERE path = ?`, r.md5.String, dest)
@@ -775,7 +809,7 @@ func (m *Manager) Reindex(ctx context.Context, bookIDs []int64) error {
 				series = append(series, s.Int64)
 			}
 		}
-		m.hub.Publish(0, model.Event{Type: "library.changed", Data: map[string]any{"libraryId": lib, "bookIds": ids, "seriesIds": uniq(series), "change": "updated"}})
+		m.publishChanged(ctx, lib, ids, series, "updated")
 	}
 	return nil
 }
@@ -837,8 +871,12 @@ func (m *Manager) IngestFile(ctx context.Context, path, origin string, libraryID
 			size = st.Size()
 		}
 		msg := model.AsUserError(err).Message
-		res, ierr := m.db.ExecContext(ctx, `INSERT INTO ingest_item (origin, staging_path, filename, format, size, detected, library_id, status, message, created_at)
-			VALUES (?, ?, ?, 'unknown', ?, ?, ?, 'failed', ?, ?)`, origin, path, filepath.Base(path), size, toJSON(ingestProposal{IngestDetected: model.IngestDetected{Title: ptr(stem(path)), Authors: []string{}}}), libraryID, msg, time.Now().Unix())
+		var owner any
+		if userID > 0 {
+			owner = userID
+		}
+		res, ierr := m.db.ExecContext(ctx, `INSERT INTO ingest_item (user_id, origin, staging_path, filename, format, size, detected, library_id, status, message, created_at)
+			VALUES (?, ?, ?, ?, 'unknown', ?, ?, ?, 'failed', ?, ?)`, owner, origin, path, filepath.Base(path), size, toJSON(ingestProposal{IngestDetected: model.IngestDetected{Title: ptr(stem(path)), Authors: []string{}}}), libraryID, msg, time.Now().Unix())
 		if ierr != nil {
 			return nil, ierr
 		}
@@ -851,7 +889,7 @@ func (m *Manager) IngestFile(ctx context.Context, path, origin string, libraryID
 	if err != nil {
 		return nil, err
 	}
-	id, err := m.CreateIngestItem(ctx, tasks.IngestInput{Origin: origin, StagingPath: path, FormatID: f.ID, LibraryID: libraryID})
+	id, err := m.CreateIngestItem(ctx, tasks.IngestInput{UserID: userID, Origin: origin, StagingPath: path, FormatID: f.ID, LibraryID: libraryID})
 	if err != nil {
 		return nil, err
 	}

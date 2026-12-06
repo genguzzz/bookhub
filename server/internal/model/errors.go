@@ -23,8 +23,12 @@ const (
 	CodeInternal           = "internal"
 	CodeNotImplemented     = "not_implemented"
 	CodeUnavailable        = "unavailable"
-	CodeShareExpired       = "share_expired"  // 410: the share link expired or was revoked
-	CodeSharePassword      = "share_password" // 403: the share needs its password (not 401: clients send 401 to the login page)
+	CodeShareExpired       = "share_expired"    // 410: the share link expired or was revoked
+	CodeSharePassword      = "share_password"   // 403: the share needs its password (not 401: clients send 401 to the login page)
+	CodeQuotaExceeded      = "quota_exceeded"   // 409: adding would pass the user's book quota
+	CodeEmailTaken         = "email_taken"      // 409: registration with an email that has an account
+	CodeInviteInvalid      = "invite_invalid"   // 400: unknown, disabled, expired or used-up invite code
+	CodeAccountDisabled    = "account_disabled" // 403: login of a disabled account
 )
 
 // Action kinds a client can offer next to an error.
@@ -65,15 +69,15 @@ func (e *UserError) Unwrap() error { return e.Err }
 // HTTPStatus maps the code to the HTTP status of docs/API.md.
 func (e *UserError) HTTPStatus() int {
 	switch e.Code {
-	case CodeBadRequest:
+	case CodeBadRequest, CodeInviteInvalid:
 		return http.StatusBadRequest
 	case CodeUnauthorized:
 		return http.StatusUnauthorized
-	case CodeForbidden:
+	case CodeForbidden, CodeAccountDisabled:
 		return http.StatusForbidden
 	case CodeNotFound:
 		return http.StatusNotFound
-	case CodeConflict:
+	case CodeConflict, CodeQuotaExceeded, CodeEmailTaken:
 		return http.StatusConflict
 	case CodeTooLarge:
 		return http.StatusRequestEntityTooLarge

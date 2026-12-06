@@ -131,7 +131,7 @@ func setup(t *testing.T, agentURL string) (*Service, *auth.Principal) {
 	if err := db.Migrate(context.Background(), d); err != nil {
 		t.Fatal(err)
 	}
-	u, err := auth.New(d).CreateUser(context.Background(), "reader", "secret123", "user")
+	u, err := auth.New(d, 200).CreateUser(context.Background(), auth.NewUser{Name: "reader", Password: "secret123", Role: "user"})
 	if err != nil {
 		t.Fatal(err)
 	}

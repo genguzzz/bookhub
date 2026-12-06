@@ -158,7 +158,7 @@ func (h *Handler) root(w http.ResponseWriter, r *http.Request) {
 		navEntry("continue", "继续阅读", "/opds/continue", "没有读完的书"),
 		navEntry("recent", "最近添加", "/opds/recent", ""),
 	)
-	libs, err := h.lib.Libraries(r.Context())
+	libs, err := h.lib.LibrariesFor(r.Context(), userID(r))
 	if err != nil {
 		fail(w, err)
 		return
@@ -280,7 +280,7 @@ func (h *Handler) continueReading(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) libraryFeed(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	n, _ := strconv.ParseInt(id, 10, 64)
-	l, err := h.lib.Library(r.Context(), n)
+	l, err := h.lib.LibraryFor(r.Context(), userID(r), n)
 	if err != nil {
 		fail(w, err)
 		return
@@ -338,7 +338,7 @@ func (h *Handler) seriesFeed(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) authorsNav(w http.ResponseWriter, r *http.Request) {
 	page := pageNum(r)
-	res, err := h.lib.Persons(r.Context(), "author", "", (page-1)*pageSize, pageSize)
+	res, err := h.lib.Persons(r.Context(), userID(r), "author", "", (page-1)*pageSize, pageSize)
 	if err != nil {
 		fail(w, err)
 		return
@@ -357,7 +357,7 @@ func (h *Handler) authorsNav(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) authorFeed(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	n, _ := strconv.ParseInt(id, 10, 64)
-	p, err := h.lib.Person(r.Context(), n)
+	p, err := h.lib.Person(r.Context(), userID(r), n)
 	if err != nil {
 		fail(w, err)
 		return
@@ -368,6 +368,10 @@ func (h *Handler) authorFeed(w http.ResponseWriter, r *http.Request) {
 // file serves the original file (OPDS readers open the real format, TXT included).
 func (h *Handler) file(w http.ResponseWriter, r *http.Request) {
 	n, _ := strconv.ParseInt(chi.URLParam(r, "fileId"), 10, 64)
+	if err := h.lib.RequireFile(r.Context(), userID(r), n); err != nil {
+		fail(w, err)
+		return
+	}
 	f, err := h.lib.File(r.Context(), n)
 	if err != nil {
 		fail(w, err)
@@ -415,6 +419,10 @@ func (h *Handler) page(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	width, _ := strconv.Atoi(r.URL.Query().Get("w"))
+	if err := h.lib.RequireFile(r.Context(), userID(r), n); err != nil {
+		fail(w, err)
+		return
+	}
 	data, mt, err := h.lib.Page(r.Context(), n, idx, width)
 	if err != nil {
 		fail(w, err)
@@ -428,6 +436,10 @@ func (h *Handler) page(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) cover(w http.ResponseWriter, r *http.Request) {
 	n, _ := strconv.ParseInt(chi.URLParam(r, "coverId"), 10, 64)
 	width, _ := strconv.Atoi(r.URL.Query().Get("w"))
+	if err := h.lib.RequireCover(r.Context(), userID(r), n); err != nil {
+		fail(w, err)
+		return
+	}
 	p, mt, err := h.lib.Covers().File(r.Context(), n, width)
 	if err != nil {
 		fail(w, err)

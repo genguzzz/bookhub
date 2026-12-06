@@ -18,7 +18,8 @@ import (
 
 // ---- book summaries ----
 
-// Summaries loads BookSummary rows for ids, in the given order, with the user's progress.
+// Summaries loads BookSummary rows for ids, in the given order, with the user's progress. userID > 0 keeps only the
+// books in that user's library; 0 (admin routes, the system) loads any.
 func (m *Manager) Summaries(ctx context.Context, userID int64, ids []int64) ([]model.BookSummary, error) {
 	out := []model.BookSummary{}
 	if len(ids) == 0 {
@@ -26,9 +27,15 @@ func (m *Manager) Summaries(ctx context.Context, userID int64, ids []int64) ([]m
 	}
 	in := placeholders(len(ids))
 	args := int64Args(ids)
-	rows, err := m.db.QueryContext(ctx, `SELECT b.id, b.library_id, b.kind, b.title, b.subtitle, b.series_id, s.name, b.series_index,
+	q := `SELECT b.id, b.library_id, b.kind, b.title, b.subtitle, b.series_id, s.name, b.series_index,
 		b.cover_id, c.hash, c.width, c.height, c.color, b.status, b.added_at, b.updated_at, b.unit, b.volume
-		FROM book b LEFT JOIN series s ON s.id = b.series_id LEFT JOIN cover c ON c.id = b.cover_id WHERE b.id IN (`+in+`)`, args...)
+		FROM book b LEFT JOIN series s ON s.id = b.series_id LEFT JOIN cover c ON c.id = b.cover_id WHERE b.id IN (` + in + `)`
+	qargs := args
+	if userID > 0 {
+		q += ` AND ` + member
+		qargs = append(append([]any{}, args...), userID)
+	}
+	rows, err := m.db.QueryContext(ctx, q, qargs...)
 	if err != nil {
 		return nil, err
 	}
@@ -169,6 +176,7 @@ func (m *Manager) Books(ctx context.Context, userID int64, q BookQuery) (*model.
 	offset, limit := pageArgs(q.Offset, q.Limit)
 	w := &where{}
 	w.add("b.deleted_at IS NULL")
+	w.add(member, userID)
 	if q.Library != "" {
 		w.add("b.library_id = ?", q.Library)
 	}
@@ -461,13 +469,21 @@ func (m *Manager) seriesSummaries(ctx context.Context, userID int64, ids []int64
 	}
 	in := placeholders(len(ids))
 	args := int64Args(ids)
+	// with a user, everything is counted over the books in their library (a series shows only those)
+	mb, ma := "", []any{}
+	if userID > 0 {
+		mb, ma = " AND "+member, []any{userID}
+	}
+	qargs := append(append([]any{}, ma...), ma...)
+	qargs = append(append(qargs, userID), ma...)
+	qargs = append(append(qargs, ma...), ma...)
 	rows, err := m.db.QueryContext(ctx, `SELECT s.id, s.library_id, s.kind, s.name, s.status, s.updated_at,
-		COALESCE(s.cover_id, (SELECT b.cover_id FROM book b WHERE b.series_id = s.id AND b.deleted_at IS NULL AND b.cover_id IS NOT NULL ORDER BY b.series_index, b.id LIMIT 1)),
-		(SELECT COUNT(*) FROM book b WHERE b.series_id = s.id AND b.deleted_at IS NULL),
-		(SELECT COUNT(*) FROM book b WHERE b.series_id = s.id AND b.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM read_progress rp WHERE rp.book_id = b.id AND rp.user_id = ? AND rp.finished = 1)),
-		(SELECT MAX(b.updated_at) FROM book b WHERE b.series_id = s.id AND b.deleted_at IS NULL),
-		COALESCE((SELECT b.unit FROM book b WHERE b.series_id = s.id AND b.deleted_at IS NULL GROUP BY b.unit ORDER BY COUNT(*) DESC LIMIT 1), 'book')
-		FROM series s WHERE s.id IN (`+in+`)`, append([]any{userID}, args...)...)
+		COALESCE(s.cover_id, (SELECT b.cover_id FROM book b WHERE b.series_id = s.id AND b.deleted_at IS NULL AND b.cover_id IS NOT NULL`+mb+` ORDER BY b.series_index, b.id LIMIT 1)),
+		(SELECT COUNT(*) FROM book b WHERE b.series_id = s.id AND b.deleted_at IS NULL`+mb+`),
+		(SELECT COUNT(*) FROM book b WHERE b.series_id = s.id AND b.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM read_progress rp WHERE rp.book_id = b.id AND rp.user_id = ? AND rp.finished = 1)`+mb+`),
+		(SELECT MAX(b.updated_at) FROM book b WHERE b.series_id = s.id AND b.deleted_at IS NULL`+mb+`),
+		COALESCE((SELECT b.unit FROM book b WHERE b.series_id = s.id AND b.deleted_at IS NULL`+mb+` GROUP BY b.unit ORDER BY COUNT(*) DESC LIMIT 1), 'book')
+		FROM series s WHERE s.id IN (`+in+`)`, append(qargs, args...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -484,6 +500,9 @@ func (m *Manager) seriesSummaries(ctx context.Context, userID int64, ids []int64
 		if bookUpdated.Valid && bookUpdated.Int64 > updated {
 			updated = bookUpdated.Int64
 		}
+		if userID > 0 && s.BookCount == 0 {
+			continue // none of its books is in the user's library
+		}
 		s.UpdatedAt = unix(updated)
 		s.Authors = []model.PersonRef{}
 		if cover.Valid {
@@ -498,7 +517,7 @@ func (m *Manager) seriesSummaries(ctx context.Context, userID int64, ids []int64
 		}
 	}
 	if rows, err := m.db.QueryContext(ctx, `SELECT DISTINCT b.series_id, p.id, p.name FROM book b JOIN book_person bp ON bp.book_id = b.id AND bp.role = 'author'
-		JOIN person p ON p.id = bp.person_id WHERE b.deleted_at IS NULL AND b.series_id IN (`+in+`)`, args...); err == nil {
+		JOIN person p ON p.id = bp.person_id WHERE b.deleted_at IS NULL`+mb+` AND b.series_id IN (`+in+`)`, append(append([]any{}, ma...), args...)...); err == nil {
 		for rows.Next() {
 			var sid int64
 			var p model.PersonRef
@@ -521,7 +540,7 @@ func (m *Manager) seriesSummaries(ctx context.Context, userID int64, ids []int64
 func (m *Manager) SeriesList(ctx context.Context, userID int64, q SeriesQuery) (*model.Paged[model.SeriesSummary], error) {
 	offset, limit := pageArgs(q.Offset, q.Limit)
 	w := &where{}
-	w.add(`EXISTS (SELECT 1 FROM book b WHERE b.series_id = s.id AND b.deleted_at IS NULL)`)
+	w.add(`EXISTS (SELECT 1 FROM book b WHERE b.series_id = s.id AND b.deleted_at IS NULL AND `+member+`)`, userID)
 	if q.Library != "" {
 		w.add("s.library_id = ?", q.Library)
 	}
@@ -530,14 +549,14 @@ func (m *Manager) SeriesList(ctx context.Context, userID int64, q SeriesQuery) (
 	}
 	if q.Person != "" {
 		c, a := personCond(q.Person)
-		w.add(`EXISTS (SELECT 1 FROM book b WHERE b.series_id = s.id AND b.deleted_at IS NULL AND `+c+`)`, a...)
+		w.add(`EXISTS (SELECT 1 FROM book b WHERE b.series_id = s.id AND b.deleted_at IS NULL AND `+member+` AND `+c+`)`, append([]any{userID}, a...)...)
 	}
 	if q.Tag != "" {
 		c, a := tagCond(q.Tag)
 		w.add(`(EXISTS (SELECT 1 FROM series_tag st JOIN tag t ON t.id = st.tag_id WHERE st.series_id = s.id AND t.name = ?) OR EXISTS (SELECT 1 FROM book b WHERE b.series_id = s.id AND `+c+`))`, append([]any{q.Tag}, a...)...)
 	}
 	if q.Genre != "" {
-		w.add(`EXISTS (SELECT 1 FROM book b JOIN book_genre g ON g.book_id = b.id WHERE b.series_id = s.id AND b.deleted_at IS NULL AND g.genre = ?)`, q.Genre)
+		w.add(`EXISTS (SELECT 1 FROM book b JOIN book_genre g ON g.book_id = b.id WHERE b.series_id = s.id AND b.deleted_at IS NULL AND `+member+` AND g.genre = ?)`, userID, q.Genre)
 	}
 	desc := q.Order == "desc" || (q.Order == "" && (q.Sort == "added" || q.Sort == "updated"))
 	dir := "ASC"
@@ -597,7 +616,8 @@ func (m *Manager) Series(ctx context.Context, userID, id int64) (*model.Series, 
 		rows.Close()
 	}
 	s.SourceLinks = m.sourceLinks(ctx, "series", id)
-	ids, err := collectIDs(m.db.QueryContext(ctx, `SELECT id FROM book WHERE series_id = ? AND deleted_at IS NULL ORDER BY series_index IS NULL, series_index, sort_title`, id))
+	ids, err := collectIDs(m.db.QueryContext(ctx, `SELECT b.id FROM book b WHERE b.series_id = ? AND b.deleted_at IS NULL AND `+member+`
+		ORDER BY b.series_index IS NULL, b.series_index, b.sort_title`, id, userID))
 	if err != nil {
 		return nil, err
 	}
@@ -612,10 +632,11 @@ func (m *Manager) Series(ctx context.Context, userID, id int64) (*model.Series, 
 
 // ---- people, tags ----
 
-func (m *Manager) Persons(ctx context.Context, role, q string, offset, limit int) (*model.Paged[model.PersonSummary], error) {
+func (m *Manager) Persons(ctx context.Context, userID int64, role, q string, offset, limit int) (*model.Paged[model.PersonSummary], error) {
 	offset, limit = pageArgs(offset, limit)
 	w := &where{}
 	w.add("b.deleted_at IS NULL")
+	w.add(member, userID)
 	if role != "" {
 		w.add("bp.role = ?", role)
 	}
@@ -650,7 +671,12 @@ type Person struct {
 	Roles        []string `json:"roles"`
 }
 
-func (m *Manager) Person(ctx context.Context, id int64) (*Person, error) {
+// Person is the user's view of a person: not_found unless one of their books names them; roles and the book count
+// are over their books.
+func (m *Manager) Person(ctx context.Context, userID, id int64) (*Person, error) {
+	if err := m.RequirePerson(ctx, userID, id); err != nil {
+		return nil, err
+	}
 	var p Person
 	var orig sql.NullString
 	err := m.db.QueryRowContext(ctx, `SELECT id, name, sort_name, original_name FROM person WHERE id = ?`, id).Scan(&p.ID, &p.Name, &p.SortName, &orig)
@@ -662,7 +688,7 @@ func (m *Manager) Person(ctx context.Context, id int64) (*Person, error) {
 	}
 	p.OriginalName = strp(orig)
 	p.Roles = []string{}
-	rows, err := m.db.QueryContext(ctx, `SELECT DISTINCT bp.role FROM book_person bp JOIN book b ON b.id = bp.book_id WHERE bp.person_id = ? AND b.deleted_at IS NULL`, id)
+	rows, err := m.db.QueryContext(ctx, `SELECT DISTINCT bp.role FROM book_person bp JOIN book b ON b.id = bp.book_id WHERE bp.person_id = ? AND b.deleted_at IS NULL AND `+member, id, userID)
 	if err == nil {
 		for rows.Next() {
 			var r string
@@ -671,7 +697,7 @@ func (m *Manager) Person(ctx context.Context, id int64) (*Person, error) {
 		}
 		rows.Close()
 	}
-	m.db.QueryRowContext(ctx, `SELECT COUNT(DISTINCT b.id) FROM book_person bp JOIN book b ON b.id = bp.book_id WHERE bp.person_id = ? AND b.deleted_at IS NULL`, id).Scan(&p.BookCount)
+	m.db.QueryRowContext(ctx, `SELECT COUNT(DISTINCT b.id) FROM book_person bp JOIN book b ON b.id = bp.book_id WHERE bp.person_id = ? AND b.deleted_at IS NULL AND `+member, id, userID).Scan(&p.BookCount)
 	return &p, nil
 }
 
@@ -680,9 +706,9 @@ type TagCount struct {
 	BookCount int    `json:"bookCount"`
 }
 
-func (m *Manager) Tags(ctx context.Context) ([]TagCount, error) {
+func (m *Manager) Tags(ctx context.Context, userID int64) ([]TagCount, error) {
 	rows, err := m.db.QueryContext(ctx, `SELECT t.name, COUNT(DISTINCT b.id) FROM tag t JOIN book_tag bt ON bt.tag_id = t.id JOIN book b ON b.id = bt.book_id
-		WHERE b.deleted_at IS NULL GROUP BY t.id ORDER BY COUNT(DISTINCT b.id) DESC, t.name`)
+		WHERE b.deleted_at IS NULL AND `+member+` GROUP BY t.id ORDER BY COUNT(DISTINCT b.id) DESC, t.name`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -702,9 +728,10 @@ func (m *Manager) Tags(ctx context.Context) ([]TagCount, error) {
 const batchWindow = 6 * 60 * 60
 
 // recentShelf is "Recently added" by work: newest first, a series once — as itself when it is a comic or when several of
-// its books arrived together ("12 new chapters"), else as its book.
+// its books arrived together ("12 new chapters"), else as its book. Added = when the book joined the user's library.
 func (m *Manager) recentShelf(ctx context.Context, userID int64, limit int) ([]model.ShelfItem, error) {
-	rows, err := m.db.QueryContext(ctx, `SELECT id, kind, series_id, added_at FROM book WHERE deleted_at IS NULL ORDER BY added_at DESC, id DESC LIMIT 2000`)
+	rows, err := m.db.QueryContext(ctx, `SELECT b.id, b.kind, b.series_id, ub.added_at FROM user_book ub JOIN book b ON b.id = ub.book_id
+		WHERE ub.user_id = ? AND b.deleted_at IS NULL ORDER BY ub.added_at DESC, b.id DESC LIMIT 2000`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -740,8 +767,8 @@ func (m *Manager) recentShelf(ctx context.Context, userID int64, limit int) ([]m
 		e := &picked[i]
 		if e.series != 0 {
 			var unit sql.NullString
-			m.db.QueryRowContext(ctx, `SELECT COUNT(*), MAX(unit) FROM book WHERE series_id = ? AND deleted_at IS NULL AND added_at >= ?`,
-				e.series, e.at-batchWindow).Scan(&e.count, &unit)
+			m.db.QueryRowContext(ctx, `SELECT COUNT(*), MAX(b.unit) FROM user_book ub JOIN book b ON b.id = ub.book_id
+				WHERE ub.user_id = ? AND b.series_id = ? AND b.deleted_at IS NULL AND ub.added_at >= ?`, userID, e.series, e.at-batchWindow).Scan(&e.count, &unit)
 			if e.unit != string(model.KindComic) && e.count < 2 {
 				e.series = 0 // one book of an ebook series: show the book
 			} else {
@@ -790,7 +817,7 @@ func (m *Manager) recentShelf(ctx context.Context, userID int64, limit int) ([]m
 func (m *Manager) Home(ctx context.Context, userID int64) (*model.Home, error) {
 	h := &model.Home{}
 	ids, err := collectIDs(m.db.QueryContext(ctx, `SELECT b.id FROM read_progress rp JOIN book b ON b.id = rp.book_id
-		WHERE rp.user_id = ? AND rp.finished = 0 AND rp.percentage > 0 AND b.deleted_at IS NULL ORDER BY rp.updated_at DESC LIMIT 20`, userID))
+		WHERE rp.user_id = ? AND rp.finished = 0 AND rp.percentage > 0 AND b.deleted_at IS NULL AND `+member+` ORDER BY rp.updated_at DESC LIMIT 20`, userID, userID))
 	if err != nil {
 		return nil, err
 	}
@@ -800,23 +827,23 @@ func (m *Manager) Home(ctx context.Context, userID int64) (*model.Home, error) {
 	if h.Recent, err = m.recentShelf(ctx, userID, 20); err != nil {
 		return nil, err
 	}
-	ids, err = collectIDs(m.db.QueryContext(ctx, `SELECT id FROM book WHERE deleted_at IS NULL AND NOT (kind = 'comic' AND series_id IS NOT NULL)
-		ORDER BY added_at DESC, id DESC LIMIT 20`))
+	ids, err = collectIDs(m.db.QueryContext(ctx, `SELECT b.id FROM user_book ub JOIN book b ON b.id = ub.book_id WHERE ub.user_id = ? AND b.deleted_at IS NULL
+		AND NOT (b.kind = 'comic' AND b.series_id IS NOT NULL) ORDER BY ub.added_at DESC, b.id DESC LIMIT 20`, userID))
 	if err != nil {
 		return nil, err
 	}
 	if h.RecentlyAdded, err = m.Summaries(ctx, userID, ids); err != nil {
 		return nil, err
 	}
-	ids, err = collectIDs(m.db.QueryContext(ctx, `SELECT series_id FROM book WHERE deleted_at IS NULL AND series_id IS NOT NULL
-		GROUP BY series_id ORDER BY MAX(added_at) DESC LIMIT 20`))
+	ids, err = collectIDs(m.db.QueryContext(ctx, `SELECT b.series_id FROM user_book ub JOIN book b ON b.id = ub.book_id WHERE ub.user_id = ? AND b.deleted_at IS NULL
+		AND b.series_id IS NOT NULL GROUP BY b.series_id ORDER BY MAX(ub.added_at) DESC LIMIT 20`, userID))
 	if err != nil {
 		return nil, err
 	}
 	if h.RecentSeries, err = m.seriesSummaries(ctx, userID, ids); err != nil {
 		return nil, err
 	}
-	if h.Libraries, err = m.Libraries(ctx); err != nil {
+	if h.Libraries, err = m.LibrariesFor(ctx, userID); err != nil {
 		return nil, err
 	}
 	return h, nil
@@ -834,6 +861,7 @@ func (m *Manager) Search(ctx context.Context, userID int64, q, library, kind str
 	w := &where{}
 	w.add(clause, args...)
 	w.add("b.deleted_at IS NULL")
+	w.add(member, userID)
 	if library != "" {
 		w.add("b.library_id = ?", library)
 	}
@@ -865,7 +893,7 @@ func (m *Manager) Search(ctx context.Context, userID int64, q, library, kind str
 	}
 	like := "%" + escapeLike(q) + "%"
 	sw := &where{}
-	sw.add(`EXISTS (SELECT 1 FROM book b WHERE b.series_id = s.id AND b.deleted_at IS NULL)`)
+	sw.add(`EXISTS (SELECT 1 FROM book b WHERE b.series_id = s.id AND b.deleted_at IS NULL AND `+member+`)`, userID)
 	sw.add(`(s.name LIKE ? OR s.sort_name LIKE ? OR s.original_name LIKE ? OR replace(s.sort_name, ' ', '') LIKE ?)`, like, like, like, like)
 	if library != "" {
 		sw.add("s.library_id = ?", library)
@@ -891,8 +919,8 @@ func (m *Manager) Search(ctx context.Context, userID int64, q, library, kind str
 		return nil, err
 	}
 	res.Persons = []model.PersonSummary{}
-	rows, err := m.db.QueryContext(ctx, `SELECT p.id, p.name, COUNT(DISTINCT b.id) FROM person p JOIN book_person bp ON bp.person_id = p.id JOIN book b ON b.id = bp.book_id
-		WHERE b.deleted_at IS NULL AND (p.name LIKE ? OR p.sort_name LIKE ? OR replace(p.sort_name, ' ', '') LIKE ?) GROUP BY p.id ORDER BY COUNT(DISTINCT b.id) DESC LIMIT ?`, like, like, like, limit)
+	rows, err := m.db.QueryContext(ctx, `SELECT p.id, p.name, COUNT(DISTINCT b.id), COALESCE(p.photo, '') != '', p.description FROM person p JOIN book_person bp ON bp.person_id = p.id JOIN book b ON b.id = bp.book_id
+		WHERE b.deleted_at IS NULL AND `+member+` AND (p.name LIKE ? OR p.sort_name LIKE ? OR replace(p.sort_name, ' ', '') LIKE ?) GROUP BY p.id ORDER BY COUNT(DISTINCT b.id) DESC LIMIT ?`, userID, like, like, like, limit)
 	if err != nil {
 		return nil, err
 	}

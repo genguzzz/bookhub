@@ -180,7 +180,7 @@ func (m *Manager) downloadTorrent(ctx context.Context, h *Handle, p downloadPayl
 	waiting := 0
 	for i, g := range files {
 		h.Message(fmt.Sprintf("正在入库 %d/%d：%s", i+1, len(files), path.Base(g.f.Name)))
-		in := IngestInput{TaskID: &tid, Origin: "download", StagingPath: g.path, FormatID: g.fmt.ID,
+		in := IngestInput{TaskID: &tid, UserID: p.UserID, Origin: "download", StagingPath: g.path, FormatID: g.fmt.ID,
 			Source: h.Task.Source, SourceItem: &item, LibraryID: &libID, AutoImport: auto}
 		if p.Kind == model.KindComic {
 			in.Series = series
@@ -198,7 +198,7 @@ func (m *Manager) downloadTorrent(ctx context.Context, h *Handle, p downloadPayl
 			waiting++
 			continue
 		}
-		ids, err := m.importer.Approve(ctx, itemID, &libID, nil)
+		ids, err := m.importer.Approve(ctx, p.UserID, itemID, &libID, nil)
 		if err != nil {
 			return err
 		}

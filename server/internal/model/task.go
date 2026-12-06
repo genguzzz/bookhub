@@ -77,6 +77,7 @@ type Task struct {
 	CreatedAt  time.Time     `json:"createdAt"`
 	UpdatedAt  time.Time     `json:"updatedAt"`
 	FinishedAt *time.Time    `json:"finishedAt"`
+	UserID     int64         `json:"-"` // who started it (0 = the system); events go to them and the admins
 }
 
 // DownloadRequest is the body of POST /api/downloads.

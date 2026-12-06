@@ -19,6 +19,7 @@ type Config struct {
 	BaseURL      string   // BOOKHUB_BASE_URL
 	LibraryRoots []string // BOOKHUB_LIBRARY_ROOTS (colon-separated allowlist; empty = anywhere)
 	LogLevel     string   // BOOKHUB_LOG_LEVEL debug|info|warn
+	DefaultQuota int      // BOOKHUB_DEFAULT_QUOTA: book quota (works) of new non-admin users, default 200 (docs/MULTIUSER.md)
 
 	// Outbound network. Proxy is the default for sources and metadata providers;
 	// SourceProxy overrides it per source id ("direct" = no proxy).
@@ -165,6 +166,14 @@ func Load() (*Config, error) {
 		c.AIMCPBase = "http://" + loopbackAddr(c.Listen) + "/internal/mcp/"
 	}
 	c.AIMCPBase = strings.TrimRight(c.AIMCPBase, "/") + "/"
+	c.DefaultQuota = 200
+	if v := strings.TrimSpace(get("BOOKHUB_DEFAULT_QUOTA", "")); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			return nil, fmt.Errorf("BOOKHUB_DEFAULT_QUOTA: %q is not a number of works", v)
+		}
+		c.DefaultQuota = n
+	}
 	c.FileCacheMB = 2048
 	if v := strings.TrimSpace(get("BOOKHUB_FILE_CACHE_MB", "")); v != "" {
 		n, err := strconv.Atoi(v)

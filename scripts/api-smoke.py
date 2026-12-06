@@ -2,8 +2,10 @@
 """End-to-end API check against a running 书库 server seeded by scripts/dev.sh (docs/DEV.md).
 
 Calls every docs/API.md route the web and app use, and runs the main flow:
-online source search → download (SSE until done) → ingest → book in library → file streams → progress saved.
-Mutates the dev database (creates a collection, annotations, a token, an upload; downloads from the sample sources).
+online source search → download (SSE until done) → ingest → book in library → file streams → progress saved;
+then multiple users (docs/MULTIUSER.md): invite → register → empty library → add a store book → quota → admin console.
+Mutates the dev database (creates a collection, annotations, a token, an upload, a throwaway user it deletes again;
+downloads from the sample sources).
 
   scripts/api-smoke.py [--base http://127.0.0.1:8090] [--user admin --password bookhub-dev]
                        [--online libgen|zlib|...]   also search+download one real ebook from that source
@@ -112,7 +114,7 @@ if tok:
 call("PUT", "/api/me/kosync", {"username": "smoke", "password": "smoke-pass"})
 ko = call("GET", "/api/me/kosync")
 check(ko and ko.get("username") == "smoke", "kosync account saved")
-call("GET", "/api/users")
+call("GET", "/api/admin/users")
 call("PUT", "/api/me/password", {"old": args.password, "new": args.password})
 
 # ---- 2. libraries
@@ -373,7 +375,64 @@ if bad:
     call("POST", f"/api/ingest/{bad[0]['id']}/reject")
 call("DELETE", "/api/tasks?state=finished")
 
-# ---- 7. system, OPDS, KOSync
+# ---- 7. multiple users: invite, register, personal library, quota, admin console
+section("multi-user")
+inv = call("POST", "/api/admin/invites", {"count": 1, "quota": 1, "note": "api-smoke"}) or [{}]
+code = inv[0].get("code", "")
+check(len(code) == 11 and code[5] == "-", "invite code shaped XXXXX-XXXXX")
+email = f"smoke-{uuid.uuid4().hex[:8]}@example.com"
+reg = call("POST", "/api/auth/register", {"email": email, "password": "smoke-pass-1", "inviteCode": code.lower(), "device": "api-smoke"}, auth=False)
+call("POST", "/api/auth/register", {"email": "x" + email, "password": "smoke-pass-1", "inviteCode": code}, auth=False, expect=(400,))
+store = call("GET", "/api/books?limit=5&sort=title") or {"items": []}
+ADMIN_TOKEN = TOKEN
+if reg:
+    TOKEN = reg["token"]
+    me = call("GET", "/api/me") or {}
+    check(me.get("email") == email and me.get("quota") == {"limit": 1, "used": 0}, f"new user: email and quota ({me.get('quota')})")
+    check((call("GET", "/api/books") or {}).get("total") == 0, "new user: empty library")
+    check(not (call("GET", "/api/home") or {}).get("recent"), "new user: empty home")
+    call("GET", "/api/admin/users", expect=(403,))
+    if len(store["items"]) >= 2:
+        a, b = store["items"][0]["id"], store["items"][1]["id"]
+        call("GET", f"/api/books/{a}", expect=(404,))
+        call("GET", f"/api/books/{a}/reading", expect=(404,))
+        added = call("POST", "/api/me/library", {"bookIds": [a]}) or {}
+        check(added.get("added") == 1 and added.get("quota", {}).get("used") == 1, f"add a store book ({added})")
+        call("GET", f"/api/books/{a}")
+        call("POST", "/api/me/library", {"bookIds": [b]}, expect=(409,))
+        rm = call("DELETE", f"/api/me/library/books/{a}") or {}
+        check(rm.get("removed") == 1 and rm.get("quota", {}).get("used") == 0, "remove from library")
+    # a sample item already on the server: inStore, and "downloading" it adds it at once
+    sr = call("GET", "/api/sources/sample/search?q=" + urllib.request.quote("桃花")) or {"items": []}
+    hit = next((i for i in sr["items"] if i.get("inStore")), None)
+    check(hit is not None and not hit.get("inLibrary"), "store item marked inStore for the new user")
+    if hit:
+        det = call("GET", f"/api/sources/sample/items/{hit['id']}") or {}
+        t = call("POST", "/api/downloads", {"sourceId": "sample", "itemId": hit["id"], "variantId": det["variants"][0]["id"], "title": hit["title"]}) or {}
+        check(t.get("status") == "done" and [s["label"] for s in t.get("steps", [])] == ["已在服务器，已加入书库"], f"store download is instant ({t.get('status')})")
+        sr = call("GET", "/api/sources/sample/search?q=" + urllib.request.quote("桃花")) or {"items": []}
+        check(any(i.get("inLibrary") for i in sr["items"]), "after it: inLibrary")
+        check((call("GET", "/api/me") or {}).get("quota", {}).get("used") == 1, "quota counts the added work")
+    TOKEN = ADMIN_TOKEN
+    users = call("GET", "/api/admin/users") or []
+    u = next((x for x in users if x.get("email") == email), None)
+    check(u and u["invite"] and u["invite"]["code"] == code and "stats" in u, "admin sees the user with invite and stats")
+    st = call("GET", "/api/admin/stats") or {}
+    check(st.get("users", 0) >= 2 and len(st.get("daily", [])) == 30, "admin stats")
+    invs = call("GET", "/api/admin/invites") or []
+    check(any(i["code"] == code and i["status"] == "used" and i["users"] for i in invs), "invite used, lists its user")
+    call("DELETE", f"/api/admin/invites/{inv[0]['id']}", expect=(409,))
+    if u:
+        call("PATCH", f"/api/admin/users/{u['id']}", {"quota": None})
+        call("PATCH", f"/api/admin/users/{u['id']}", {"disabled": True})
+        call("POST", "/api/auth/login", {"username": email, "password": "smoke-pass-1"}, auth=False, expect=(403,))
+        call("DELETE", f"/api/admin/users/{u['id']}")
+spare = call("POST", "/api/admin/invites", {"count": 1}) or [{}]
+if spare[0].get("id"):
+    call("PATCH", f"/api/admin/invites/{spare[0]['id']}", {"disabled": True})
+    call("DELETE", f"/api/admin/invites/{spare[0]['id']}")
+
+# ---- 8. system, OPDS, KOSync
 section("system / opds / kosync")
 call("GET", "/api/system")
 basic = base64.b64encode(f"{args.user}:{args.password}".encode()).decode()

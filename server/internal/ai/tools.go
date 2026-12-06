@@ -618,7 +618,7 @@ func init() {
 				}
 				return out, nil
 			}},
-		{name: "source_search", desc: "在线搜书/漫画：同时搜所有可用的在线来源（或 sources 指定的几个），每个来源给出前几条结果和各自的错误。每条结果有 ref（如 s3）和 card；看版本用 source_item，下载用 download，都只用 ref。inLibrary 表示书库里已有。",
+		{name: "source_search", desc: "在线搜书/漫画：同时搜所有可用的在线来源（或 sources 指定的几个），每个来源给出前几条结果和各自的错误。每条结果有 ref（如 s3）和 card；看版本用 source_item，下载用 download，都只用 ref。inLibrary 表示书库里已有，inStore 表示服务器上已有（下载即加入书库，不重新下载）。",
 			props: map[string]any{"query": prop("string", "书名或作者；中文书用中文，外文书用原文"), "kind": kind,
 				"sources": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "来源 id（source_list），不给 = 全部可用的"},
 				"limit":   prop("integer", "每个来源几条，默认 6")},
@@ -791,6 +791,9 @@ func (t *turnTools) item(it raw, sourceName string) raw {
 	}
 	if il, ok := it["inLibrary"].(map[string]any); ok && il != nil {
 		out["inLibrary"] = il
+	}
+	if st, ok := it["inStore"].(map[string]any); ok && st != nil {
+		out["inStore"] = st
 	}
 	return out
 }

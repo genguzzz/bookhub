@@ -103,32 +103,18 @@ func (s *Server) kosyncPut(r *http.Request) (any, error) {
 	return nil, s.Auth.SetKOSyncAccount(r.Context(), uid(r), in.Username, in.Password)
 }
 
-func (s *Server) users(r *http.Request) (any, error) { return s.Auth.Users(r.Context()) }
-
-func (s *Server) userCreate(r *http.Request) (any, error) {
-	var in struct {
-		Username string `json:"username"`
-		Password string `json:"password"`
-		Role     string `json:"role"`
-	}
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
-	if in.Role == "" {
-		in.Role = "user"
-	}
-	return s.Auth.CreateUser(r.Context(), in.Username, in.Password, in.Role)
-}
-
-func (s *Server) userDelete(r *http.Request, id int64) (any, error) {
-	return nil, s.Auth.DeleteUser(r.Context(), uid(r), id)
-}
-
 // ---- reading ----
+
+// Reading state is the user's own, but only for books in their library (docs/MULTIUSER.md: book routes answer
+// not_found outside it).
 
 func (s *Server) progressGet(w http.ResponseWriter, r *http.Request) {
 	id, err := idParam(r, "id")
 	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	if err := s.Library.RequireBook(r.Context(), uid(r), id); err != nil {
 		writeError(w, r, err)
 		return
 	}
@@ -148,10 +134,16 @@ func (s *Server) progressPut(r *http.Request, id int64) (any, error) {
 	if in.Device == "" {
 		in.Device = "未命名设备"
 	}
+	if err := s.Library.RequireBook(r.Context(), uid(r), id); err != nil {
+		return nil, err
+	}
 	return s.Library.SaveProgress(r.Context(), uid(r), id, in)
 }
 
 func (s *Server) progressDelete(r *http.Request, id int64) (any, error) {
+	if err := s.Library.RequireBook(r.Context(), uid(r), id); err != nil {
+		return nil, err
+	}
 	return nil, s.Library.ClearProgress(r.Context(), uid(r), id)
 }
 
@@ -162,16 +154,25 @@ func (s *Server) finished(r *http.Request, id int64) (any, error) {
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
+	if err := s.Library.RequireBook(r.Context(), uid(r), id); err != nil {
+		return nil, err
+	}
 	return s.Library.SetFinished(r.Context(), uid(r), id, in.Finished)
 }
 
 func (s *Server) annotations(r *http.Request, id int64) (any, error) {
+	if err := s.Library.RequireBook(r.Context(), uid(r), id); err != nil {
+		return nil, err
+	}
 	return s.Library.Annotations(r.Context(), uid(r), id)
 }
 
 func (s *Server) annotationCreate(r *http.Request, id int64) (any, error) {
 	var in library.AnnotationInput
 	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	if err := s.Library.RequireBook(r.Context(), uid(r), id); err != nil {
 		return nil, err
 	}
 	return s.Library.CreateAnnotation(r.Context(), uid(r), id, in)
@@ -220,6 +221,9 @@ func (s *Server) readerSettingsPut(r *http.Request) (any, error) {
 }
 
 func (s *Server) bookSettingsGet(r *http.Request, id int64) (any, error) {
+	if err := s.Library.RequireBook(r.Context(), uid(r), id); err != nil {
+		return nil, err
+	}
 	set, _, err := s.Library.ReaderSettings(r.Context(), uid(r), id)
 	if err != nil {
 		return nil, err
@@ -228,6 +232,9 @@ func (s *Server) bookSettingsGet(r *http.Request, id int64) (any, error) {
 }
 
 func (s *Server) bookSettingsPut(r *http.Request, id int64) (any, error) {
+	if err := s.Library.RequireBook(r.Context(), uid(r), id); err != nil {
+		return nil, err
+	}
 	b, err := rawBody(r)
 	if err != nil {
 		return nil, err
@@ -236,6 +243,9 @@ func (s *Server) bookSettingsPut(r *http.Request, id int64) (any, error) {
 }
 
 func (s *Server) bookSettingsDelete(r *http.Request, id int64) (any, error) {
+	if err := s.Library.RequireBook(r.Context(), uid(r), id); err != nil {
+		return nil, err
+	}
 	return nil, s.Library.DeleteReaderSettings(r.Context(), uid(r), id)
 }
 
@@ -266,10 +276,12 @@ func (s *Server) source(r *http.Request) (model.Source, model.SourceInfo, error)
 	return src, info, nil
 }
 
+// fillInLibrary sets inLibrary (in the caller's library) or inStore (on the server, not in it) on source items:
+// matched by source link, MD5, ISBN (docs/MULTIUSER.md §3).
 func (s *Server) fillInLibrary(r *http.Request, items []model.SourceItem) {
 	for i := range items {
 		sources.NormalizeItem(&items[i])
-		items[i].InLibrary = s.Library.InLibrary(r.Context(), &items[i])
+		items[i].InLibrary, items[i].InStore = s.Library.SplitMatch(r.Context(), uid(r), s.Library.StoreMatch(r.Context(), &items[i]))
 	}
 }
 
@@ -340,6 +352,11 @@ func (s *Server) sourceItem(r *http.Request) (any, error) {
 	items := []model.SourceItem{d.SourceItem}
 	s.fillInLibrary(r, items)
 	d.SourceItem = items[0]
+	if d.InLibrary == nil && d.InStore == nil && info.Caps.Index {
+		// an index item (Douban Books, Bangumi …) has no link or MD5: match its title and authors, as Find does
+		d.InLibrary, d.InStore = s.Library.SplitMatch(r.Context(), uid(r),
+			s.Library.MatchItem(r.Context(), d.Kind, d.ISBN, append([]string{d.Title}, d.AltTitles...), d.Authors))
+	}
 	if d.Variants == nil {
 		d.Variants = []model.Variant{}
 	}
@@ -350,7 +367,7 @@ func (s *Server) sourceItem(r *http.Request) (any, error) {
 		d.Extra = []model.LabelValue{}
 	}
 	for i := range d.Chapters {
-		if b := s.Library.ChapterBook(r.Context(), info.ID, d.ID, d.Chapters[i].ID); b > 0 {
+		if b := s.Library.ChapterBook(r.Context(), uid(r), info.ID, d.ID, d.Chapters[i].ID); b > 0 {
 			d.Chapters[i].Downloaded = &model.ChapterDownloaded{BookID: b}
 		}
 	}
@@ -516,14 +533,26 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, t)
 }
 
-func (s *Server) taskGet(r *http.Request, id int64) (any, error) { return s.Tasks.Get(r.Context(), id) }
+// Tasks: a user sees and acts on their own tasks, an admin on every task.
+func (s *Server) taskGet(r *http.Request, id int64) (any, error) {
+	return s.Tasks.GetFor(r.Context(), id, uid(r), isAdmin(r))
+}
 func (s *Server) taskCancel(r *http.Request, id int64) (any, error) {
+	if _, err := s.Tasks.GetFor(r.Context(), id, uid(r), isAdmin(r)); err != nil {
+		return nil, err
+	}
 	return s.Tasks.Cancel(r.Context(), id)
 }
 func (s *Server) taskRetry(r *http.Request, id int64) (any, error) {
+	if _, err := s.Tasks.GetFor(r.Context(), id, uid(r), isAdmin(r)); err != nil {
+		return nil, err
+	}
 	return s.Tasks.Retry(r.Context(), id)
 }
 func (s *Server) taskDelete(r *http.Request, id int64) (any, error) {
+	if _, err := s.Tasks.GetFor(r.Context(), id, uid(r), isAdmin(r)); err != nil {
+		return nil, err
+	}
 	return nil, s.Tasks.Delete(r.Context(), id)
 }
 
@@ -531,11 +560,11 @@ func (s *Server) tasksClear(r *http.Request) (any, error) {
 	if st := r.URL.Query().Get("state"); st != "finished" {
 		return nil, model.Errorf(model.CodeBadRequest, "只能清除已结束的任务（state=finished）")
 	}
-	return nil, s.Tasks.ClearFinished(r.Context())
+	return nil, s.Tasks.ClearFinished(r.Context(), ownerFilter(r))
 }
 
 func (s *Server) ingestList(r *http.Request) (any, error) {
-	return s.Library.IngestItems(r.Context(), r.URL.Query().Get("status"))
+	return s.Library.IngestItems(r.Context(), ownerFilter(r), r.URL.Query().Get("status"))
 }
 
 const maxUpload = 2 << 30
@@ -545,6 +574,10 @@ func (s *Server) ingestUpload(r *http.Request) (any, error) {
 	mr, err := r.MultipartReader()
 	if err != nil {
 		return nil, model.Errorf(model.CodeBadRequest, "需要 multipart/form-data 上传")
+	}
+	// a full library takes no uploads (checked before the bytes arrive; each import checks again)
+	if err := s.Library.NeedRoom(r.Context(), uid(r), 1); err != nil {
+		return nil, err
 	}
 	var paths []string
 	var libraryID *int64
@@ -605,6 +638,9 @@ func (s *Server) ingestUpload(r *http.Request) (any, error) {
 }
 
 func (s *Server) ingestPatch(r *http.Request, id int64) (any, error) {
+	if err := s.Library.CheckIngest(r.Context(), id, uid(r), isAdmin(r)); err != nil {
+		return nil, err
+	}
 	var in library.IngestPatch
 	raw, err := decodeRaw(r, &in)
 	if err != nil {
@@ -621,16 +657,26 @@ func (s *Server) ingestApprove(r *http.Request, id int64) (any, error) {
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
+	if err := s.Library.CheckIngest(r.Context(), id, uid(r), isAdmin(r)); err != nil {
+		return nil, err
+	}
 	return s.Library.ApproveTask(r.Context(), uid(r), id, in.LibraryID, in.AddAsFormatOf)
 }
 
 func (s *Server) ingestReject(r *http.Request, id int64) (any, error) {
+	if err := s.Library.CheckIngest(r.Context(), id, uid(r), isAdmin(r)); err != nil {
+		return nil, err
+	}
 	return nil, s.Library.RejectIngest(r.Context(), id)
 }
 
 func (s *Server) ingestCover(w http.ResponseWriter, r *http.Request) {
 	id, err := idParam(r, "id")
 	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	if err := s.Library.CheckIngest(r.Context(), id, uid(r), isAdmin(r)); err != nil {
 		writeError(w, r, err)
 		return
 	}

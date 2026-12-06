@@ -103,7 +103,7 @@ func (m *Manager) scanDir(ctx context.Context, l *libRow, dir string, full, refr
 		}
 		existsFn = func(p string) bool { return listed[p] }
 	}
-	res, err := m.reconcile(ctx, l, st, existsFn, cands, known, full, nil, h)
+	res, err := m.reconcile(ctx, l, st, existsFn, cands, known, full, nil, 0, h)
 	if err != nil {
 		return nil, err
 	}
@@ -207,8 +207,9 @@ func (m *Manager) knownFiles(ctx context.Context, libID int64, scope string) (ma
 
 // reconcile brings the DB in line with the candidates found in storage. hints maps a new file path to
 // the book it must be attached to (import as another format of a book). existsFn tells whether a
-// known path still exists (missing / move detection).
-func (m *Manager) reconcile(ctx context.Context, l *libRow, st storage, existsFn func(string) bool, cands []candidate, known map[string]*knownFile, full bool, hints map[string]int64, h *tasks.Handle) (*scanResult, error) {
+// known path still exists (missing / move detection). New books join owner's personal library (0 = every admin's:
+// a folder scan or the inbox, docs/MULTIUSER.md §1).
+func (m *Manager) reconcile(ctx context.Context, l *libRow, st storage, existsFn func(string) bool, cands []candidate, known map[string]*knownFile, full bool, hints map[string]int64, owner int64, h *tasks.Handle) (*scanResult, error) {
 	remote := st.kind() == StorageOpenList
 	res := &scanResult{series: map[int64]bool{}}
 	seen := map[string]bool{}
@@ -330,11 +331,12 @@ func (m *Manager) reconcile(ctx context.Context, l *libRow, st storage, existsFn
 			res.series[sid.Int64] = true
 		}
 	}
-	m.publishChanges(l.ID, res)
+	m.grant(ctx, m.owners(ctx, owner), res.added)
+	m.publishChanges(ctx, l.ID, res)
 	return res, nil
 }
 
-func (m *Manager) publishChanges(libID int64, res *scanResult) {
+func (m *Manager) publishChanges(ctx context.Context, libID int64, res *scanResult) {
 	series := []int64{}
 	for s := range res.series {
 		series = append(series, s)
@@ -344,7 +346,7 @@ func (m *Manager) publishChanges(libID int64, res *scanResult) {
 		kind string
 	}{{res.added, "added"}, {res.updated, "updated"}, {res.removed, "removed"}} {
 		if len(c.ids) > 0 {
-			m.hub.Publish(0, model.Event{Type: "library.changed", Data: map[string]any{"libraryId": libID, "bookIds": uniq(c.ids), "seriesIds": series, "change": c.kind}})
+			m.publishChanged(ctx, libID, c.ids, series, c.kind)
 		}
 	}
 }
@@ -894,7 +896,7 @@ func (m *Manager) ScanFolder(ctx context.Context, libraryID int64, dir string) e
 
 // scanPaths imports specific files (ingest): exact paths (stated by the caller, or stat'ed here),
 // optional book hints.
-func (m *Manager) scanPaths(ctx context.Context, l *libRow, paths []candidate, hints map[string]int64) (*scanResult, error) {
+func (m *Manager) scanPaths(ctx context.Context, l *libRow, paths []candidate, hints map[string]int64, owner int64) (*scanResult, error) {
 	lock := m.lockScan(l.ID)
 	lock.Lock()
 	defer lock.Unlock()
@@ -918,5 +920,5 @@ func (m *Manager) scanPaths(ctx context.Context, l *libRow, paths []candidate, h
 			known[p] = kf
 		}
 	}
-	return m.reconcile(ctx, l, st, func(p string) bool { return st.exists(ctx, p) }, cands, known, false, hints, nil)
+	return m.reconcile(ctx, l, st, func(p string) bool { return st.exists(ctx, p) }, cands, known, false, hints, owner, nil)
 }

@@ -84,11 +84,17 @@ export function createApi(opts: ClientOptions) {
 
     // 1. health and auth
     health: () => get<T.Health>("/api/health"),
-    authState: () => get<{ setupRequired: boolean }>("/api/auth/state"),
+    authState: () => get<T.AuthState>("/api/auth/state"),
     setup: (username: string, password: string, device?: string) => post<T.LoginResult>("/api/auth/setup", { username, password, device }),
+    /** username = the user name or the email */
     login: (username: string, password: string, device?: string) => post<T.LoginResult>("/api/auth/login", { username, password, device }),
+    register: (b: { email: string; password: string; inviteCode: string; device?: string }) => post<T.LoginResult>("/api/auth/register", b),
     logout: () => post<void>("/api/auth/logout"),
-    me: () => get<T.User>("/api/me"),
+    me: () => get<T.Me>("/api/me"),
+    /** personal library (docs/MULTIUSER.md): add store books or a whole series; 409 quota_exceeded */
+    addToLibrary: (b: { bookIds?: T.Id[]; seriesId?: T.Id }) => post<T.LibraryChange>("/api/me/library", b),
+    removeFromLibrary: (bookId: T.Id) => del<T.LibraryChange>(`/api/me/library/books/${bookId}`),
+    removeSeriesFromLibrary: (seriesId: T.Id) => del<T.LibraryChange>(`/api/me/library/series/${seriesId}`),
     changePassword: (old: string, next: string) => put<void>("/api/me/password", { old, new: next }),
     tokens: () => get<T.ApiToken[]>("/api/me/tokens"),
     createToken: (name: string) => post<{ token: string; info: T.ApiToken }>("/api/me/tokens", { name }),
@@ -97,9 +103,16 @@ export function createApi(opts: ClientOptions) {
     deleteToken: (id: T.Id) => del(`/api/me/tokens/${id}`),
     kosyncAccount: () => get<{ username: string | null }>("/api/me/kosync"),
     setKosyncAccount: (username: string, password: string) => put<void>("/api/me/kosync", { username, password }),
-    users: () => get<T.User[]>("/api/users"),
-    createUser: (username: string, password: string, role: T.User["role"]) => post<T.User>("/api/users", { username, password, role }),
-    deleteUser: (id: T.Id) => del(`/api/users/${id}`),
+    // admin console
+    adminUsers: () => get<T.AdminUser[]>("/api/admin/users"),
+    adminCreateUser: (b: T.AdminUserInput) => post<T.AdminUser>("/api/admin/users", b),
+    adminUpdateUser: (id: T.Id, b: T.AdminUserPatch) => patch<T.AdminUser>(`/api/admin/users/${id}`, b),
+    adminDeleteUser: (id: T.Id) => del(`/api/admin/users/${id}`),
+    adminStats: () => get<T.AdminStats>("/api/admin/stats"),
+    adminInvites: () => get<T.Invite[]>("/api/admin/invites"),
+    adminCreateInvites: (b: T.InviteInput) => post<T.Invite[]>("/api/admin/invites", b),
+    adminUpdateInvite: (id: T.Id, b: { disabled: boolean }) => patch<T.Invite>(`/api/admin/invites/${id}`, b),
+    adminDeleteInvite: (id: T.Id) => del(`/api/admin/invites/${id}`),
 
     // 2. libraries
     libraries: () => get<T.Library[]>("/api/libraries"),

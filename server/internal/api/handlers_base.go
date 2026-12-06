@@ -20,7 +20,8 @@ func (s *Server) authState(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"setupRequired": need})
+	// registration needs an invite code (docs/MULTIUSER.md)
+	writeJSON(w, 200, map[string]any{"setupRequired": need, "registration": "invite"})
 }
 
 type credentials struct {
@@ -76,12 +77,8 @@ func setTokenCookie(w http.ResponseWriter, r *http.Request, tok string) {
 	})
 }
 
-func (s *Server) me(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, 200, principal(r).User)
-}
-
 func (s *Server) events(w http.ResponseWriter, r *http.Request) {
-	s.Hub.ServeSSE(w, r, principal(r).User.ID)
+	s.Hub.ServeSSE(w, r, principal(r).User.ID, isAdmin(r))
 }
 
 func (s *Server) metadataProviders(w http.ResponseWriter, r *http.Request) {
@@ -113,7 +110,7 @@ func (s *Server) sourceGet(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) tasksList(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	list, err := s.Tasks.List(r.Context(), q.Get("state"), q.Get("kind"), 50)
+	list, err := s.Tasks.List(r.Context(), ownerFilter(r), q.Get("state"), q.Get("kind"), 50)
 	if err != nil {
 		writeError(w, r, err)
 		return

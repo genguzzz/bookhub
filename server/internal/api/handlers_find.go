@@ -39,6 +39,7 @@ type findResult struct {
 	Queries   []string         `json:"queries"`
 	Kind      model.Kind       `json:"kind"`
 	InLibrary *model.InLibrary `json:"inLibrary"`
+	InStore   *model.InStore   `json:"inStore"`
 	Authors   []findAuthor     `json:"authors"`
 	Groups    []findGroup      `json:"groups"`
 }
@@ -111,14 +112,16 @@ func (s *Server) sourceItemFind(r *http.Request) (any, error) {
 		return nil, model.Errorf(model.CodeBadRequest, "没有可以搜索的书名")
 	}
 
-	// already in the library: the item's own match (source link / MD5 / ISBN), else ISBN or title + author
+	// already on the server: the item's own match (source link / MD5 / ISBN), else ISBN or title + author; in the
+	// caller's library (inLibrary) or not (inStore)
 	items := []model.SourceItem{d.SourceItem}
 	s.fillInLibrary(r, items)
-	res.InLibrary = items[0].InLibrary
-	if res.InLibrary == nil {
-		res.InLibrary = s.Library.MatchItem(r.Context(), d.Kind, d.ISBN, append([]string{d.Title}, d.AltTitles...), d.Authors)
+	res.InLibrary, res.InStore = items[0].InLibrary, items[0].InStore
+	if res.InLibrary == nil && res.InStore == nil {
+		res.InLibrary, res.InStore = s.Library.SplitMatch(r.Context(), uid(r),
+			s.Library.MatchItem(r.Context(), d.Kind, d.ISBN, append([]string{d.Title}, d.AltTitles...), d.Authors))
 	}
-	persons := s.Library.PersonIDs(r.Context(), d.Authors)
+	persons := s.Library.PersonIDs(r.Context(), uid(r), d.Authors)
 	for _, a := range d.Authors {
 		fa := findAuthor{Name: a}
 		if id, ok := persons[a]; ok {

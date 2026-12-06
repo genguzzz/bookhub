@@ -625,11 +625,11 @@ function SettingField({ f, value, onChange, disabled }: { f: SourceSetting; valu
 // ---------- Users ----------
 function Users() {
   const me = useMe();
-  const users = useLoad(() => api.users(), []);
+  const users = useLoad(() => api.adminUsers(), []);
   const [f, setF] = useState({ name: "", password: "", role: "user" as "user" | "admin" });
   const add = async () => {
     if (!f.name.trim() || !f.password) throw new Error("请填写用户名和密码");
-    await api.createUser(f.name.trim(), f.password, f.role);
+    await api.adminCreateUser({ name: f.name.trim(), password: f.password, role: f.role });
     setF({ name: "", password: "", role: "user" });
     toast("已添加用户");
     users.reload();
@@ -654,7 +654,7 @@ function Users() {
                 kind="danger"
                 onClick={async () => {
                   if (!(await confirm({ title: `删除用户「${u.name}」？`, body: "这个用户的阅读进度、笔记和书单会一起删除。", ok: "删除" }))) return;
-                  await api.deleteUser(u.id);
+                  await api.adminDeleteUser(u.id);
                   toast("已删除用户");
                   users.reload();
                 }}

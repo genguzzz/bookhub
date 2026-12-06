@@ -1,6 +1,6 @@
 # Multiple users: personal libraries over one shared store
 
-Status: design (2026-12-06), being implemented. Owner's requirements: every user has a private personal library;
+Status: server implemented (2026-12-06); web and app clients being built. Owner's requirements: every user has a private personal library;
 files, metadata and the index are stored once on the server and shared; registration by email + password + a
 mandatory invite code; an admin console for users, usage statistics and invite codes; a per-user book quota
 (default 200, admins unlimited).
@@ -115,3 +115,24 @@ App (Expo)
 - `scripts/api-smoke.py`: register with an invite, empty library, add store book, quota error, admin endpoints.
 - `scripts/e2e/web.py` / `app.py`: register → empty home → find a sample item already in the store → 加入书库 →
   it shows on home; admin console pages render and create invites.
+
+## 6. Server implementation notes (where the code differs from or adds to the text above)
+
+- Migration 0007 gives existing non-admins the built-in default 200 (SQL cannot read `BOOKHUB_DEFAULT_QUOTA`).
+- Added beyond §2: `user_activity(user_id, day)` (daily active users for `daily[].activeUsers`, written with
+  `last_seen_at`), `ingest_item.user_id` (whose pending file it is), indexes `book_cover`, `task_user`.
+- Store routes are admin-only: `DELETE /api/books/{id}` (trash or files), `GET /api/trash`, `POST /api/trash/{id}/restore`
+  (restore adds the book to every admin's library). Editing a book or series (metadata, cover, relations) stays open to
+  users who have it and changes the shared store.
+- Tasks and ingest items belong to the user who started them (admins see all); events follow the same audience.
+- `Library.bookCount` / `seriesCount` count the caller's books; the home shelf "recently added" is ordered by when a
+  book joined the caller's library (`user_book.added_at`); `/api/books` and `/api/works` `sort=added` keep the store time.
+- A download is matched against the store by source link when submitted (instant task); the MD5 / ISBN of the item's
+  detail are checked when the task starts, before any byte is downloaded (the task then ends with the same single step).
+  Comic chapters on the server join at once and only the rest is downloaded. Uploads and ingest approvals check the
+  quota too.
+- Index items (Douban, Bangumi …) get the title/author match on the item page and in find results, not in search lists.
+- Passwords: 8 characters for registration (as specified); admin-created users and password resets keep the existing
+  6-character minimum. Login and OPDS Basic auth accept the email as the user name.
+- Admins see every cover (`/api/covers/{id}`), so the trash and admin pages can show them.
+- KOReader sync stores progress per user by document hash and has no book lookups: nothing to filter there.

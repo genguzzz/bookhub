@@ -253,8 +253,8 @@ func (m *Manager) peopleDir() string { return m.cfg.Path("covers", "people") }
 
 // PersonProfile returns the profile, looking it up first when it never was (or is stale). A lookup failure is
 // logged and the page shows what the library has.
-func (m *Manager) PersonProfile(ctx context.Context, id int64) (*PersonProfile, error) {
-	p, err := m.Person(ctx, id)
+func (m *Manager) PersonProfile(ctx context.Context, userID, id int64) (*PersonProfile, error) {
+	p, err := m.Person(ctx, userID, id)
 	if err != nil {
 		return nil, err
 	}
@@ -340,10 +340,10 @@ type GenreCount struct {
 	BookCount int    `json:"bookCount"`
 }
 
-// Genres lists the genres that have books (of a kind, "" = all), in the genre list's order.
-func (m *Manager) Genres(ctx context.Context, kind string) ([]GenreCount, error) {
-	q := `SELECT g.genre, COUNT(DISTINCT b.id) FROM book_genre g JOIN book b ON b.id = g.book_id WHERE b.deleted_at IS NULL`
-	args := []any{}
+// Genres lists the genres that have books in the user's library (of a kind, "" = all), in the genre list's order.
+func (m *Manager) Genres(ctx context.Context, userID int64, kind string) ([]GenreCount, error) {
+	q := `SELECT g.genre, COUNT(DISTINCT b.id) FROM book_genre g JOIN book b ON b.id = g.book_id WHERE b.deleted_at IS NULL AND ` + member
+	args := []any{userID}
 	if kind != "" {
 		q += ` AND b.kind = ?`
 		args = append(args, kind)

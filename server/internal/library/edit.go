@@ -227,7 +227,7 @@ func (m *Manager) publishBook(ctx context.Context, id int64, change string) {
 	if sid.Valid {
 		series = append(series, sid.Int64)
 	}
-	m.hub.Publish(0, model.Event{Type: "library.changed", Data: map[string]any{"libraryId": lib, "bookIds": []int64{id}, "seriesIds": series, "change": change}})
+	m.publishChanged(ctx, lib, []int64{id}, series, change)
 }
 
 // DeleteBook moves a book to the trash, or (files=true) deletes it and its files from disk.
@@ -304,7 +304,7 @@ func (m *Manager) Trash(ctx context.Context, userID int64, offset, limit int) (*
 		del[id] = d
 	}
 	rows.Close()
-	sums, err := m.Summaries(ctx, userID, ids)
+	sums, err := m.Summaries(ctx, 0, ids) // admin route: the whole store
 	if err != nil {
 		return nil, err
 	}
@@ -324,8 +324,9 @@ func (m *Manager) Restore(ctx context.Context, userID, id int64) (*model.BookSum
 		return nil, model.Errorf(model.CodeNotFound, "回收站里没有这本书")
 	}
 	m.Index(ctx, id)
+	m.grant(ctx, m.admins(ctx), []int64{id}) // users who had it before still have it
 	m.publishBook(ctx, id, "added")
-	s, err := m.Summaries(ctx, userID, []int64{id})
+	s, err := m.Summaries(ctx, 0, []int64{id})
 	if err != nil || len(s) == 0 {
 		return nil, err
 	}
@@ -540,7 +541,7 @@ func (m *Manager) UpdateSeries(ctx context.Context, userID, id int64, p SeriesPa
 	for _, b := range ids {
 		m.Index(ctx, b)
 	}
-	m.hub.Publish(0, model.Event{Type: "library.changed", Data: map[string]any{"libraryId": libID, "bookIds": ids, "seriesIds": []int64{id}, "change": "updated"}})
+	m.publishChanged(ctx, libID, ids, []int64{id}, "updated")
 	return m.Series(ctx, userID, id)
 }
 
@@ -726,7 +727,7 @@ func (m *Manager) runRefresh(ctx context.Context, h *tasks.Handle, raw json.RawM
 		cands = append(cands, c)
 		known[f.Path] = &knownFile{id: f.ID, bookID: f.BookID, path: f.Path, size: f.Size, mtime: f.Mtime, pmd5: f.PartialMD5, status: f.Status}
 	}
-	res, err := m.reconcile(ctx, l, st, func(p string) bool { return present[p] }, cands, known, true, nil, h)
+	res, err := m.reconcile(ctx, l, st, func(p string) bool { return present[p] }, cands, known, true, nil, 0, h)
 	lock.Unlock()
 	if err != nil {
 		return err
@@ -803,41 +804,6 @@ func (m *Manager) runUpdateCheck(ctx context.Context, h *tasks.Handle, raw json.
 	}
 	h.Message(strings.Join(msgs, "；"))
 	return nil
-}
-
-// ChapterBook returns the book holding a downloaded chapter (0 = not downloaded).
-func (m *Manager) ChapterBook(ctx context.Context, sourceID, itemID, chapterID string) int64 {
-	var id int64
-	m.db.QueryRowContext(ctx, `SELECT sl.entity_id FROM source_link sl JOIN book b ON b.id = sl.entity_id AND b.deleted_at IS NULL
-		WHERE sl.entity = 'book' AND sl.source_id = ? AND sl.item_id = ? AND sl.chapter_id = ? LIMIT 1`, sourceID, itemID, chapterID).Scan(&id)
-	return id
-}
-
-// InLibrary matches a source item against the library: source link, then MD5, then ISBN.
-func (m *Manager) InLibrary(ctx context.Context, it *model.SourceItem) *model.InLibrary {
-	var bid, sid int64
-	m.db.QueryRowContext(ctx, `SELECT sl.entity_id FROM source_link sl JOIN book b ON b.id = sl.entity_id AND b.deleted_at IS NULL
-		WHERE sl.entity = 'book' AND sl.source_id = ? AND sl.item_id = ? AND sl.chapter_id = '' LIMIT 1`, it.SourceID, it.ID).Scan(&bid)
-	m.db.QueryRowContext(ctx, `SELECT entity_id FROM source_link WHERE entity = 'series' AND source_id = ? AND item_id = ? LIMIT 1`, it.SourceID, it.ID).Scan(&sid)
-	if bid == 0 && it.MD5 != "" {
-		m.db.QueryRowContext(ctx, `SELECT f.book_id FROM book_file f JOIN book b ON b.id = f.book_id WHERE f.md5 = ? AND b.deleted_at IS NULL LIMIT 1`, strings.ToLower(it.MD5)).Scan(&bid)
-	}
-	if bid == 0 && it.ISBN != "" {
-		if isbn := formats.CleanISBN(it.ISBN); isbn != "" {
-			m.db.QueryRowContext(ctx, `SELECT id FROM book WHERE isbn = ? AND deleted_at IS NULL LIMIT 1`, isbn).Scan(&bid)
-		}
-	}
-	if bid == 0 && sid == 0 {
-		return nil
-	}
-	out := &model.InLibrary{}
-	if bid > 0 {
-		out.BookID = &bid
-	}
-	if sid > 0 {
-		out.SeriesID = &sid
-	}
-	return out
 }
 
 func coverRefOf(c *covers.Cover) *model.CoverRef {

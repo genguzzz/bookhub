@@ -117,7 +117,7 @@ func run(cfg *config.Config) error {
 	meta := metadata.NewRegistry(cfg, database)
 	tm := tasks.NewManager(cfg, database, hub, src)
 	lib := library.NewManager(cfg, database, hub, tm, meta, covers.New(cfg.Path("covers"), database), src)
-	authSvc := auth.New(database)
+	authSvc := auth.New(database, cfg.DefaultQuota)
 
 	srv := &api.Server{
 		Version: version, StartedAt: time.Now(), Cfg: cfg, DB: database,

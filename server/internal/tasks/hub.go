@@ -22,14 +22,46 @@ type Hub struct {
 }
 
 type stored struct {
-	id     int64
-	userID int64 // 0 = everyone
-	data   []byte
+	id   int64
+	aud  Audience
+	data []byte
 }
 
 type sub struct {
 	userID int64
+	admin  bool
 	ch     chan stored
+}
+
+// Audience says who receives an event (docs/MULTIUSER.md §1 Privacy: events naming books go only to users who have
+// them). The zero value is everyone.
+type Audience struct {
+	Users  []int64 // these users ...
+	Admins bool    // ... and every admin
+	only   bool    // set by the constructors: an empty Users then means nobody but (maybe) the admins
+}
+
+// Everyone is the audience of events that name nothing private (library.scan, source.status).
+func Everyone() Audience { return Audience{} }
+
+// To is the audience of users (and, with admins, every admin).
+func To(admins bool, users ...int64) Audience {
+	return Audience{Users: users, Admins: admins, only: true}
+}
+
+func (a Audience) includes(userID int64, admin bool) bool {
+	if !a.only {
+		return true
+	}
+	if a.Admins && admin {
+		return true
+	}
+	for _, u := range a.Users {
+		if u == userID {
+			return true
+		}
+	}
+	return false
 }
 
 const ringSize = 500
@@ -41,6 +73,15 @@ func NewHub(version string) *Hub {
 // Publish sends an event to every subscriber. userID > 0 limits it to that user's streams
 // (progress.updated).
 func (h *Hub) Publish(userID int64, ev model.Event) {
+	if userID > 0 {
+		h.PublishTo(To(false, userID), ev)
+		return
+	}
+	h.PublishTo(Everyone(), ev)
+}
+
+// PublishTo sends an event to the subscribers in aud.
+func (h *Hub) PublishTo(aud Audience, ev model.Event) {
 	obj := map[string]any{"type": ev.Type}
 	for k, v := range ev.Data {
 		obj[k] = v
@@ -52,13 +93,13 @@ func (h *Hub) Publish(userID int64, ev model.Event) {
 	}
 	h.mu.Lock()
 	h.seq++
-	s := stored{id: h.seq, userID: userID, data: data}
+	s := stored{id: h.seq, aud: aud, data: data}
 	h.ring = append(h.ring, s)
 	if len(h.ring) > ringSize {
 		h.ring = h.ring[len(h.ring)-ringSize:]
 	}
 	for sb := range h.subs {
-		if userID != 0 && sb.userID != userID {
+		if !aud.includes(sb.userID, sb.admin) {
 			continue
 		}
 		select {
@@ -74,7 +115,7 @@ func (h *Hub) Publish(userID int64, ev model.Event) {
 }
 
 // ServeSSE is GET /api/events for an authenticated user.
-func (h *Hub) ServeSSE(w http.ResponseWriter, r *http.Request, userID int64) {
+func (h *Hub) ServeSSE(w http.ResponseWriter, r *http.Request, userID int64, admin bool) {
 	fl, ok := w.(http.Flusher)
 	if !ok {
 		http.Error(w, "streaming unsupported", http.StatusInternalServerError)
@@ -90,7 +131,7 @@ func (h *Hub) ServeSSE(w http.ResponseWriter, r *http.Request, userID int64) {
 		last = r.URL.Query().Get("lastEventId")
 	}
 
-	sb := &sub{userID: userID, ch: make(chan stored, 256)}
+	sb := &sub{userID: userID, admin: admin, ch: make(chan stored, 256)}
 	h.mu.Lock()
 	var replay []stored
 	resync := false
@@ -100,7 +141,7 @@ func (h *Hub) ServeSSE(w http.ResponseWriter, r *http.Request, userID int64) {
 				resync = true
 			}
 			for _, s := range h.ring {
-				if s.id > id && (s.userID == 0 || s.userID == userID) {
+				if s.id > id && s.aud.includes(userID, admin) {
 					replay = append(replay, s)
 				}
 			}

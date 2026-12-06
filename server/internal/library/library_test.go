@@ -95,7 +95,7 @@ func (e *env) library(t *testing.T, kind model.Kind) *model.Library {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tasks, _ := e.tm.List(e.ctx, "recent", "scan", 1)
+	tasks, _ := e.tm.List(e.ctx, 0, "recent", "scan", 1)
 	e.wait(t, tasks[0].ID)
 	return l
 }
@@ -240,7 +240,7 @@ func TestIngestApproveDuplicate(t *testing.T) {
 	if _, err := e.m.UpdateIngest(e.ctx, id, IngestPatch{Title: &title}, map[string]json.RawMessage{"title": nil}); err != nil {
 		t.Fatal(err)
 	}
-	ids, err := e.m.Approve(e.ctx, id, &l.ID, nil)
+	ids, err := e.m.Approve(e.ctx, e.uid, id, &l.ID, nil)
 	if err != nil || len(ids) != 1 {
 		t.Fatalf("approve: %v %v", err, ids)
 	}
@@ -248,7 +248,7 @@ func TestIngestApproveDuplicate(t *testing.T) {
 	if b.Title != title || len(b.SourceLinks) != 1 || b.SourceLinks[0].ItemID != "abc" || !exists(filepath.Join(e.root, "陶渊明", "桃花源记（注释本）.epub")) {
 		t.Fatalf("imported: %+v", b)
 	}
-	in := e.m.InLibrary(e.ctx, &model.SourceItem{SourceID: "sample", ID: "abc"})
+	in := e.m.StoreMatch(e.ctx, &model.SourceItem{SourceID: "sample", ID: "abc"})
 	if in == nil || *in.BookID != ids[0] {
 		t.Fatalf("inLibrary: %+v", in)
 	}
@@ -356,7 +356,7 @@ func TestIngestDownloadUsesSourceTitle(t *testing.T) {
 		t.Fatalf("proposal: %+v", it)
 	}
 	l, _ := e.m.Libraries(e.ctx)
-	ids, err := e.m.Approve(e.ctx, id, &l[0].ID, nil)
+	ids, err := e.m.Approve(e.ctx, e.uid, id, &l[0].ID, nil)
 	if err != nil || len(ids) != 1 {
 		t.Fatalf("approve: %v %v", err, ids)
 	}

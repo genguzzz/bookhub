@@ -151,6 +151,9 @@ func (m *Manager) toCollection(ctx context.Context, userID int64, c *collRow) (*
 	if err != nil {
 		return nil, err
 	}
+	// items outside the user's library are hidden (a shared list shows each user their own books of it)
+	cond = member + " AND " + cond
+	args = append([]any{userID}, args...)
 	m.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM book b WHERE b.deleted_at IS NULL AND `+cond, args...).Scan(&out.BookCount)
 	order := "b.added_at DESC"
 	if manual {
@@ -314,7 +317,8 @@ func (m *Manager) AddToCollection(ctx context.Context, userID, id int64, bookIDs
 	m.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(position), 0) FROM collection_item WHERE collection_id = ?`, id).Scan(&pos)
 	for _, b := range bookIDs {
 		pos++
-		if _, err := m.db.ExecContext(ctx, `INSERT OR IGNORE INTO collection_item (collection_id, book_id, position) SELECT ?, id, ? FROM book WHERE id = ?`, id, pos, b); err != nil {
+		// only books of the user's library
+		if _, err := m.db.ExecContext(ctx, `INSERT OR IGNORE INTO collection_item (collection_id, book_id, position) SELECT ?, b.id, ? FROM book b WHERE b.id = ? AND `+member, id, pos, b, userID); err != nil {
 			return err
 		}
 	}

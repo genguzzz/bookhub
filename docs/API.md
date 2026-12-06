@@ -9,8 +9,11 @@ Anything not written here does not exist.
 
 - Base path `/api`. JSON bodies, `Content-Type: application/json; charset=utf-8`. Field names camelCase.
 - Auth: `Authorization: Bearer <token>` or the `bookhub_token` cookie. All endpoints need auth except
-  `GET /api/health`, `GET /api/auth/state`, `POST /api/auth/setup`, `POST /api/auth/login`.
+  `GET /api/health`, `GET /api/auth/state`, `POST /api/auth/setup`, `POST /api/auth/login`, `POST /api/auth/register`.
   🔒 = admin only.
+- Personal libraries (MULTIUSER.md): every list, search and detail route answers from the caller's own library
+  (`user_book`), admins included; book, series, person, file, page and cover routes answer 404 `not_found` for what is
+  outside it, as do progress, annotation and reader-settings routes of such a book. 🔒 routes see the whole store.
 - CORS: any origin may call with a bearer token (`Access-Control-Allow-Origin: *`, no credentials; preflights
   answered; `Content-Range`, `Content-Length`, `Accept-Ranges`, `ETag` exposed). The app's reader page is a `file://`
   page and reads book files from `/api/files/{id}/content` in byte ranges. Cookies never go cross-origin.
@@ -35,6 +38,10 @@ Anything not written here does not exist.
   | 403 | `forbidden` | not admin |
   | 404 | `not_found` | |
   | 409 | `conflict` | duplicate name/path, setup already done, task not retryable |
+  | 409 | `quota_exceeded` | adding would pass the user's book quota (「书库已满：最多 200 部作品，…」); checked before a download starts |
+  | 409 | `email_taken` | registration with an email that has an account |
+  | 400 | `invite_invalid` | unknown, disabled, expired or used-up invite code (the message says which) |
+  | 403 | `account_disabled` | login of a disabled account |
   | 413 | `too_large` | upload too big |
   | 422 | `unsupported_format` | file is not a supported format (message names the detected type) |
   | 424 | `source_error` | the online source failed (message from the source, action from the source) |
@@ -50,21 +57,30 @@ Anything not written here does not exist.
 
 `GET /api/health` → `{ "ok": true, "version": "0.1.0", "time": "…" }`
 
-`GET /api/auth/state` → `{ "setupRequired": boolean }`
+`GET /api/auth/state` → `{ "setupRequired": boolean, "registration": "invite" }` (registration always needs an invite code)
 
 `POST /api/auth/setup` (only when no user exists, else 409)
 `{ "username": "alice", "password": "…" }` → `LoginResult`
 
-`POST /api/auth/login` `{ "username", "password", "device": "iPhone 书库" }` → sets cookie, returns
+`POST /api/auth/login` `{ "username", "password", "device": "iPhone 书库" }` (`username` = the name or the email) → sets
+cookie, returns
 
 ```ts
 LoginResult = { token: string, user: User }
-User = { id: number, name: string, role: "admin" | "user", createdAt: string }
+User = { id: number, name: string, email: string | null, role: "admin" | "user", createdAt: string }
 ```
+A disabled account gets 403 `account_disabled`.
+
+`POST /api/auth/register` `{ email, password, inviteCode, device? }` → `LoginResult` (signed in, cookie set). The name is the
+part of the email before `@`, made unique with a number (`amy`, `amy2`). The quota is the invite's, else
+`BOOKHUB_DEFAULT_QUOTA`. Errors: 400 `bad_request` (email format, password shorter than 8 characters), 409 `email_taken`,
+400 `invite_invalid`. Invite codes are 10 characters without 0/O/1/I/L, shown `XXXXX-XXXXX`, compared case-insensitively
+without the dash.
 
 `POST /api/auth/logout` → 204 (revokes the calling token, clears cookie)
 
-`GET /api/me` → `User`
+`GET /api/me` → `Me = User & { quota: Quota }`, `Quota = { limit: number | null /* null = unlimited (admins) */, used: number }`
+— the quota counts works: a book without series is one, a series is one however many of its books the user has.
 `PUT /api/me/password` `{ "old": "…", "new": "…" }` → 204
 `GET /api/me/tokens` → `ApiToken[]`; `POST /api/me/tokens` `{ "name": "KOReader" }` → `{ token: string, info: ApiToken }`
 (the token value is shown once); `DELETE /api/me/tokens/{id}` → 204
@@ -76,8 +92,36 @@ ApiToken = { id: number, name: string, kind: "session" | "api", createdAt: strin
 `PUT /api/me/kosync` `{ "username": "…", "password": "…" }` → 204 (KOReader sync account; password stored as hash of its MD5)
 `GET /api/me/kosync` → `{ "username": string | null }`
 
-🔒 `GET /api/users` → `User[]`; 🔒 `POST /api/users` `{ username, password, role }` → `User`;
-🔒 `DELETE /api/users/{id}` → 204 (not yourself)
+Personal library:
+`POST /api/me/library` `{ bookIds?: number[], seriesId?: number }` (one of them; a series = all its books in the store)
+→ `{ added: number, quota: Quota }`; 409 `quota_exceeded`, 404 when none of the books exists. Adding books of a series the
+user already has adds no work and is allowed at the limit.
+`DELETE /api/me/library/books/{id}`, `DELETE /api/me/library/series/{id}` → `{ removed: number, quota: Quota }` (404 when
+not in the library). Only the membership goes: progress and annotations stay, adding the book back restores them.
+
+Admin console:
+
+```ts
+AdminUser = User & { disabled: boolean, quota: Quota, lastSeenAt: string | null,  // last request, 5-minute resolution
+  invite: { code: string, note: string | null } | null,
+  stats: { works, books, reading, finished, annotations, downloads: number } }      // downloads = finished download tasks
+Invite = { id, code /* XXXXX-XXXXX */, note: string | null, maxUses, uses, quota: number | null, expiresAt: string | null,
+  disabled, createdAt, status: "active" | "used" | "expired" | "disabled", users: { id, name, email, at }[] }
+AdminStats = { users, activeUsers7d, registrations7d, storeBooks, storeWorks, storeBytes, personalBooks, downloads7d,
+  daily: { date /* YYYY-MM-DD, UTC */, registrations, activeUsers, downloads }[] /* 30 days, oldest first */,
+  topBooks: { bookId, title, users }[] /* top 10 by personal libraries */ }
+```
+🔒 `GET /api/admin/users` → `AdminUser[]`
+🔒 `POST /api/admin/users` `{ name, email?, password, role, quota? }` → `AdminUser` (quota absent: the default for users;
+admins are unlimited)
+🔒 `PATCH /api/admin/users/{id}` `{ quota?: number | null, role?, disabled?, password? }` → `AdminUser` (`quota: null` =
+unlimited; making a user admin clears the quota, making an admin a user sets the default unless `quota` is sent; you cannot
+disable or demote yourself, and one active admin always stays; disabling signs the user out everywhere)
+🔒 `DELETE /api/admin/users/{id}` → 204 (not yourself, not the last admin; the store keeps the books)
+🔒 `GET /api/admin/stats` → `AdminStats`
+🔒 `POST /api/admin/invites` `{ count /* 1–100 */, maxUses = 1, expiresInDays?, quota?, note? }` → `Invite[]`
+🔒 `GET /api/admin/invites` → `Invite[]` newest first · 🔒 `PATCH /api/admin/invites/{id}` `{ disabled }` → `Invite` ·
+🔒 `DELETE /api/admin/invites/{id}` → 204 (unused only, else 409 `conflict`)
 
 ## 2. Libraries
 
@@ -95,7 +139,7 @@ Library = {
 
 `GET /api/formats` → `{ id, label, kind, extensions }[]`: the format registry (`server/internal/formats`), for
 clients' format filters and pickers (`id` is lower case, as in `BookFile.format`; `label` is what the UI shows).
-`GET /api/libraries` → `Library[]`
+`GET /api/libraries` → `Library[]` (`bookCount` / `seriesCount` count the caller's books)
 🔒 `POST /api/libraries` `{ name, kind, rootPath, storage?: "local" | "openlist", watch?: true, autoImport?: true, namingPattern?: string }` → `Library`
 (local: root must exist and lie under `BOOKHUB_LIBRARY_ROOTS` if set; openlist: `rootPath` is an absolute OpenList path such
 as `/115/书库/书籍`, created if missing, needs `OPENLIST_URL`, 400 `bad_request` with action `settings` otherwise; 409 if
@@ -162,8 +206,9 @@ SourceLink = { sourceId: string, sourceName: string, itemId: string, chapterId: 
 `PATCH /api/books/{id}` partial `{ title, subtitle, sortTitle, description, language, publisher, publishedDate,
 isbn, readingDirection, seriesId | seriesName, seriesIndex, authors: string[], people: {name, role}[], tags: string[],
 lockedFields: string[] }` → `Book`. Every field set here is added to `lockedFields` unless `lockedFields` is sent.
-`DELETE /api/books/{id}?files=true|false` → 204. `files=false` (default) moves the book to the trash only;
-`files=true` 🔒 also deletes its files from disk.
+🔒 `DELETE /api/books/{id}?files=true|false` → 204. `files=false` (default) moves the book to the trash only;
+`files=true` also deletes its files from disk. Either way it leaves every user's library; a user removes a book from
+their own library with `DELETE /api/me/library/books/{id}`.
 `PUT /api/books/{id}/cover` multipart `file` (image) or JSON `{ "url": "https://…" }`, query `source=upload|client`
 → `CoverRef`. `upload` replaces the cover and locks it; `client` (the reader's rendered PDF page) only fills a missing
 cover and otherwise returns the current one. `DELETE /api/books/{id}/cover` → 204 (back to the embedded cover).
@@ -291,8 +336,8 @@ Public, no auth (header `X-Share-Password` for a password share, or `?k=` with t
 
 ## 5. Trash
 
-`GET /api/trash` → `Paged<BookSummary & { deletedAt: string }>`
-`POST /api/trash/{bookId}/restore` → `BookSummary`
+🔒 `GET /api/trash` → `Paged<BookSummary & { deletedAt: string }>` (the whole store)
+🔒 `POST /api/trash/{bookId}/restore` → `BookSummary` (the book joins every admin's library again; users who had it keep it)
 🔒 `DELETE /api/trash` `{ bookIds?: number[] }` → 204 (purge from the DB; files of missing books are already gone,
 files of books trashed by the user are deleted from disk)
 
@@ -406,7 +451,9 @@ SourceItem = {
   size: number | null,            // largest/only variant
   latestChapter: string | null,   // comic
   tags: string[], url: string | null,
-  inLibrary: { bookId: number | null, seriesId: number | null } | null,  // matched by source link / md5 / isbn
+  inLibrary: { bookId: number | null, seriesId: number | null } | null,  // in MY library; matched by source link / md5 / isbn
+  inStore: { bookId?: number, seriesId?: number, title?: string } | null, // on the server but not in my library (only when
+                                  // inLibrary is null): the client offers 加入书库 (POST /api/me/library) instead of a download
   torrent?: TorrentInfo           // BitTorrent sources (prowlarr, prowlarr-comic) only
 }
 TorrentInfo = { seeders: number, leechers: number, indexer: string, files: number | null, publishedAt: string | null }
@@ -440,6 +487,9 @@ Chapter = { id: string, title: string, number: number | null, volume: number | n
 
 Source search is per source: clients call each enabled source of the chosen kind in parallel and show each
 source's own result or error. There is no aggregate endpoint.
+
+Item details of an index source (豆瓣读书, Bangumi …) and the find result (`GET /api/sources/{id}/items/{itemId}/find` →
+`FindResult`, `shared/api-types.ts`) also match by ISBN, then title + author, and carry `inLibrary` / `inStore` the same way.
 
 Venera scripts (comic sources run in the goja sandbox):
 🔒 `POST /api/sources/scripts` `{ url: string }` → `SourceInfo` (downloads, validates, registers as `venera:<key>`)
@@ -482,7 +532,12 @@ the copy with the newest `updatedAt` (an event can arrive after a read that alre
 // response 202
 Task
 ```
-`GET /api/tasks?state=active|recent&kind=&limit=50` → `Task[]` (active = queued+running; recent = last 7 days)
+`POST /api/downloads` of an item already on the server (source link, or the MD5 / ISBN of the item's detail) adds it to the
+caller's library instead: the task is `done` at once with the single step `{ key: "library", label: "已在服务器，已加入书库" }`
+and `result.bookIds`. Comic chapters on the server join at once, only the others are downloaded. The quota is checked
+before anything starts (409 `quota_exceeded`); downloaded books join the downloader's library only.
+`GET /api/tasks?state=active|recent&kind=&limit=50` → `Task[]` (active = queued+running; recent = last 7 days). Users see and
+act on their own tasks (`/tasks/{id}` of another user's task → 404); admins see all.
 `GET /api/tasks/{id}` → `Task`
 `POST /api/tasks/{id}/cancel` → `Task`; `POST /api/tasks/{id}/retry` → `Task` (failed/canceled only, resumes)
 `DELETE /api/tasks/{id}` → 204 (finished tasks only; staging files of failed downloads are deleted, and the torrent of a
@@ -507,7 +562,9 @@ IngestItem = {
   message: string | null, createdAt: string
 }
 ```
-`GET /api/ingest?status=pending` → `IngestItem[]`
+`GET /api/ingest?status=pending` → `IngestItem[]` (a user's own uploads and downloads; admins: all, including the inbox).
+Items of other users answer 404. Approved items join the library of who uploaded or downloaded them (inbox items: every
+admin's); `upload` and `approve` check the quota first.
 `POST /api/ingest/upload` multipart `file` (repeatable), optional `libraryId` → `IngestItem[]` (CHANGED by server-core: a file
 that is not a supported format is returned as an item with `status: "failed"`, `format: "unknown"` and the reason in
 `message`, so one bad file does not fail the whole upload; reject it to delete it. Items whose target library has
@@ -541,6 +598,11 @@ and clients refetch what they show. Event union (`ServerEvent` in `shared/api-ty
 | `library.scan` | `{ libraryId: number, state: Library["state"], message: string \| null }` | scan start/end, watch errors |
 | `ingest.changed` | `{ pending: number, itemId: number \| null }` | queue changed |
 | `progress.updated` | `{ bookId: number, percentage: number, device: string, updatedAt: string }` | progress saved (only to the same user) |
+
+Audience (MULTIUSER.md privacy): `library.changed` goes to admins in full and to each other user with only the books (and
+series) in their library — or not at all; adding / removing a book of my library sends me `library.changed` added /
+removed. `task.*` go to the task's user and the admins; `ingest.changed` to the admins (whole queue) and the item's user
+(their own pending count).
 | `source.status` | `{ sourceId: string, status: SourceStatus }` | source state changed |
 
 ## 10. System (🔒)

@@ -26,7 +26,16 @@ var log = logx.Logger("tasks")
 // ingest_item and, when approved, imports it (returns the new/updated book ids).
 type Importer interface {
 	CreateIngestItem(ctx context.Context, in IngestInput) (itemID int64, err error)
-	Approve(ctx context.Context, itemID int64, libraryID *int64, addAsFormatOf *int64) (bookIDs []int64, err error)
+	// Approve imports an item; the new books join userID's personal library (0 = the system: every admin's).
+	Approve(ctx context.Context, userID, itemID int64, libraryID *int64, addAsFormatOf *int64) (bookIDs []int64, err error)
+	// StoreMatch returns the store book (or series) a source item stands for: source link, MD5, ISBN; nil when none.
+	StoreMatch(ctx context.Context, it *model.SourceItem) *model.InLibrary
+	// StoreChapter returns the store book of a downloaded comic chapter (0 = none).
+	StoreChapter(ctx context.Context, sourceID, itemID, chapterID string) int64
+	// AddToLibrary adds store books to a user's personal library within their quota (409 quota_exceeded).
+	AddToLibrary(ctx context.Context, userID int64, bookIDs []int64) (added int, err error)
+	// CheckRoom fails with quota_exceeded when a download of the item would add a work past the user's quota.
+	CheckRoom(ctx context.Context, userID int64, sourceID, itemID string) error
 	// DuplicateOf reports a book that already has the item's file (same MD5) or ISBN; such items are
 	// never imported automatically.
 	DuplicateOf(ctx context.Context, itemID int64) *model.BookRef
@@ -43,6 +52,7 @@ type Importer interface {
 // IngestInput describes a file that landed in staging.
 type IngestInput struct {
 	TaskID      *int64
+	UserID      int64  // who downloaded or uploaded it (0 = the inbox)
 	Origin      string // download | inbox | upload
 	StagingPath string
 	FormatID    string
@@ -161,9 +171,39 @@ func (m *Manager) Submit(ctx context.Context, kind model.TaskKind, title string,
 	if err != nil {
 		return nil, err
 	}
-	m.hub.Publish(0, model.Event{Type: "task.updated", Data: map[string]any{"task": t}})
+	m.publishTask(t)
 	m.launch(id)
 	return t, nil
+}
+
+// SubmitDone records a task that finished at once (a download whose item is already on the server: the membership
+// was added instead, docs/MULTIUSER.md §3), so it shows in the task list like any other.
+func (m *Manager) SubmitDone(ctx context.Context, kind model.TaskKind, title string, userID int64, source *model.SourceRef, steps []model.TaskStep, message string, result *model.TaskResult) (*model.Task, error) {
+	pl, _ := json.Marshal(taskPayload{Source: source, Data: json.RawMessage("null")})
+	st, _ := json.Marshal(steps)
+	res, _ := json.Marshal(result)
+	now := time.Now().UnixMilli()
+	var uid any
+	if userID > 0 {
+		uid = userID
+	}
+	r, err := m.db.ExecContext(ctx, `INSERT INTO task (kind, status, title, user_id, steps, message, payload, result, created_at, updated_at, finished_at)
+		VALUES (?, 'done', ?, ?, ?, ?, ?, ?, ?, ?, ?)`, string(kind), title, uid, string(st), message, string(pl), string(res), now, now, now)
+	if err != nil {
+		return nil, err
+	}
+	id, _ := r.LastInsertId()
+	t, err := m.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	m.publishTask(t)
+	return t, nil
+}
+
+// publishTask sends task.updated to the task's user and the admins (a task names books and source items).
+func (m *Manager) publishTask(t *model.Task) {
+	m.hub.PublishTo(To(true, t.UserID), model.Event{Type: "task.updated", Data: map[string]any{"task": t}})
 }
 
 // launch runs a queued task in its own goroutine (cancelable through Cancel).
@@ -263,7 +303,7 @@ func (m *Manager) finish(h *Handle, runErr error) {
 
 func strPtr(s string) *string { return &s }
 
-const taskCols = `id, kind, status, title, progress, steps, message, error, payload, result, created_at, updated_at, finished_at`
+const taskCols = `id, kind, status, title, progress, steps, message, error, payload, result, created_at, updated_at, finished_at, COALESCE(user_id, 0)`
 
 func scanTask(sc interface{ Scan(...any) error }) (*model.Task, json.RawMessage, error) {
 	var t model.Task
@@ -271,7 +311,7 @@ func scanTask(sc interface{ Scan(...any) error }) (*model.Task, json.RawMessage,
 	var steps, payload string
 	var created, updated int64
 	var finished sql.NullInt64
-	if err := sc.Scan(&t.ID, &t.Kind, &t.Status, &t.Title, &progress, &steps, &message, &errJSON, &payload, &result, &created, &updated, &finished); err != nil {
+	if err := sc.Scan(&t.ID, &t.Kind, &t.Status, &t.Title, &progress, &steps, &message, &errJSON, &payload, &result, &created, &updated, &finished, &t.UserID); err != nil {
 		return nil, nil, err
 	}
 	if progress.Valid {
@@ -315,13 +355,30 @@ func (m *Manager) Get(ctx context.Context, id int64) (*model.Task, error) {
 	return t, err
 }
 
-// List: state "active" (queued+running) or "recent" (last 7 days, default); kind "" = all.
-func (m *Manager) List(ctx context.Context, state, kind string, limit int) ([]model.Task, error) {
+// GetFor is Get for an API caller: a user sees their own tasks, an admin every task.
+func (m *Manager) GetFor(ctx context.Context, id, userID int64, admin bool) (*model.Task, error) {
+	t, err := m.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if !admin && t.UserID != userID {
+		return nil, model.Errorf(model.CodeNotFound, "没有这个任务")
+	}
+	return t, nil
+}
+
+// List: state "active" (queued+running) or "recent" (last 7 days, default); kind "" = all. userID > 0 limits it to
+// that user's tasks (non-admins).
+func (m *Manager) List(ctx context.Context, userID int64, state, kind string, limit int) ([]model.Task, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
 	q := `SELECT ` + taskCols + ` FROM task WHERE 1=1`
 	var args []any
+	if userID > 0 {
+		q += ` AND user_id = ?`
+		args = append(args, userID)
+	}
 	switch state {
 	case "active":
 		q += ` AND status IN ('queued','running')`
@@ -404,7 +461,7 @@ func (m *Manager) Retry(ctx context.Context, id int64) (*model.Task, error) {
 		return nil, err
 	}
 	log.Info("task retried", "task", id, "kind", t.Kind, "title", t.Title)
-	m.hub.Publish(0, model.Event{Type: "task.updated", Data: map[string]any{"task": t}})
+	m.publishTask(t)
 	m.launch(id)
 	return t, nil
 }
@@ -433,7 +490,7 @@ func (m *Manager) remove(ctx context.Context, t *model.Task) error {
 		m.dropTorrent(ctx, t.ID) // a failed or canceled magnet download leaves its torrent until the task goes
 		m.removeStaging(t.ID)
 	}
-	m.hub.Publish(0, model.Event{Type: "task.removed", Data: map[string]any{"taskId": t.ID}})
+	m.hub.PublishTo(To(true, t.UserID), model.Event{Type: "task.removed", Data: map[string]any{"taskId": t.ID}})
 	return nil
 }
 
@@ -450,8 +507,9 @@ func (m *Manager) removeStaging(id int64) {
 	}
 }
 
-func (m *Manager) ClearFinished(ctx context.Context) error {
-	rows, err := m.db.QueryContext(ctx, `SELECT `+taskCols+` FROM task WHERE status IN ('done','failed','canceled')`)
+// ClearFinished removes finished tasks: userID > 0 only that user's (non-admins), else all.
+func (m *Manager) ClearFinished(ctx context.Context, userID int64) error {
+	rows, err := m.db.QueryContext(ctx, `SELECT `+taskCols+` FROM task WHERE status IN ('done','failed','canceled') AND (? = 0 OR user_id = ?)`, userID, userID)
 	if err != nil {
 		return err
 	}
@@ -649,7 +707,7 @@ func (h *Handle) flush() {
 		string(t.Status), t.Title, progress, string(steps), message, errJSON, result, t.UpdatedAt.UnixMilli(), fin, t.ID); err != nil {
 		log.Error("task persist failed", "task", t.ID, "err", err)
 	}
-	h.m.hub.Publish(0, model.Event{Type: "task.updated", Data: map[string]any{"task": &t}})
+	h.m.publishTask(&t)
 }
 
 // Fail is a helper for runners: a user error with the retry action.

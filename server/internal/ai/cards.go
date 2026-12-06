@@ -193,6 +193,8 @@ func buildItem(ref string, it raw) (string, *Card) {
 		Image: str(it["coverUrl"]), Target: CardTarget{Kind: "item", SourceID: str(it["sourceId"]), ItemID: str(it["id"])}}
 	if il, ok := it["inLibrary"].(map[string]any); ok && il != nil {
 		c.Badge = &Badge{Text: "已在书库", Tone: "success"}
+	} else if st, ok := it["inStore"].(map[string]any); ok && st != nil {
+		c.Badge = &Badge{Text: "服务器已有", Tone: "primary"}
 	}
 	return "item:" + ref, c
 }

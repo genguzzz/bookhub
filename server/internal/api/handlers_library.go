@@ -77,7 +77,7 @@ func withID(name string, fn func(r *http.Request, id int64) (any, error)) http.H
 
 // ---- libraries ----
 
-func (s *Server) libraries(r *http.Request) (any, error) { return s.Library.Libraries(r.Context()) }
+func (s *Server) libraries(r *http.Request) (any, error) { return s.Library.LibrariesFor(r.Context(), uid(r)) }
 
 // formatList is GET /api/formats: the format registry (formats.Registry) for clients' pickers and filters.
 func (s *Server) formatList(r *http.Request) (any, error) {
@@ -99,7 +99,7 @@ func (s *Server) formatList(r *http.Request) (any, error) {
 }
 
 func (s *Server) libraryGet(r *http.Request, id int64) (any, error) {
-	return s.Library.Library(r.Context(), id)
+	return s.Library.LibraryFor(r.Context(), uid(r), id)
 }
 
 func (s *Server) libraryCreate(r *http.Request) (any, error) {
@@ -169,6 +169,9 @@ func (s *Server) bookGet(r *http.Request, id int64) (any, error) {
 }
 
 func (s *Server) bookPatch(r *http.Request, id int64) (any, error) {
+	if err := s.Library.RequireBook(r.Context(), uid(r), id); err != nil {
+		return nil, err
+	}
 	var p library.BookPatch
 	raw, err := decodeRaw(r, &p)
 	if err != nil {
@@ -177,12 +180,10 @@ func (s *Server) bookPatch(r *http.Request, id int64) (any, error) {
 	return s.Library.UpdateBook(r.Context(), uid(r), id, p, raw)
 }
 
+// bookDelete (admin): trash or delete a store book; it leaves every user's library. Users remove a book from their
+// own library with DELETE /api/me/library/books/{id}.
 func (s *Server) bookDelete(r *http.Request, id int64) (any, error) {
-	files := r.URL.Query().Get("files") == "true"
-	if files && principal(r).User.Role != "admin" {
-		return nil, model.Errorf(model.CodeForbidden, "删除文件需要管理员权限")
-	}
-	return nil, s.Library.DeleteBook(r.Context(), id, files)
+	return nil, s.Library.DeleteBook(r.Context(), id, r.URL.Query().Get("files") == "true")
 }
 
 func (s *Server) bookCoverPut(r *http.Request, id int64) (any, error) {
@@ -192,6 +193,9 @@ func (s *Server) bookCoverPut(r *http.Request, id int64) (any, error) {
 	}
 	if source != "upload" && source != "client" {
 		return nil, model.Errorf(model.CodeBadRequest, "source 只能是 upload 或 client")
+	}
+	if err := s.Library.RequireBook(r.Context(), uid(r), id); err != nil {
+		return nil, err
 	}
 	ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if ct == "application/json" {
@@ -217,6 +221,9 @@ func (s *Server) bookCoverPut(r *http.Request, id int64) (any, error) {
 }
 
 func (s *Server) bookCoverDelete(r *http.Request, id int64) (any, error) {
+	if err := s.Library.RequireBook(r.Context(), uid(r), id); err != nil {
+		return nil, err
+	}
 	return nil, s.Library.ResetCover(r.Context(), id)
 }
 
@@ -225,6 +232,12 @@ func (s *Server) coverGet(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, r, err)
 		return
+	}
+	if !isAdmin(r) { // admins see every cover (the trash, the admin console)
+		if err := s.Library.RequireCover(r.Context(), uid(r), id); err != nil {
+			writeError(w, r, err)
+			return
+		}
 	}
 	p, mt, err := s.Library.Covers().File(r.Context(), id, qInt(r, "w", 0))
 	if err != nil {
@@ -244,6 +257,9 @@ func (s *Server) metadataSearch(r *http.Request, id int64) (any, error) {
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
+	if err := s.Library.RequireBook(r.Context(), uid(r), id); err != nil {
+		return nil, err
+	}
 	res, err := s.Library.MetadataSearch(r.Context(), id, in.Query, in.Providers)
 	if err != nil {
 		return nil, err
@@ -260,10 +276,16 @@ func (s *Server) metadataApply(r *http.Request, id int64) (any, error) {
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
+	if err := s.Library.RequireBook(r.Context(), uid(r), id); err != nil {
+		return nil, err
+	}
 	return s.Library.MetadataApply(r.Context(), uid(r), id, in.Provider, in.CandidateID, in.Fields)
 }
 
 func (s *Server) bookRefresh(r *http.Request, id int64) (any, error) {
+	if err := s.Library.RequireBook(r.Context(), uid(r), id); err != nil {
+		return nil, err
+	}
 	return s.Library.Refresh(r.Context(), uid(r), id)
 }
 
@@ -287,6 +309,11 @@ func (s *Server) seriesRelationPut(r *http.Request, id int64) (any, error) {
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
+	for _, sid := range []int64{id, in.RelatedID} {
+		if err := s.Library.RequireSeries(r.Context(), uid(r), sid); err != nil {
+			return nil, err
+		}
+	}
 	return s.Library.SetSeriesRelation(r.Context(), uid(r), id, in.RelatedID, in.Kind)
 }
 
@@ -295,10 +322,16 @@ func (s *Server) seriesRelationDelete(r *http.Request, id int64) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := s.Library.RequireSeries(r.Context(), uid(r), id); err != nil {
+		return nil, err
+	}
 	return s.Library.DeleteSeriesRelation(r.Context(), uid(r), id, related)
 }
 
 func (s *Server) seriesPatch(r *http.Request, id int64) (any, error) {
+	if err := s.Library.RequireSeries(r.Context(), uid(r), id); err != nil {
+		return nil, err
+	}
 	var p library.SeriesPatch
 	raw, err := decodeRaw(r, &p)
 	if err != nil {
@@ -308,23 +341,30 @@ func (s *Server) seriesPatch(r *http.Request, id int64) (any, error) {
 }
 
 func (s *Server) seriesCheck(r *http.Request, id int64) (any, error) {
+	if err := s.Library.RequireSeries(r.Context(), uid(r), id); err != nil {
+		return nil, err
+	}
 	return s.Library.CheckUpdates(r.Context(), uid(r), id)
 }
 
 func (s *Server) persons(r *http.Request) (any, error) {
 	q := r.URL.Query()
-	return s.Library.Persons(r.Context(), q.Get("role"), q.Get("q"), qInt(r, "offset", 0), qInt(r, "limit", 50))
+	return s.Library.Persons(r.Context(), uid(r), q.Get("role"), q.Get("q"), qInt(r, "offset", 0), qInt(r, "limit", 50))
 }
 
 // personGet: the library's view of a person plus the Wikidata / Wikipedia profile (looked up on the first visit).
 func (s *Server) personGet(r *http.Request, id int64) (any, error) {
-	return s.Library.PersonProfile(r.Context(), id)
+	return s.Library.PersonProfile(r.Context(), uid(r), id)
 }
 
 func (s *Server) personPhoto(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil {
 		writeError(w, r, model.Errorf(model.CodeBadRequest, "无效的编号"))
+		return
+	}
+	if err := s.Library.RequirePerson(r.Context(), uid(r), id); err != nil {
+		writeError(w, r, err)
 		return
 	}
 	p := s.Library.PersonPhotoPath(r.Context(), id)
@@ -336,9 +376,11 @@ func (s *Server) personPhoto(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, p)
 }
 
-func (s *Server) tags(r *http.Request) (any, error) { return s.Library.Tags(r.Context()) }
+func (s *Server) tags(r *http.Request) (any, error) { return s.Library.Tags(r.Context(), uid(r)) }
 
-func (s *Server) genres(r *http.Request) (any, error) { return s.Library.Genres(r.Context(), r.URL.Query().Get("kind")) }
+func (s *Server) genres(r *http.Request) (any, error) {
+	return s.Library.Genres(r.Context(), uid(r), r.URL.Query().Get("kind"))
+}
 
 // ---- collections, trash ----
 
@@ -419,6 +461,10 @@ func (s *Server) fileContent(download bool) http.HandlerFunc {
 			writeError(w, r, err)
 			return
 		}
+		if err := s.Library.RequireFile(r.Context(), uid(r), id); err != nil {
+			writeError(w, r, err)
+			return
+		}
 		f, p, mt, err := s.Library.ContentPath(r.Context(), id)
 		if err != nil {
 			writeError(w, r, err)
@@ -429,10 +475,16 @@ func (s *Server) fileContent(download bool) http.HandlerFunc {
 }
 
 func (s *Server) fileLink(r *http.Request, id int64) (any, error) {
+	if err := s.Library.RequireFile(r.Context(), uid(r), id); err != nil {
+		return nil, err
+	}
 	return s.Library.Link(r.Context(), id)
 }
 
 func (s *Server) filePages(r *http.Request, id int64) (any, error) {
+	if err := s.Library.RequireFile(r.Context(), uid(r), id); err != nil {
+		return nil, err
+	}
 	return s.Library.Pages(r.Context(), id)
 }
 
@@ -445,6 +497,10 @@ func (s *Server) filePage(w http.ResponseWriter, r *http.Request) {
 	idx, err := strconv.Atoi(chi.URLParam(r, "index"))
 	if err != nil {
 		writeError(w, r, model.Errorf(model.CodeBadRequest, "页码无效"))
+		return
+	}
+	if err := s.Library.RequireFile(r.Context(), uid(r), id); err != nil {
+		writeError(w, r, err)
 		return
 	}
 	data, mt, err := s.Library.Page(r.Context(), id, idx, qInt(r, "w", 0))

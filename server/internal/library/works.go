@@ -22,6 +22,7 @@ func (m *Manager) Works(ctx context.Context, userID int64, q WorkQuery) (*model.
 	offset, limit := pageArgs(q.Offset, q.Limit)
 	w := &where{}
 	w.add("b.deleted_at IS NULL")
+	w.add(member, userID)
 	if q.Library != "" {
 		w.add("b.library_id = ?", q.Library)
 	}

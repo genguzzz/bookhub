@@ -200,6 +200,7 @@ export function SourceItemPage() {
       {!d && !item.error ? <HeroSkeleton back={false} actions={2} /> : null}
       {d ? (
         <div className={item.fresh ? "enter-fade" : undefined}>
+          {d.coverUrl ? <div className="hero-bg" style={{ backgroundImage: `url("${d.coverUrl.startsWith("/") ? api.url(d.coverUrl) : d.coverUrl}")`, backgroundSize: "cover", backgroundPosition: "center" }} /> : null}
           <div className="hero" style={{ marginTop: 12 }}>
             <SourceCover item={d} w={320} />
             <div style={{ minWidth: 0 }}>

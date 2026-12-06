@@ -18,6 +18,7 @@ export function applyTheme(pref: ThemePref = getThemePref()) {
   // index.html set these before the first paint; keep them in step (the canvas behind the page, form controls)
   r.style.colorScheme = dark ? "dark" : "light";
   r.style.backgroundColor = dark ? "#000000" : "#ffffff";
+  setThemeColor(dark ? "#000000" : "#ffffff");
   subs.forEach((f) => f());
 }
 
@@ -37,3 +38,10 @@ export function onThemeChange(f: () => void) {
 }
 
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyTheme());
+
+/** The page's one theme-color (index.html), which tints Safari's bars and the status bar area: the app colour, or
+ * the book's page colour while reading (pages/Reader.tsx). Updated in place: Safari keeps the last colour of a
+ * removed theme-color, which left the reader's colour above the home page. */
+export function setThemeColor(color: string) {
+  document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = color;
+}

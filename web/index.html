@@ -4,6 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
+    <!-- the one theme-color: set before the first paint by the script below, then kept on the app colour by
+         theme/theme.ts; the reader page sets the book colour -->
+    <meta name="theme-color" content="#ffffff" />
     <script>
       // The theme before the first paint (src/theme/theme.ts takes over): without it the page first shows the
       // browser's own light/dark and then switches.
@@ -15,6 +18,7 @@
           r.dataset.theme = dark ? "dark" : "light";
           r.style.colorScheme = dark ? "dark" : "light";
           r.style.backgroundColor = dark ? "#000000" : "#ffffff";
+          document.querySelector('meta[name="theme-color"]').content = dark ? "#000000" : "#ffffff";
         } catch (e) {}
       })();
     </script>
@@ -23,6 +27,14 @@
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-title" content="书库" />
+    <!-- Home-screen app (iOS reads these when the icon is added): the manifest makes the whole site the app (scope "/",
+         start at the home page; without it iOS scoped the app to the folder of the page it was added from, and links
+         out of it opened in a browser sheet). Edge to edge under a translucent status bar: pages pad by
+         env(safe-area-inset-top), the reader and its page curl fill the screen. -->
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   </head>
   <body>
     <div id="root"></div>

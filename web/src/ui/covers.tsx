@@ -25,7 +25,13 @@ export function Cover({ cover, title, sub, w = 320, progress, finished, shared, 
   className?: string;
 }) {
   const src = cover ? api.coverUrl(cover, w) : "";
+  // A large cover (the book page) opens over the smaller one the card already showed: that copy is drawn at once
+  // and the large one fades in over it. Without it the page (and the cover morph into it) showed only the placeholder
+  // colour, often pale, until the large image loaded: a light flash on opening a book.
+  const small = cover && w > 320 ? api.coverUrl(cover, 320) : "";
+  const under = small && shown.has(small) ? small : "";
   const [ready, setReady] = useState(() => shown.has(src));
+  const [needUnder] = useState(() => !shown.has(src)); // kept under while the large one fades in
   const [failed, setFailed] = useState(false);
   const h = hue(title);
   const bg = cover?.color ?? `linear-gradient(160deg, hsl(${h} 38% 46%), hsl(${(h + 40) % 360} 42% 30%))`;
@@ -35,6 +41,7 @@ export function Cover({ cover, title, sub, w = 320, progress, finished, shared, 
       className={`cover${className ? ` ${className}` : ""}`}
       style={{ background: bg, viewTransitionName: shared ?? undefined } as React.CSSProperties}
     >
+      {showImg && under && needUnder ? <img src={under} alt="" className="ready under" /> : null}
       {showImg ? (
         <img
           src={src}

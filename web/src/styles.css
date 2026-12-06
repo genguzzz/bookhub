@@ -25,8 +25,11 @@ svg.i.lg { width: 26px; height: 26px; }
 .badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--primary); color: var(--on-primary); font-size: 12px; font-weight: 600; display: inline-grid; place-items: center; font-variant-numeric: tabular-nums; animation: pop 260ms var(--spring); }
 @keyframes pop { from { transform: scale(0.4); opacity: 0; } to { transform: none; opacity: 1; } }
 .main { min-width: 0; display: flex; flex-direction: column; }
-.topbar { position: sticky; top: 0; z-index: 20; height: var(--header); display: flex; align-items: center; gap: 12px; padding: 0 28px; background: var(--glass); -webkit-backdrop-filter: saturate(1.5) blur(16px); backdrop-filter: saturate(1.5) blur(16px); border-bottom: 1px solid transparent; transition: border-color 200ms; }
+.topbar { position: sticky; top: 0; z-index: 20; height: calc(var(--header) + var(--safe-top)); display: flex; align-items: center; gap: 12px; padding: var(--safe-top) 28px 0; background: var(--glass); -webkit-backdrop-filter: saturate(1.5) blur(16px); backdrop-filter: saturate(1.5) blur(16px); border-bottom: 1px solid transparent; transition: border-color 200ms; }
 .topbar.scrolled { border-bottom-color: var(--border); }
+/* detail pages (layout/Shell.tsx IMMERSIVE): the cover background (.hero-bg, drawn from the top of the window) shows
+   behind the status bar and the top bar until the page scrolls; scrolled, the bar is solid again */
+.main.immersive .topbar:not(.scrolled) { background: transparent !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .gsearch { flex: 1; max-width: 520px; position: relative; margin-right: auto; }
 .gsearch input { width: 100%; height: 38px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); padding: 0 14px 0 38px; outline: none; transition: border-color 160ms, box-shadow 160ms; }
 .gsearch input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px var(--primary-soft); }
@@ -40,9 +43,11 @@ svg.i.lg { width: 26px; height: 26px; }
 @media (max-width: 820px) {
   .shell { grid-template-columns: 1fr; }
   .sidebar { display: none; }
-  .topbar { padding: 0 14px; }
+  /* opaque on phones: iOS Safari colours the status bar strip from the element pinned at the top, and skips a
+     translucent one, so the reader's colour stayed above the page after leaving a book */
+  .topbar { padding: var(--safe-top) 14px 0; background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .page { padding: 4px 14px calc(84px + var(--safe-bottom)); }
-  .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 6px 4px calc(6px + var(--safe-bottom)); background: var(--glass); -webkit-backdrop-filter: saturate(1.5) blur(16px); backdrop-filter: saturate(1.5) blur(16px); border-top: 1px solid var(--border); }
+  .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); align-items: start; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; height: var(--tabbar-h); padding: 6px 4px var(--safe-bottom); background: var(--glass); -webkit-backdrop-filter: saturate(1.5) blur(16px); backdrop-filter: saturate(1.5) blur(16px); border-top: 1px solid var(--border); }
   .tabbar a { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--text-faint); padding: 4px 0; position: relative; transition: color 160ms, transform 120ms var(--ease); }
   .tabbar a:active { transform: scale(0.92); }
   .tabbar a.active { color: var(--primary); }
@@ -110,6 +115,8 @@ a.chip:hover, button.chip:hover { background: var(--primary-soft); color: var(--
 .cover { position: relative; aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden; background: var(--card-muted); box-shadow: var(--cover-shadow); }
 .cover img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity 260ms var(--ease); }
 .cover img.ready { opacity: 1; }
+.cover img.under { position: absolute; inset: 0; }
+.cover img.under + img { position: relative; }
 /* generated cover: the text scales with the cover's own width (container units), so a 44 px list cover and a
    200 px grid cover both fit the title; long words wrap instead of being cut */
 .cover .ph-cover { position: absolute; inset: 0; container-type: inline-size; display: flex; flex-direction: column; justify-content: space-between; gap: 4%; padding: 12% 9%; color: rgba(255,255,255,.95); font-family: var(--serif); text-shadow: 0 1px 2px rgba(0,0,0,.25); }
@@ -180,7 +187,7 @@ a.chip:hover, button.chip:hover { background: var(--primary-soft); color: var(--
 .hero .actions { display: flex; gap: 10px; margin: 18px 0 4px; flex-wrap: wrap; }
 /* the backdrop stays inside the content box (a negative side inset widened the page by 28 px); the blur bleeds
    visually past it without adding scrollable width */
-.hero-bg { position: absolute; inset: -40px 0 auto; height: 300px; z-index: -1; opacity: .35; filter: blur(60px) saturate(1.4); pointer-events: none; }
+.hero-bg { position: absolute; inset: -40px 0 auto; height: calc(340px + var(--safe-top) + var(--header)); z-index: -1; opacity: .35; filter: blur(60px) saturate(1.4); pointer-events: none; }
 @media (max-width: 700px) {
   .hero { grid-template-columns: 1fr; gap: 18px; justify-items: center; text-align: center; }
   .hero .cover { width: 170px; }
@@ -322,7 +329,7 @@ a.chip:hover, button.chip:hover { background: var(--primary-soft); color: var(--
 
 /* ---------- settings ---------- */
 .settings { display: grid; grid-template-columns: 200px 1fr; gap: 28px; }
-.settings nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: calc(var(--header) + 8px); align-self: start; }
+.settings nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: calc(var(--header) + var(--safe-top) + 8px); align-self: start; }
 @media (max-width: 820px) {
   .settings { grid-template-columns: 1fr; gap: 10px; }
   .settings nav { position: static; flex-direction: row; overflow-x: auto; scrollbar-width: none; }
@@ -415,3 +422,15 @@ a.btn:active, a.ibtn:active, a.chip:active, [role="button"]:active, [role="check
 .chtile:hover { background: var(--hover); }
 .chtile b { font-size: 17px; font-variant-numeric: tabular-nums; }
 .chtile span { font-size: 12px; color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Home-screen app (manifest display standalone, translucent status bar): on pages shorter than the screen (the library
+   and settings tabs) iOS makes the window a status-bar height shorter than the screen, so anything pinned to the window's bottom
+   floated above the real bottom. 100lvh stays the full screen (the reader frame relies on it too): what sits at
+   the bottom or spans the screen is placed from the top with it. */
+@media (display-mode: standalone) {
+  .ai-panel { bottom: auto; height: 100lvh; }
+}
+@media (display-mode: standalone) and (max-width: 820px) {
+  .tabbar { bottom: auto; top: calc(100lvh - var(--tabbar-h)); }
+  .toasts { bottom: auto; top: calc(100lvh - var(--tabbar-h) - 28px); transform: translateY(-100%); }
+}

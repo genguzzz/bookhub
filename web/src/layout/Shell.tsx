@@ -1,5 +1,5 @@
 // App frame: sidebar (desktop) or tab bar (mobile), top bar with the global search, theme and account.
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate, useNavigationType, useSearchParams } from "react-router";
 import type { Library } from "@shared/api-types";
 import { api } from "@/api";
@@ -39,6 +39,9 @@ const THEME_NEXT: Record<ThemePref, ThemePref> = { system: "light", light: "dark
 const THEME_LABEL: Record<ThemePref, string> = { system: "跟随系统", light: "浅色", dark: "深色" };
 const THEME_ICON: Record<ThemePref, string> = { system: "auto", light: "sun", dark: "moon" };
 
+/** Pages whose header is a cover (book, series, online item): the top bar is transparent over it until scrolled. */
+const IMMERSIVE = /^\/(books|series)\/\d+$|^\/discover\/[^/]+\/[^/]+$/;
+
 export function Shell() {
   const me = useMe();
   const nav = useNavigate();
@@ -63,14 +66,18 @@ export function Shell() {
     window.addEventListener("scroll", save, { passive: true });
     return () => window.removeEventListener("scroll", save);
   }, [loc.key]);
-  useEffect(() => {
+  // Layout effect: the position is set in the same update that renders the page, so a view transition captures
+  // the page where it will stay (a scroll two frames later made the new page jump after the cover morph). A page
+  // still shorter than its saved position (data loading) gets one more try on the next frame.
+  useLayoutEffect(() => {
     if (loc.pathname !== "/search") setQ("");
     if (navType !== "POP") {
       window.scrollTo({ top: 0 });
       return;
     }
     const y = Number(sessionStorage.getItem(`scroll:${loc.key}`) ?? 0);
-    requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo({ top: y })));
+    window.scrollTo({ top: y });
+    if (Math.abs(window.scrollY - y) > 1) requestAnimationFrame(() => window.scrollTo({ top: y }));
   }, [loc.pathname, loc.key, navType]);
 
   const submit = (e: React.FormEvent) => {
@@ -115,7 +122,9 @@ export function Shell() {
         <div style={{ flex: 1 }} />
         {item("/settings", "settings", "设置")}
       </aside>
-      <div className="main">
+      {/* detail pages draw their cover colour from the very top of the window, behind the status bar and the
+          transparent top bar, until the page scrolls */}
+      <div className={`main${IMMERSIVE.test(loc.pathname) ? " immersive" : ""}`}>
         <header className={`topbar${scrolled ? " scrolled" : ""}`}>
           <form className="gsearch" onSubmit={submit} role="search">
             <Icon name="search" size="sm" />

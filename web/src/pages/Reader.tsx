@@ -8,7 +8,7 @@ import { READER_URL, takeReading } from "@/lib/readerUrl";
 import { api } from "@/api";
 import { useServerEvent, useBack } from "@/lib/hooks";
 import { markChapter } from "@/lib/readMarks";
-import { applyTheme, isDark, onThemeChange } from "@/theme/theme";
+import { applyTheme, isDark, onThemeChange, setThemeColor } from "@/theme/theme";
 import { ErrorState } from "@/ui/kit";
 import { toastError } from "@/ui/toast";
 
@@ -57,21 +57,13 @@ let painted: { bg: string; dark?: boolean } | null = null;
 function paintAround(bg: string | null, dark?: boolean) {
   painted = bg ? { bg, dark } : null;
   const r = document.documentElement;
-  let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"][data-reader]');
   if (!bg) {
-    meta?.remove();
     document.body.style.removeProperty("background-color");
     r.style.removeProperty("--reader-bg");
-    applyTheme();
+    applyTheme(); // the app's background, colour scheme and theme-color
     return;
   }
-  if (!meta) {
-    meta = document.createElement("meta");
-    meta.name = "theme-color";
-    meta.dataset.reader = "";
-    document.head.appendChild(meta);
-  }
-  meta.content = bg;
+  setThemeColor(bg);
   r.style.setProperty("--reader-bg", bg);
   r.style.backgroundColor = bg;
   document.body.style.backgroundColor = bg;

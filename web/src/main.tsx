@@ -8,6 +8,11 @@ import "./styles.css";
 
 applyTheme();
 prefetchReading(); // opening a book: its data is on the way before React mounts
+// Scroll positions are restored by the app (layout/Shell.tsx), per history entry. The browser's own restoration
+// scrolled the page being left as soon as Back was pressed, before the next page rendered, so the cover-morph
+// transition started from a page that had jumped.
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />

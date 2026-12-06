@@ -72,7 +72,7 @@ export function TileSkeleton({ width }: { width: number }) {
   );
 }
 
-/** SourceItemCard / 发现 SourceTile: cover (radius 8 when big), 7 gap, title (14/19), author (12/16). */
+/** SourceItemCard / Discover SourceTile: cover (radius 8 when big), 7 gap, title (14/19), author (12/16). */
 export function SourceTileSkeleton({ width }: { width: number }) {
   const big = width > 140;
   return (
@@ -84,7 +84,7 @@ export function SourceTileSkeleton({ width }: { width: number }) {
   );
 }
 
-/** Rows of tiles in a wrapping grid (首页 two-column sections, the gridColumns() grids of the lists). */
+/** Rows of tiles in a wrapping grid (Home two-column sections, the gridColumns() grids of the lists). */
 export function TileGridSkeleton({ tile, cols, rows = 2, gap, rowGap, source, style }: { tile: number; cols: number; rows?: number; gap: number; rowGap: number; source?: boolean; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[{ flexDirection: "row", flexWrap: "wrap", columnGap: gap, rowGap }, style]}>
@@ -99,7 +99,7 @@ export function ListGridSkeleton({ width, rows = 3 }: { width: number; rows?: nu
   return <TileGridSkeleton tile={tile} cols={cols} rows={rows} gap={gap} rowGap={18} style={{ paddingHorizontal: 18 }} />;
 }
 
-/** A horizontal shelf of tiles (发现 shelves, 作者 page). */
+/** A horizontal shelf of tiles (Discover shelves, author page). */
 export function ShelfSkeleton({ tile, count = 4, gap = 14, source }: { tile: number; count?: number; gap?: number; source?: boolean }) {
   return (
     <View style={{ flexDirection: "row", gap, overflow: "hidden" }}>
@@ -113,7 +113,7 @@ export function SectionTitleSkeleton({ width = 96, first }: { width?: number; fi
   return <Line size={22} lineHeight={28} width={width} style={{ marginTop: first ? 0 : 28, marginBottom: 12 }} />;
 }
 
-/** Two waterfall columns of SourceItemCards with uneven title lengths (source page, 发现 feed). */
+/** Two waterfall columns of SourceItemCards with uneven title lengths (source page, Discover feed). */
 export function MasonrySkeleton({ tile, gap = 16 }: { tile: number; gap?: number }) {
   const col = (offset: number) => (
     <View style={{ gap: 20 }}>
@@ -130,7 +130,7 @@ export function MasonrySkeleton({ tile, gap = 16 }: { tile: number; gap?: number
   return <View style={{ flexDirection: "row", gap, alignItems: "flex-start" }}>{col(0)}{col(1)}</View>;
 }
 
-/** ContinueCard (首页 继续阅读): card with a 62 cover, title, author, 已读 line and progress bar. */
+/** ContinueCard (Home "Continue reading"): card with a 62 cover, title, author, read-progress line and progress bar. */
 export function ContinueCardSkeleton({ width }: { width: number }) {
   return (
     <View style={{ width, flexDirection: "row", gap: 14, padding: 12, borderRadius: 14, backgroundColor: colors.card }}>
@@ -149,7 +149,7 @@ export function ContinueCardSkeleton({ width }: { width: number }) {
   );
 }
 
-/** 书单 cards on the 书库 tab: small cover, name, count. */
+/** Collection cards on the Library tab: small cover, name, count. */
 export function CollectionChipsSkeleton() {
   return (
     <View style={{ flexDirection: "row", gap: 10, paddingHorizontal: 18, paddingTop: 12, overflow: "hidden" }}>
@@ -189,7 +189,7 @@ export function CoverRowsSkeleton({ n = 4, ...p }: { n?: number } & Parameters<t
   return <View><Repeat n={n}>{(i) => <CoverRowSkeleton key={i} {...p} />}</Repeat></View>;
 }
 
-/** Series page chapter rows: 40 cover, title, 未读 line, chevron, divider. */
+/** Series page chapter rows: 40 cover, title, unread line, chevron, divider. */
 export function ChapterRowsSkeleton({ n = 6, cover = 40 }: { n?: number; cover?: number }) {
   return (
     <View>
@@ -206,7 +206,7 @@ export function ChapterRowsSkeleton({ n = 6, cover = 40 }: { n?: number; cover?:
   );
 }
 
-/** Avatar rows (书库 → 作者): 46 circle, name 16, detail 13. */
+/** Avatar rows (Library → Authors): 46 circle, name 16, detail 13. */
 export function PersonRowsSkeleton({ n = 6 }: { n?: number }) {
   return (
     <View>
@@ -223,7 +223,7 @@ export function PersonRowsSkeleton({ n = 6 }: { n?: number }) {
   );
 }
 
-/** Rounded cards with an icon and two lines (分享管理 ShareRow, AI 历史对话, source rows). */
+/** Rounded cards with an icon and two lines (Share management ShareRow, AI chat history, source rows). */
 export function CardRowsSkeleton({ n = 3, height = 56, icon = 20, gap = 10 }: { n?: number; height?: number; icon?: number; gap?: number }) {
   return (
     <View style={{ gap }}>
@@ -240,7 +240,7 @@ export function CardRowsSkeleton({ n = 3, height = 56, icon = 20, gap = 10 }: { 
   );
 }
 
-/** 我的笔记 cards: kind tag + book line, two text lines, time. */
+/** My notes cards: kind tag + book line, two text lines, time. */
 export function NoteCardsSkeleton({ n = 3 }: { n?: number }) {
   return (
     <View style={{ gap: 10 }}>
@@ -292,7 +292,7 @@ export function TaskCardsSkeleton({ n = 3 }: { n?: number }) {
   );
 }
 
-/** 待入库 cards: 54 cover, title, author, format line, target line, action pills. */
+/** Ingest queue cards: 54 cover, title, author, format line, target line, action pills. */
 export function IngestCardsSkeleton({ n = 2 }: { n?: number }) {
   return (
     <View style={{ gap: 12 }}>

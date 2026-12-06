@@ -1,4 +1,4 @@
-// Package baozi is the 包子漫画 comic source (Chinese; plain HTML, no login, no JS needed).
+// Package baozi is the Baozi Manhua comic source (Chinese; plain HTML, no login, no JS needed).
 //
 //	search   GET {mirror}/search?q=…                         → comics-card list (one page)
 //	detail   GET {mirror}/comic/{slug}                       → title, author, tags, chapter links
@@ -180,7 +180,7 @@ func ParseSearch(b []byte, base string) ([]model.SourceItem, error) {
 		seen[m[1]] = true
 		it := model.SourceItem{ID: m[1], Kind: model.KindComic, Authors: []string{}, Formats: []string{}, Tags: []string{},
 			Title: srcutil.Text(srcutil.Find(info, srcutil.Tag("h3"))), URL: srcutil.Str(base + "/comic/" + m[1])}
-		// the small line is the authors, except on 最近更新 cards where it is 「更新至 第332話 抵達」
+		// the small line is the authors, except on "Latest updates" cards where it is the latest chapter ("Updated to chapter 332 …")
 		if a := srcutil.Text(srcutil.Find(info, srcutil.TagClass("small", "tags"))); a != "" {
 			if latest, ok := strings.CutPrefix(a, "更新至"); ok {
 				if latest = strings.Join(strings.Fields(latest), " "); latest != "" {
@@ -226,7 +226,7 @@ type HomeSection struct {
 
 var homeTitleRE = regexp.MustCompile(`<h2 class="catalog-title">\s*([^<]+?)\s*</h2>`)
 
-// ParseHome splits the front page at its section titles (熱門漫畫, 推薦國漫, …, 最近更新) and parses each part's cards.
+// ParseHome splits the front page at its section titles ("Popular comics", "Recommended Chinese comics", …, "Latest updates") and parses each part's cards.
 func ParseHome(b []byte, base string) ([]HomeSection, error) {
 	ms := homeTitleRE.FindAllSubmatchIndex(b, -1)
 	out := []HomeSection{}

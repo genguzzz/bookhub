@@ -1,6 +1,6 @@
 // The one SSE connection (GET /api/events) while logged in. Events update the task store and invalidate the
 // cached queries they name; screens never poll. The stream reconnects with Last-Event-ID after a drop (the
-// server replays what was missed or sends `resync`), and every drop is logged with its reason; the 任务
+// server replays what was missed or sends `resync`), and every drop is logged with its reason; the Tasks
 // tab shows the connection state so a dead stream is visible.
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
@@ -51,7 +51,7 @@ function dispatch(ev: ServerEvent) {
           invalidate("home");
           if (ev.task.kind === "download") cacheImported(ev.task.result.bookIds);
         }
-        // the source item now shows 已在书库 / downloaded chapters
+        // the source item now shows "Already in library" / downloaded chapters
         if (ev.task.source) invalidate(`srcitem:${ev.task.source.sourceId}:${ev.task.source.itemId}`);
       }
       break;
@@ -151,7 +151,7 @@ export function stopEvents(reset = false) {
   setState("off");
 }
 
-/** Reconnect now (user tapped 重新连接, or the app came back to the foreground). */
+/** Reconnect now (user tapped Reconnect, or the app came back to the foreground). */
 export function reconnectEvents() {
   stopEvents();
   startEvents();

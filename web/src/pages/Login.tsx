@@ -1,4 +1,4 @@
-// 登录, or 创建管理员 when the server has no user yet.
+// Sign in, or create the admin account when the server has no user yet.
 import { useEffect, useState } from "react";
 import { api, ApiError } from "@/api";
 import { Button, Field } from "@/ui/kit";

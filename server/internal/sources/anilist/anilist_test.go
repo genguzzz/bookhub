@@ -7,7 +7,7 @@ import (
 	"bookhub/internal/model"
 )
 
-// Fixtures: live answers captured 2026-12-05 (trending first 3, Media 53390 進撃の巨人).
+// Fixtures: live answers captured 2026-12-05 (trending first 3, Media 53390 Attack on Titan).
 
 func read(t *testing.T, name string) []byte {
 	t.Helper()

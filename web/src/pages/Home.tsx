@@ -1,4 +1,4 @@
-// 首页: continue reading, recently added (by work: a series batch is one card), libraries.
+// The home page: continue reading, recently added (by work: a series batch is one card), libraries.
 import { Link } from "react-router";
 import { api } from "@/api";
 import { useMe } from "@/lib/auth";
@@ -76,7 +76,7 @@ export function Home() {
           <div className="section-h">
             <h2>最近添加</h2>
           </div>
-          {/* by work: a comic imported with its chapters is one series card 「新增 12 话」 */}
+          {/* by work: a comic imported with its chapters is one series card ("12 new chapters") */}
           <div className="hrow">
             {h.recent.map((it, i) => (
               <WorkCard key={workKey(it)} it={it} i={i} tag={newBooksLabel(it)} line={it.series ? authors(it.series.authors) || "\u00a0" : undefined} />

@@ -1,4 +1,4 @@
-// 我的笔记: every bookmark, highlight and note across books, newest first (GET /api/annotations).
+// My notes: every bookmark, highlight and note across books, newest first (GET /api/annotations).
 import { FlatList, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { EmptyState, ErrorBox, MoreFooter, Press, Pull, Screen, Tag, TopBar, styles } from "@/components/ui"

@@ -4,7 +4,7 @@ package library
 // are added as they appear). Events are debounced per folder: a folder is rescanned once nothing in
 // it has changed for 5 s (copies in progress keep producing events, so a half-copied file is not
 // analysed). No polling replacement when watching fails: the library shows state watch_error + the
-// 重新扫描 action.
+// "Rescan" action.
 
 import (
 	"io/fs"

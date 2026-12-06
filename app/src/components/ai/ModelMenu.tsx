@@ -1,6 +1,6 @@
 // The chat header's model chip and the menu it opens: model, thinking effort, web search for the next questions.
 // The choices come from GET /api/ai/options, so every client shows the same menu; this phone keeps only what it
-// picked (lib/ai.ts). Nothing picked = nothing sent: the server's default applies (efforts start with 默认 = "").
+// picked (lib/ai.ts). Nothing picked = nothing sent: the server's default applies (efforts start with Default = "").
 import { useEffect } from "react";
 import { Pressable, Switch, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -27,7 +27,7 @@ export function useModelChoice() {
   return { opts, model, effort, webSearch: pickedWeb ?? opts?.webSearch.default ?? true };
 }
 
-/** "Sonnet · 思考低" (the level only when one is picked); tap opens the menu. */
+/** "Sonnet · thinking low" (the level only when one is picked); tap opens the menu. */
 export function ModelChip({ onPress }: { onPress: () => void }) {
   const { model, effort } = useModelChoice();
   const level = effort?.value ? ` · 思考${effort.label}` : "";

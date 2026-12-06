@@ -113,7 +113,7 @@ export class ComicEngine implements Engine {
     }
   }
 
-  /** PDFs are books: they turn in the book's own direction; the 漫画 → 方向 setting applies to comics only. */
+  /** PDFs are books: they turn in the book's own direction; the Comics → Direction setting applies to comics only. */
   private rtl(): boolean {
     if (this.ctx.book.engine === "pdf") return this.ctx.book.direction === "rtl";
     return this.ctx.settings.comic.direction === "rtl";
@@ -891,7 +891,7 @@ function stageCanvas(w: number, h: number, bg: string) {
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
-/** The colour behind comic pages (settings 显示 → 背景). */
+/** The colour behind comic pages (settings Display → Background). */
 export function comicBackground(b: ReaderSettings["comic"]["background"], themeBg: string): string {
   return b === "black" ? "#000000" : b === "gray" ? "#2B2B2E" : b === "white" ? "#FFFFFF" : themeBg;
 }

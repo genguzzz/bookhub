@@ -3,7 +3,7 @@
 //	search   GET /manga?title=…&limit=20&offset=…&includes[]=cover_art&includes[]=author
 //	detail   GET /manga/{id}?includes[]=…  +  GET /manga/{id}/feed (all pages of 500, oldest first)
 //	pages    GET /at-home/server/{chapterId} → baseUrl + hash + file names (baseUrl valid ~15 min)
-//	explore  sections "最近更新" / "最受欢迎" (GET /manga with order[…])
+//	explore  sections "Latest updates" / "Most popular" (titled in Chinese) (GET /manga with order[…])
 //
 // MangaDex asks for an honest User-Agent; a fake browser UA gets an edge challenge (302). Page refs
 // store chapter + hash + file name; the at-home base URL is resolved per chapter and cached 10 min.

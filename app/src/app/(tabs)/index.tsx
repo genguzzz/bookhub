@@ -1,6 +1,6 @@
-// 首页: the 继续阅读 history as a horizontal row of wide cards, then 最近添加 and each library as two rows of an
-// adaptive cover grid (gridColumns: 3 columns on a phone, more on wider screens) with a 全部 link to the full list (GET /api/home + GET /api/works per library). Every shelf
-// lists works, not files: a comic is one series tile (「新增 12 话」 on 最近添加), never a tile per chapter.
+// Home: the "Continue reading" history as a horizontal row of wide cards, then Recently added and each library as two rows of an
+// adaptive cover grid (gridColumns: 3 columns on a phone, more on wider screens) with an All link to the full list (GET /api/home + GET /api/works per library). Every shelf
+// lists works, not files: a comic is one series tile ("12 new chapters" on Recently added), never a tile per chapter.
 import { ScrollView, useWindowDimensions, View } from "react-native";
 import { useRouter } from "expo-router";
 import { ContinueCard, ShelfTile, gridColumns, workKey } from "@/components/BookCards";

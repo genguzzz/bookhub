@@ -105,7 +105,7 @@ var factories = []Factory{
 	func(d Deps) (model.Source, error) {
 		return prowlarr.ForConfig(prowlarr.Deps{Config: d.Config, Store: d.Store, Log: d.logger(prowlarr.ID)}).Source(model.KindComic), nil
 	},
-	// recommendation indexes (Caps.Index): lists, rankings and details only; clients show them as 榜单 before the
+	// recommendation indexes (Caps.Index): lists, rankings and details only; clients show them as "Charts" before the
 	// download sources and find their items on the download sources (GET …/items/{itemId}/find)
 	func(d Deps) (model.Source, error) {
 		return douban.New(douban.Deps{Config: d.Config, Log: d.logger(douban.ID)}), nil

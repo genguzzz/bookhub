@@ -7,7 +7,7 @@ export interface ThemeColors {
   bg: string;
   fg: string;
   link: string;
-  /** Back of the page in 仿真翻页. */
+  /** Back of the page in curl page turns. */
   paper: string;
   dark: boolean;
   /** Reader chrome (bars, sheets). Settings sheets are grouped: `group` behind, `card` panels, `ctl` controls on a card. */

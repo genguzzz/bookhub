@@ -355,7 +355,7 @@ type apiResult struct {
 	Protocol    string        `json:"protocol"`
 }
 
-// record is what 书库 keeps of a result (in memory after a search; in the store once its detail was opened, so a
+// record is what bookhub keeps of a result (in memory after a search; in the store once its detail was opened, so a
 // download task can be retried after a restart). Link is the Prowlarr download path without host and API key.
 type record struct {
 	ID         string     `json:"id"`
@@ -885,7 +885,7 @@ func comicChapters(files []TorrentEntry, picks []int) []model.Chapter {
 	return out
 }
 
-// VolumeNumber reads the volume (or chapter) number of a comic file name: Vol.3, v03, 第3卷, 03巻, else the last
+// VolumeNumber reads the volume (or chapter) number of a comic file name: Vol.3, v03, the Chinese/Japanese volume forms, else the last
 // number in the name.
 func VolumeNumber(stem string) *float64 {
 	var s string

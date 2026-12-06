@@ -1,5 +1,5 @@
 // Reader chrome (docs/READER.md §1): top bar (back, title, bookmark, more), bottom bar (chapter −/+, progress
-// slider with chapter preview, 目录 / 笔记 / 搜索 / 设置), sheets, selection menu, prompts, toasts, loading/error.
+// slider with chapter preview, TOC / Notes / Search / Settings), sheets, selection menu, prompts, toasts, loading/error.
 import type { Annotation, HighlightColor } from "@shared/api-types";
 import type { Locator, ReaderSettings, TapAction, TocItem, TurnMode } from "@shared/reader-protocol";
 import type { Relocation, SearchHit, SelectionInfo } from "../engine";
@@ -350,7 +350,7 @@ export class Chrome {
   }
 
   // ---------- edge hot zones (desktop) ----------
-  /** Mouse at the left edge shows 目录, at the right edge 主题与设置, as side panels that close again when the
+  /** Mouse at the left edge shows the TOC, at the right edge Theme & settings, as side panels that close again when the
    * mouse goes back to the page. CSS shows the strips only with a fine hovering pointer on a wide window. */
   private edges(): HTMLElement[] {
     return (["left", "right"] as const).map((side) => {
@@ -420,7 +420,7 @@ export class Chrome {
     let y0 = -1;
     let captured = false;
     const down = (e: PointerEvent) => {
-      // buttons in the header (关闭) keep their click: the drag never starts on them
+      // buttons in the header (Close) keep their click: the drag never starts on them
       if (innerWidth >= 760 || (e.target as Element).closest("button")) return;
       y0 = e.clientY;
       captured = false;

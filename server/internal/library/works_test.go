@@ -9,7 +9,7 @@ import (
 	"bookhub/internal/testutil"
 )
 
-// A comic imported with its chapters is one 最近添加 entry ("新增 N 话"), its chapters are units of the series,
+// A comic imported with its chapters is one "Recently added" entry ("N new chapters"), its chapters are units of the series,
 // and the whole series can be shared and related to another one.
 func TestWorksShelfAndSeriesShare(t *testing.T) {
 	e := setup(t)

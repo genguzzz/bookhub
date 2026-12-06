@@ -1,5 +1,5 @@
 // An author's page: photo, life dates and the bio (Wikipedia, via the server's profile), their books in the library,
-// and 创作年表 — every known work by year (Wikidata) with the ones in the library linked; the others search 发现.
+// and the works timeline — every known work by year (Wikidata) with the ones in the library linked; the others search Discover.
 import { useMemo, useState } from "react";
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";

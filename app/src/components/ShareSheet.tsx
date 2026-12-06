@@ -1,8 +1,8 @@
 // Share links in the app (docs/DESIGN.md §15 "Share links"): ShareSheet makes a link for a book, a series or a
-// list — expiry, 允许下载, optional password — then hands it to the iOS share sheet (Messages, WeChat, 拷贝…).
+// list — expiry, allow downloads, optional password — then hands it to the iOS share sheet (Messages, WeChat, Copy...).
 // Same fields, labels and copy as the web dialog (web/src/sharing/ShareDialog.tsx); only the last step differs,
 // because a phone has a system share sheet and the browser does not. shareState / openShare / copyShare and
-// ShareRow are shared with the 分享管理 screen (app/shares.tsx).
+// ShareRow are shared with the Share management screen (app/shares.tsx).
 import { useState } from "react";
 import { Platform, Share as RNShare, Switch, Text, TextInput, View, type StyleProp, type ViewStyle } from "react-native";
 import * as Clipboard from "expo-clipboard";
@@ -22,7 +22,7 @@ const EXPIRY: { value: Expiry; label: string }[] = [
   { value: "0", label: "永久" },
 ];
 
-/** The word for what is shared, as in the web dialog's title (a book has none: 分享「书名」). */
+/** The word for what is shared, as in the web dialog's title (a book has none: Share "<title>"). */
 const KIND_ICON: Record<ShareKind, "book-outline" | "layers-outline" | "albums-outline"> = {
   book: "book-outline", series: "layers-outline", collection: "albums-outline",
 };
@@ -67,7 +67,7 @@ export function revokeShare(s: Share) {
   }, true);
 }
 
-/** One existing link: what it allows, and 复制 / 分享 / 撤销. showTitle (分享管理) names its target instead. */
+/** One existing link: what it allows, and Copy / Share / Revoke. showTitle (Share management) names its target instead. */
 export function ShareRow({ s, showTitle, onOpen }: { s: Share; showTitle?: boolean; onOpen?: () => void }) {
   return (
     <View style={{ backgroundColor: colors.card, borderRadius: radius.md, paddingLeft: 12, paddingRight: 2, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 2 }}>

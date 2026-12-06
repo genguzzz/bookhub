@@ -1,4 +1,4 @@
-// 图书详情: cover, metadata, files, series, actions (阅读 / 下载 / 编辑 / 刮削 / 更多) at the top.
+// Book details: cover, metadata, files, series, actions (Read / Download / Edit / Scrape / More) at the top.
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import type { Book, Candidate, MetadataField, ProviderResult } from "@shared/api-types";

@@ -1,5 +1,5 @@
-// 书库: one index over every library. 图书 / 漫画 / 作者; books and comics filter by 分类 (genres derived from the
-// books' tags, GET /api/genres), 状态 and 排序; 书单 sit above the grid. 漫画 lists works (GET /api/works): each
+// Library: one index over every library. Books / Comics / Authors; books and comics filter by genre (derived from the
+// books' tags, GET /api/genres), status and sort order; collections sit above the grid. Comics lists works (GET /api/works): each
 // comic once as its series, its chapters only inside the series page. ?kind=&genre= (a genre on a book page)
 // opens a filtered view. Library folders are managed behind the gear (admin).
 import { useState } from "react";
@@ -44,7 +44,7 @@ function Collections() {
   );
 }
 
-/** 分类 chips (genres with books of this kind), 状态 and 排序. */
+/** Genre chips (genres with books of this kind), status and sort order. */
 function Filters({ kind, genre, setGenre, status, setStatus, sort, setSort }: {
   kind: Kind; genre: string | null; setGenre: (g: string | null) => void; status: Status; setStatus: (s: Status) => void; sort: Sort; setSort: (s: Sort) => void;
 }) {

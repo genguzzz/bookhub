@@ -1,8 +1,8 @@
-// 发现, like a store front: pick 电子书 / 漫画, then a source (segmented tabs, like 影库). The source's own
-// recommendation lists (explore sections: 热门, 推荐, 最近更新…) show either as cover shelves, each with 全部 → the
+// Discover, like a store front: pick Ebooks / Comics, then a source (segmented tabs, like mediahub). The source's own
+// recommendation lists (explore sections: Popular, Recommended, Recently updated...) show either as cover shelves, each with All → the
 // source page on that section, or (the layout button, remembered) as a two-column feed of one list at a time that
 // loads more as it scrolls. A search runs every enabled source of the kind in parallel, each with its own results
-// or error (API.md §7: no aggregate endpoint). Source state and settings live in the 来源 sheet.
+// or error (API.md §7: no aggregate endpoint). Source state and settings live in the Sources sheet.
 import { useCallback, useState, type ReactElement } from "react";
 import { ActivityIndicator, FlatList, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -187,7 +187,7 @@ function Discover() {
   const [q, setQ] = useState(params.q ?? "");
   const [manage, setManage] = useState(false);
   const [picked, setPicked] = useState<Partial<Record<Kind, string>>>({}); // the chosen source per kind
-  // a new ?q= (from 书库 search → 去网上找, an author's timeline) replaces the query, adjusted during render
+  // a new ?q= (from library search → "Search online", an author's timeline) replaces the query, adjusted during render
   const [lastParam, setLastParam] = useState(params.q);
   if (params.q !== lastParam) {
     setLastParam(params.q);
@@ -234,7 +234,7 @@ function Discover() {
       </View>
       {sources.error && !sources.data ? <ErrorState code={sources.errorCode} text={sources.error} onRetry={() => void sources.refresh()} /> : null}
       {!q && browsable.length > 1 && current ? (
-        // 榜单 (recommendation indexes) first, then the download sources' own lists
+        // Charts (recommendation indexes) first, then the download sources' own lists
         <ChipRow style={{ marginTop: 14 }}>
           {browsable.map((s, i) => (
             <View key={s.id} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>

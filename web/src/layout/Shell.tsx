@@ -11,7 +11,7 @@ import { MenuButton } from "@/ui/kit";
 import { AiButton, AiPanel } from "@/ai/Panel";
 import { toast, toastError } from "@/ui/toast";
 
-/** Live counts for the badges: active tasks and the 待入库 queue, kept current by SSE. */
+/** Live counts for the badges: active tasks and the pending-import queue, kept current by SSE. */
 function useCounts() {
   const [active, setActive] = useState<Set<number>>(new Set());
   const [pending, setPending] = useState(0);

@@ -39,7 +39,7 @@ export const api = new Proxy({} as ReturnType<typeof createApi>, {
   },
 });
 
-/** Shown in progress records and the session list: "iPhone 16 Pro · 书库". */
+/** Shown in progress records and the session list: "iPhone 16 Pro · bookhub". */
 export const deviceName = `${Platform.OS === "web" ? "网页测试" : Device.modelName ?? "iPhone"} · 书库`;
 
 export function absUrl(path: string): string {

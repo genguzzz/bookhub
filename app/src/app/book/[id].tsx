@@ -1,5 +1,5 @@
 // Book page: immersive cover header (zoom transition target from the tapped card), actions at the top
-// (阅读 / 下载到本机 / 更多), then description, files, details, notes and where it came from.
+// (Read / Download to this phone / More), then description, files, details, notes and where it came from.
 import { useState } from "react";
 import { ActivityIndicator, ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";

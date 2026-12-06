@@ -13,7 +13,7 @@ const VERSION = "0.2.0";
 const LAST_THEME = "bookhub.reader.lastTheme";
 const LAST_BG = "bookhub.reader.lastBg"; // read by reader.html's boot script before the first paint
 
-/** Dark before the host says: the web app's 日/夜 choice (same origin), else the system's. */
+/** Dark before the host says: the web app's day/night choice (same origin), else the system's. */
 function bootDark(): boolean {
   try {
     const pref = localStorage.getItem("bookhub.theme");
@@ -290,8 +290,8 @@ class Reader implements ReaderApi {
   private onRelocate(r: Relocation) {
     this.rel = r;
     this.chrome.relocate(r, this.isBookmarked());
-    // Opening a book is not reading it: progress (and 已读完) is reported only once the position moves away
-    // from where the book opened, so an unread book stays 未读 at 0 % and a short one is not marked finished.
+    // Opening a book is not reading it: progress (and "finished") is reported only once the position moves away
+    // from where the book opened, so an unread book stays "unread" at 0 % and a short one is not marked finished.
     const key = r.locator.type === "cfi" ? r.locator.cfi : `p${r.locator.page}`;
     if (this.openedAt === null) this.openedAt = key;
     if (!this.moved && key === this.openedAt) return;
@@ -373,7 +373,7 @@ class Reader implements ReaderApi {
       return;
     }
     if (this.chrome.layerOpen || !this.engine) return;
-    // comics follow the 漫画 → 方向 setting; text books and PDFs follow the book's own direction
+    // comics follow the Comics → Direction setting; text books and PDFs follow the book's own direction
     const rtl = this.engine.kind === "comic" && this.open?.book.engine !== "pdf" ? this.s.comic.direction === "rtl" : this.textRtl();
     let dir = 0;
     switch (e.key) {

@@ -1,5 +1,5 @@
-// Series page — one work: cover header, 继续阅读 / 检查更新 / 去来源 / 分享 at the top, 关联作品 (续作, 前作,
-// 外传…), then its books in reading order. Chapters (话) are grouped under the volume (单行本) they belong to,
+// Series page — one work: cover header, Continue reading / Check for updates / Go to source / Share at the top, related works (sequels, prequels,
+// side stories...), then its books in reading order. Chapters are grouped under the volume (tankobon) they belong to,
 // so a comic with 120 chapters in 12 volumes reads as volumes, not as one endless list. New chapters come from
 // the linked source (POST check-updates).
 import { useMemo, useState } from "react";
@@ -26,7 +26,7 @@ function BookRow({ b }: { b: BookSummary }) {
   const p = b.progress;
   const idx = b.series?.index;
   const label = idx !== null && idx !== undefined ? `第 ${idx} ${UNIT_WORD[b.unit] ?? "卷"}` : "";
-  // 「第 1 话 · 第1话」 twice over: a title that only repeats the number says nothing
+  // "Chapter 1 · Chapter 1" twice over: a title that only repeats the number says nothing
   const same = label && b.title.replace(/\s/g, "") === label.replace(/\s/g, "");
   const inVolume = b.unit === "chapter" && b.volume !== null;
   return (
@@ -53,7 +53,7 @@ function VolumeHeader({ volume, count }: { volume: number; count: number }) {
   );
 }
 
-/** 关联作品: the other works of this one (续作 / 前作 / 外传…). Long press a card to remove the link. */
+/** Related works: the other works of this one (sequels / prequels / side stories...). Long press a card to remove the link. */
 function RelationCard({ r, onRemove }: { r: SeriesRelation; onRemove: () => void }) {
   const router = useRouter();
   return (
@@ -127,7 +127,7 @@ export default function SeriesPage() {
   const [addRel, setAddRel] = useState(false);
   const s = q.data;
 
-  // volumes with their chapters indented under a 「第 N 卷」 header; everything else stays a plain row
+  // volumes with their chapters indented under a "Volume N" header; everything else stays a plain row
   const rows = useMemo<Row[]>(() => {
     if (!s) return [];
     const books = asc ? s.books : [...s.books].reverse();

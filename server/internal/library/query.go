@@ -701,8 +701,8 @@ func (m *Manager) Tags(ctx context.Context) ([]TagCount, error) {
 // batchWindow: books of one series added within this time of its latest one arrived together (one import).
 const batchWindow = 6 * 60 * 60
 
-// recentShelf is 最近添加 by work: newest first, a series once — as itself when it is a comic or when several of
-// its books arrived together ("新增 12 话"), else as its book.
+// recentShelf is "Recently added" by work: newest first, a series once — as itself when it is a comic or when several of
+// its books arrived together ("12 new chapters"), else as its book.
 func (m *Manager) recentShelf(ctx context.Context, userID int64, limit int) ([]model.ShelfItem, error) {
 	rows, err := m.db.QueryContext(ctx, `SELECT id, kind, series_id, added_at FROM book WHERE deleted_at IS NULL ORDER BY added_at DESC, id DESC LIMIT 2000`)
 	if err != nil {
@@ -786,7 +786,7 @@ func (m *Manager) recentShelf(ctx context.Context, userID int64, limit int) ([]m
 	return out, nil
 }
 
-// Home: 继续阅读 lists books in the 在读 state (started, not finished; same rule as status=reading).
+// Home: "Continue reading" lists books in the "Reading" state (started, not finished; same rule as status=reading).
 func (m *Manager) Home(ctx context.Context, userID int64) (*model.Home, error) {
 	h := &model.Home{}
 	ids, err := collectIDs(m.db.QueryContext(ctx, `SELECT b.id FROM read_progress rp JOIN book b ON b.id = rp.book_id

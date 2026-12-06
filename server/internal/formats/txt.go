@@ -14,7 +14,7 @@ import (
 	"golang.org/x/text/encoding/simplifiedchinese"
 )
 
-// TXT books carry no metadata; the title comes from the file name ("书名 作者：某某" / "某某 - 书名" are split).
+// TXT books carry no metadata; the title comes from the file name ("<title> author: <author>" with the Chinese author label, or "<author> - <title>", is split).
 var txtAuthorRE = regexp.MustCompile(`^(.+?)\s*[（(]?\s*作者[：:]\s*(.+?)\s*[）)]?$`)
 
 func txtMetadata(p string) (*Extracted, error) {
@@ -83,7 +83,7 @@ func DecodeText(b []byte) string {
 
 var chapterRE = regexp.MustCompile(`^\s*(第[0-9０-９零一二三四五六七八九十百千万两〇]+[章回节卷集部篇]|[Cc]hapter\s+\d+|序章|序言|楔子|引子|尾声|后记|番外)`)
 
-// isHeading: a short line starting like 第一章 / Chapter 1 that is not a sentence ("第二章内容。").
+// isHeading: a short line starting like "Chapter 1" (in Chinese or English) that is not a sentence (does not end in a full stop).
 func isHeading(t string) bool {
 	if utf8.RuneCountInString(t) > 40 || !chapterRE.MatchString(t) {
 		return false
@@ -92,7 +92,7 @@ func isHeading(t string) bool {
 }
 
 // TxtToEPUB converts a plain-text book to an EPUB at dst, splitting chapters on headings such as
-// 第一章 / Chapter 1 (or into parts of ~300 lines when there are none).
+// "Chapter 1" in Chinese or English (or into parts of ~300 lines when there are none).
 func TxtToEPUB(src, dst, title, author string) error {
 	raw, err := os.ReadFile(src)
 	if err != nil {

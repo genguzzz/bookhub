@@ -185,7 +185,7 @@ func (s *Service) Memories(ctx context.Context, userID int64) ([]*Memory, error)
 	return s.mem.List(ctx, userID)
 }
 
-// AddNote is the user's own entry from the 记忆 pane (kind profile unless given).
+// AddNote is the user's own entry from the Memory pane (kind profile unless given).
 func (s *Service) AddNote(ctx context.Context, userID int64, text, kind string) (*Memory, error) {
 	if kind == "" {
 		kind = "profile"

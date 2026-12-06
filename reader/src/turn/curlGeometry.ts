@@ -1,4 +1,4 @@
-// Clean-room fold geometry for 仿真翻页 (docs/READER.md §5, research/readers.md §3).
+// Clean-room fold geometry for curl page turns (docs/READER.md §5, research/readers.md §3).
 // A page corner C is dragged to the point T. The fold is the perpendicular bisector of CT: the part of the
 // page on C's side is lifted and lies mirrored across the fold (the flap). Pure functions, unit-tested.
 import type { PageRect, Point } from "./types";

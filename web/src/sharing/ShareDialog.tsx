@@ -1,6 +1,6 @@
-// Share links on the web (docs/DESIGN.md §15 "Share links"): make one for a book, a series or a list — expiry, 允许下载,
-// optional password — and copy it; the target's existing links below, each with copy and 撤销. The same list,
-// for all of a user's shares, is 设置 → 分享管理 (ShareList).
+// Share links on the web (docs/DESIGN.md §15 "Share links"): make one for a book, a series or a list — expiry, allow downloads,
+// optional password — and copy it; the target's existing links below, each with copy and revoke. The same list,
+// for all of a user's shares, is Settings → Manage shares (ShareList).
 import { useState } from "react";
 import type { Share, ShareKind } from "@shared/api-types";
 import { SHARE_KIND_WORD } from "@shared/api-client";
@@ -96,7 +96,7 @@ export function ShareDialog({ kind, targetId, title, onClose }: { kind: ShareKin
   );
 }
 
-/** 设置 → 分享管理: every share of the user (an admin: everyone's). */
+/** Settings → Manage shares: every share of the user (an admin: everyone's). */
 export function ShareList() {
   const list = useLoad(() => api.shares(), []);
   return (

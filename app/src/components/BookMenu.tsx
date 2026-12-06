@@ -1,4 +1,4 @@
-// The 更多 sheet for a book (long press on any book card, 更多 on the book page). One host in the root
+// The More sheet for a book (long press on any book card, More on the book page). One host in the root
 // layout; openBookMenu(book) shows it from anywhere.
 import { useSyncExternalStore } from "react";
 import { router } from "expo-router";

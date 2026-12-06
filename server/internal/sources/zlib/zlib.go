@@ -53,7 +53,7 @@ const (
 	pageSize  = 25
 )
 
-// defaultMirrors: the main domain first; zh. is a fallback (it serves the same eapi; 中文热门 is asked there).
+// defaultMirrors: the main domain first; zh. is a fallback (it serves the same eapi; the "Popular in Chinese" list is asked there).
 var defaultMirrors = []string{"https://z-library.sk", "https://zh.z-library.sk"}
 
 // Deps is what the registry hands the source.
@@ -92,7 +92,7 @@ type Source struct {
 }
 
 const (
-	// callGap: Z-Library answers bursts with HTTP 429 (several lists and details at once from the 发现 page)
+	// callGap: Z-Library answers bursts with HTTP 429 (several lists and details at once from the Discover page)
 	callGap = 1200 * time.Millisecond
 	// coolDown: after a 429 no call goes to that mirror host for this long (or the site's Retry-After) and calls
 	// go to the next mirror; another 429 from it right after doubles the pause, up to coolMax (a mirror that stays
@@ -220,7 +220,7 @@ func (s *Source) Status(ctx context.Context) model.SourceStatus {
 		// credentials are configured and the first use logs in: nothing for the user to do, so the state is ok
 		st = srcutil.Status(model.SourceOK, "还未登录，第一次使用时自动登录", details, srcutil.ActLogin, srcutil.ActCheck)
 	default:
-		// 登录 stays offered while a pool account is logged out (it logs in every account)
+		// "Log in" stays offered while a pool account is logged out (it logs in every account)
 		acts := []model.SourceAction{srcutil.ActCheck}
 		for _, a := range accs {
 			if !a.loggedIn() {
@@ -1042,7 +1042,7 @@ func (s *Source) Fetch(ctx context.Context, id, variantID string) (*model.Downlo
 		if err := s.call(ctx, a, s.base(), http.MethodGet, "/eapi/book/"+bid+"/"+hash+"/file", nil, &out); err != nil {
 			return nil, s.fail("download link", err)
 		}
-		s.lists.Forget("downloaded|") // 下载记录 gains this book
+		s.lists.Forget("downloaded|") // the download history gains this book
 		if out.Success == 1 && out.File.DownloadLink != "" {
 			return s.downloadFrom(ctx, a, id, bid, out)
 		}
@@ -1138,7 +1138,7 @@ func (s *Source) Sections(ctx context.Context) ([]model.ExploreSection, error) {
 	zhPaused := s.cooling("https://zh."+strings.TrimPrefix(s.cookieDomain(), ".")) > 0
 	for _, x := range sections {
 		if x.id == "popular-zh" && zhPaused {
-			continue // the zh. host is throttled: leave 中文热门 out rather than show an error card
+			continue // the zh. host is throttled: leave "Popular in Chinese" out rather than show an error card
 		}
 		out = append(out, model.ExploreSection{ID: x.id, Title: x.title})
 	}
@@ -1181,7 +1181,7 @@ func (s *Source) explore(ctx context.Context, sectionID string, page int) (*mode
 		path += "?" + url.Values{"page": {strconv.Itoa(page)}, "limit": {strconv.Itoa(pageSize)}}.Encode()
 	}
 	var out searchResp
-	// 中文热门 is what the zh. host ranks; another mirror would answer with the global list under this title
+	// "Popular in Chinese" is what the zh. host ranks; another mirror would answer with the global list under this title
 	if err := s.callVia(ctx, a, base, sectionID != "popular-zh", http.MethodGet, path, nil, &out); err != nil {
 		return nil, s.fail("explore", err)
 	}

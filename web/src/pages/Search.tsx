@@ -1,4 +1,4 @@
-// 搜索: the library (full-text, pinyin) and every enabled online source, each in its own tab.
+// Search: the library (full-text, pinyin) and every enabled online source, each in its own tab.
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router";

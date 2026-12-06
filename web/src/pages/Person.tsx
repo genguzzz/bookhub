@@ -1,4 +1,4 @@
-// 作者 / 译者: the person's works (GET /api/works: a series once, never its chapters).
+// Author / translator: the person's works (GET /api/works: a series once, never its chapters).
 import { useParams } from "react-router";
 import { api } from "@/api";
 import { useLoad, usePaged, useSentinel, useBack } from "@/lib/hooks";

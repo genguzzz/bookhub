@@ -116,7 +116,7 @@ func similar(a, b string) float64 { return overlap(grams(a), grams(b)) }
 func score(m *Memory, q map[string]bool, qText string, now time.Time) (rel, rank float64) {
 	rel = overlap(q, grams(m.Text+" "+strings.Join(m.Tags, " ")))
 	low := strings.ToLower(qText)
-	// a short query ("猫", "三体") has no bigram in common with a longer text that contains it
+	// a short query ("cat", "Three-Body" in Chinese: 1–2 characters) has no bigram in common with a longer text that contains it
 	if q := strings.TrimSpace(low); q != "" && len([]rune(q)) <= 4 && strings.Contains(strings.ToLower(m.Text), q) {
 		rel += 0.5
 	}
@@ -336,7 +336,7 @@ func (s memStore) Forget(ctx context.Context, userID, id int64) (bool, error) {
 	return n > 0, nil
 }
 
-// List is every memory for the 记忆 pane: profile first, then newest.
+// List is every memory for the Memory pane: profile first, then newest.
 func (s memStore) List(ctx context.Context, userID int64) ([]*Memory, error) {
 	all, err := s.all(ctx, userID)
 	if err != nil {

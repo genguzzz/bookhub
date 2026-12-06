@@ -1,12 +1,12 @@
-// Package bangumi is the Bangumi 番组计划 recommendation index for comics and novels (no downloads).
+// Package bangumi is the Bangumi (bgm.tv) recommendation index for comics and novels (no downloads).
 //
 //	lists   POST api.bgm.tv/v0/search/subjects?limit=20&offset=  {"keyword":"","sort":"rank"|"heat",
-//	        "filter":{"type":[1],"meta_tags":["漫画"|"小说"],"rank":[">0"],"nsfw":false}}  (type 1 = 书籍)
+//	        "filter":{"type":[1],"meta_tags":[<comic tag>|<novel tag>],"rank":[">0"],"nsfw":false}}  (type 1 = books; meta_tags holds the Chinese tag for comic or novel)
 //	search  the same endpoint with the keyword and sort "match"
 //	detail  GET api.bgm.tv/v0/subjects/{id}
 //
-// Without the rank filter the 排行 lists start with unranked single volumes (rank 0). Items of 小说 subjects are
-// ebooks, everything else comics, so 找资源 asks the right kind of download source.
+// Without the rank filter the ranking lists start with unranked single volumes (rank 0). Items of novel subjects are
+// ebooks, everything else comics, so Find downloads asks the right kind of download source.
 package bangumi
 
 import (

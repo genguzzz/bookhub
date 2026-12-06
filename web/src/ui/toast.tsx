@@ -1,5 +1,5 @@
-// Toasts for results (正在… / 已… / 未能…), with an optional action. Errors show the server's message and,
-// when the server gives one, its action (重试 / 重新验证 / 去登录 / 打开设置 / 查看任务).
+// Toasts for results (in progress… / done… / failed…), with an optional action. Errors show the server's message and,
+// when the server gives one, its action (retry / re-verify / sign in / open settings / view tasks).
 import { useSyncExternalStore } from "react";
 import { ApiError } from "@/api";
 

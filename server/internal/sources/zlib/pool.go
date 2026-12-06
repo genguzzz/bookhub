@@ -43,7 +43,7 @@ type cred struct {
 
 type account struct {
 	key    string // sha256(lower(email))[:12]: jar file name and map key
-	label  string // 账号 N (position in the pool when first seen), for logs and status
+	label  string // "Account N" (position in the pool when first seen), for logs and status
 	masked string // ab***@example.com, for status and logs
 	jar    *cookiestore.Jar
 
@@ -278,7 +278,7 @@ func (a *account) snapshot() (p *profile, spent time.Time) {
 	return p, a.spent
 }
 
-// poolSummary is the status line 「N 个，可下载 M 个，今日剩余 K 次」; quotas read before today's 00:00 UTC are not counted.
+// poolSummary is the status line "N accounts, M can download, K downloads left today"; quotas read before today's 00:00 UTC are not counted.
 func poolSummary(accs []*account, now time.Time) string {
 	usable, rest := 0, 0
 	dayStart := now.UTC().Truncate(24 * time.Hour)
@@ -315,7 +315,7 @@ func accountLine(a *account, now time.Time) string {
 	return v
 }
 
-// resetHint is "明天 08:00" style text for the next reset in UTC+8.
+// resetHint is "tomorrow 08:00" style text for the next reset in UTC+8.
 func resetHint(now time.Time) string {
 	r := nextReset(now).In(cst)
 	day := "明天"

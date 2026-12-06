@@ -117,7 +117,7 @@ func TestTxtToEPUB(t *testing.T) {
 }
 
 func TestDecodeGBK(t *testing.T) {
-	gbk := []byte{0xD6, 0xD0, 0xCE, 0xC4} // 中文
+	gbk := []byte{0xD6, 0xD0, 0xCE, 0xC4} // "zhongwen" (Chinese) in GBK
 	if DecodeText(gbk) != "中文" {
 		t.Fatalf("gbk decode: %q", DecodeText(gbk))
 	}

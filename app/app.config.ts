@@ -12,7 +12,7 @@ const server = (process.env.APP_SERVER || "https://books.example.com").replace(/
 // OTA updates only reach binaries with the same runtime version. Bump this whenever native code
 // changes (new/upgraded native module, plugin, permission, Expo SDK) and cut a new IPA.
 // 1: first build — capability pack so the reader and later features ship by OTA: WebView (reader),
-//    brightness, keep-awake, speech (TTS module only: the audio background mode is declared when 朗读 ships,
+//    brightness, keep-awake, speech (TTS module only: the audio background mode is declared when read-aloud ships,
 //    with a runtime bump, since App Review rejects it without audio playback), haptics, image, secure-store, file-system, document picker,
 //    sharing, sqlite, notifications, blur/glass/gradient, symbols, screen orientation, network, crypto.
 export const RUNTIME_VERSION = "1";
@@ -24,7 +24,7 @@ const config: ExpoConfig = {
   version: pkg.version,
   runtimeVersion: RUNTIME_VERSION,
   updates: {
-    url: `${server}/updates/manifest`, // served by the 书库 server (server/internal/updates); publish with scripts/ota.sh
+    url: `${server}/updates/manifest`, // served by the bookhub server (server/internal/updates); publish with scripts/ota.sh
     checkAutomatically: "ON_LOAD",
     fallbackToCacheTimeout: 0,
   },
@@ -53,7 +53,7 @@ const config: ExpoConfig = {
     "expo-screen-orientation",
     "expo-sqlite",
     "expo-document-picker",
-    // View Transitions (仿真/滑动翻页 in the reader WebView) need iOS 18.
+    // View Transitions (page-curl / slide page turns in the reader WebView) need iOS 18.
     ["expo-build-properties", { ios: { deploymentTarget: "18.0" } }],
   ],
   experiments: { typedRoutes: true },

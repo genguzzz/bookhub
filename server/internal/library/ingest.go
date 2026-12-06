@@ -48,7 +48,7 @@ func nonEmpty(s string) *string {
 	return &s
 }
 
-// CreateIngestItem implements tasks.Importer: records a verified staging file in the 待入库 queue.
+// CreateIngestItem implements tasks.Importer: records a verified staging file in the "Pending import" queue.
 func (m *Manager) CreateIngestItem(ctx context.Context, in tasks.IngestInput) (int64, error) {
 	st, err := os.Stat(in.StagingPath)
 	if err != nil {
@@ -79,13 +79,13 @@ func (m *Manager) CreateIngestItem(ctx context.Context, in tasks.IngestInput) (i
 	}
 	p.ChapterID = in.ChapterID
 	// A download is the item the user picked by its title and authors, so those win over the file's own
-	// metadata (a PDF's embedded Title is often a placeholder such as 「封面」 or "Microsoft Word - …"); the
+	// metadata (a PDF's embedded Title is often a placeholder such as "Cover" or "Microsoft Word - …"); the
 	// file's metadata fills what the source leaves empty. A comic chapter's own title wins over both.
 	if t := nonEmpty(in.Title); t != nil {
 		p.Title = t
 	}
 	if d := in.SourceItem; d != nil {
-		// applied on import like a user edit and locked, so a rescan of the file does not bring 「封面」 back
+		// applied on import like a user edit and locked, so a rescan of the file does not bring "Cover" back
 		if t := nonEmpty(d.Title); t != nil && in.Title == "" && in.Series == "" {
 			if *t != e.Title {
 				p.Edited = append(p.Edited, "title")
@@ -643,9 +643,9 @@ func moveFile(src, dst string) error {
 	return os.Remove(src)
 }
 
-// FillFromSource implements tasks.Importer (download 元数据 step): empty, unlocked fields of the
+// FillFromSource implements tasks.Importer (the download's Metadata step): empty, unlocked fields of the
 // imported books are filled from the source item the user picked. Online metadata providers are a
-// separate, explicit action (匹配元数据), never applied automatically.
+// separate, explicit action ("Match metadata"), never applied automatically.
 func (m *Manager) FillFromSource(ctx context.Context, bookIDs []int64, d *model.SourceDetail) error {
 	if d == nil {
 		return nil
@@ -755,7 +755,7 @@ func (m *Manager) httpGet(ctx context.Context, proxyID, u string) ([]byte, error
 	return io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 }
 
-// Reindex implements tasks.Importer (索引 step).
+// Reindex implements tasks.Importer (Index step).
 func (m *Manager) Reindex(ctx context.Context, bookIDs []int64) error {
 	byLib := map[int64][]int64{}
 	for _, id := range bookIDs {

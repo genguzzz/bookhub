@@ -1,4 +1,4 @@
-// OTA updates (expo-updates against our own server, /updates on the 书库 server — not built yet).
+// OTA updates (expo-updates against our own server, /updates on the bookhub server — not built yet).
 // The native client checks on every launch and applies a downloaded update on
 // the next cold start; we also check when the app returns to the foreground and
 // let the user restart right away from a banner.

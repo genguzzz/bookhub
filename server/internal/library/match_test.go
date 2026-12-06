@@ -27,7 +27,7 @@ func TestMatchItem(t *testing.T) {
 	if got := e.m.MatchItem(e.ctx, model.KindEbook, "978-7-5366-9396-8", []string{"三体Ⅱ"}, nil); got == nil || *got.BookID != 901 {
 		t.Errorf("isbn match: %+v", got)
 	}
-	// title + author: the book with 余华 among its authors, not the other 活着
+	// title + author: the book with Yu Hua among its authors, not the other "To Live"
 	if got := e.m.MatchItem(e.ctx, model.KindEbook, "", []string{"活着（新版）"}, []string{"余华"}); got == nil || *got.BookID != 903 {
 		t.Errorf("title+author match: %+v", got)
 	}

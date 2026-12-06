@@ -1,4 +1,4 @@
-// 任务: 进行中 / 最近 (live from SSE task.updated) and 待入库 (ingest queue: approve, edit, reject, upload).
+// Tasks: In progress / Recent (live from SSE task.updated) and the ingest queue (pending review: approve, edit, reject, upload).
 import { useState } from "react";
 import { Platform, ScrollView, Text, TextInput, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";

@@ -7,7 +7,7 @@
     <script>
       // Before the first paint: the page colour the last book was read in (src/main.ts stores it), so a reload
       // does not flash white before the reader's script sets the theme. First run: night or day by the web app's
-      // 日/夜 choice or the system (the THEMES night / day colours).
+      // day/night choice or the system (the THEMES night / day colours).
       (function () {
         try {
           var bg = localStorage.getItem("bookhub.reader.lastBg");

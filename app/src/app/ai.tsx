@@ -1,4 +1,4 @@
-// 书库助手 (docs/AI.md): streamed answers with step cards (each stage folds to "思考 N 次 · M 步"), cards of books,
+// The bookhub assistant (docs/AI.md): streamed answers with step cards (each stage folds to "thought N times · M steps"), cards of books,
 // series, people, online results and tasks, Markdown; model menu; history and memory panes; the page it was
 // opened from as context. Presented as a sheet over the app. State and the connection: lib/ai.ts.
 import { memo, useCallback, useEffect, useRef, useState } from "react";

@@ -1,4 +1,4 @@
-// 我的 → 账号与服务器: server address (default from the build), connection check, sign in / sign out and the
+// Me → Account & server: server address (default from the build), connection check, sign in / sign out and the
 // current account. The app never opens on a login screen; signed-out screens link here. On a fresh server the
 // same form creates the first admin (POST /api/auth/setup). The address can only change while signed out,
 // because a session token belongs to one server.
@@ -95,7 +95,7 @@ export default function Account() {
 
   useEffect(() => {
     void Promise.resolve().then(probe);
-    // only on mount: later checks run when the address field loses focus or on 检查
+    // only on mount: later checks run when the address field loses focus or on Check
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

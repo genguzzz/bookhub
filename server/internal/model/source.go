@@ -23,7 +23,7 @@ type SourceCaps struct {
 	Login    bool `json:"login"`
 	Download bool `json:"download"`
 	Pages    bool `json:"pages"`
-	// Index: a recommendation index (豆瓣读书, 微信读书, Open Library, Bangumi, AniList) — lists, rankings and
+	// Index: a recommendation index (Douban Books, WeChat Read, Open Library, Bangumi, AniList) — lists, rankings and
 	// details only, no download. Its items are found on the download sources with GET …/items/{itemId}/find.
 	Index bool `json:"index"`
 }
@@ -131,8 +131,8 @@ type SourceItem struct {
 	ISBN string `json:"-"`
 }
 
-// Rating is a site's score as the site gives it: Value on a 0..Max scale (豆瓣 8.9/10, 微信读书 推荐值 93/100,
-// Open Library 4.1/5), Count votes when known, and Text the label clients show as is (「豆瓣 ★ 8.9」).
+// Rating is a site's score as the site gives it: Value on a 0..Max scale (Douban 8.9/10, WeChat Read recommendation score 93/100,
+// Open Library 4.1/5), Count votes when known, and Text the label clients show as is ("Douban ★ 8.9", in Chinese).
 type Rating struct {
 	Value float64 `json:"value"`
 	Max   float64 `json:"max"`
@@ -176,7 +176,7 @@ type SourceDetail struct {
 	Variants []Variant    `json:"variants"`
 	Chapters []Chapter    `json:"chapters"` // oldest first
 	Extra    []LabelValue `json:"extra"`
-	// AltTitles: other names of the work (original, romanized, English) — 找资源 offers them as other queries.
+	// AltTitles: other names of the work (original, romanized, English) — Find downloads offers them as other queries.
 	AltTitles []string `json:"altTitles"`
 }
 

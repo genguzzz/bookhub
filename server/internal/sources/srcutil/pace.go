@@ -40,7 +40,7 @@ func (p *Pacer) Wait(ctx context.Context) error {
 }
 
 // Rating builds an index source's rating; value <= 0 (unrated) gives nil. label is put before the number
-// (「豆瓣」); a 100-point scale is shown as a percentage (「推荐值 93.0%」), others with a star (「豆瓣 ★ 8.9」).
+// ("Douban"); a 100-point scale is shown as a percentage ("Recommended 93.0%"), others with a star ("Douban ★ 8.9").
 func Rating(label string, value, maxValue float64, count int) *model.Rating {
 	if value <= 0 {
 		return nil

@@ -11,7 +11,7 @@ import (
 )
 
 // readingPayload is everything the reader needs to open a book: what used to be six requests
-// (book, progress, annotations, global and per-book settings, the series for 下一本, a comic's page list)
+// (book, progress, annotations, global and per-book settings, the series for "Next book", a comic's page list)
 // in one, so opening a book costs one round trip instead of a chain of them.
 type readingPayload struct {
 	Book        *model.Book          `json:"book"`

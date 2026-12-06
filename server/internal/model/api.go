@@ -84,7 +84,7 @@ type BookSummary struct {
 	Subtitle  *string        `json:"subtitle"`
 	Authors   []PersonRef    `json:"authors"`
 	Series    *SeriesRef     `json:"series"`
-	Unit      string         `json:"unit"`   // book | volume (单行本) | chapter (话)
+	Unit      string         `json:"unit"`   // book | volume (tankobon) | chapter
 	Volume    *float64       `json:"volume"` // the volume a chapter belongs to
 	Cover     *CoverRef      `json:"cover"`
 	Formats   []string       `json:"formats"`
@@ -137,7 +137,7 @@ type Book struct {
 	People           []PersonRef  `json:"people"`
 	Tags             []string     `json:"tags"`
 	Genres           []string     `json:"genres"` // derived from the tags (internal/metadata/genres.go)
-	Rating           *float64     `json:"rating"` // 0..10 from RatingSource (豆瓣评分)
+	Rating           *float64     `json:"rating"` // 0..10 from RatingSource (Douban rating)
 	RatingSource     *string      `json:"ratingSource"`
 	Files            []BookFile   `json:"files"`
 	ExternalIDs      []ExternalID `json:"externalIds"`
@@ -155,7 +155,7 @@ type SeriesSummary struct {
 	Name        string      `json:"name"`
 	Cover       *CoverRef   `json:"cover"`
 	BookCount   int         `json:"bookCount"`
-	Unit        string      `json:"unit"` // the unit most of its books are (book | volume | chapter): 「12 话」
+	Unit        string      `json:"unit"` // the unit most of its books are (book | volume | chapter): "12 chapters"
 	UnreadCount int         `json:"unreadCount"`
 	Status      string      `json:"status"` // ongoing | completed | unknown
 	Authors     []PersonRef `json:"authors"`
@@ -172,7 +172,7 @@ type Series struct {
 	SourceLinks  []SourceLink  `json:"sourceLinks"`
 	LockedFields []string      `json:"lockedFields"`
 	Books        []BookSummary `json:"books"`
-	// Relations: other works related to this one (续作 / 前作 / 外传 / 改编 / 相关)
+	// Relations: other works related to this one (sequel / prequel / side story / adaptation / related)
 	Relations []SeriesRelation `json:"relations"`
 }
 
@@ -190,7 +190,7 @@ type PersonSummary struct {
 }
 
 // ShelfItem is one entry of a shelf that mixes works: a book, or a series standing for the books of it that
-// arrived together (a comic imported with its chapters is one entry, "新增 N 话").
+// arrived together (a comic imported with its chapters is one entry, "N new chapters").
 type ShelfItem struct {
 	Book     *BookSummary   `json:"book,omitempty"`
 	Series   *SeriesSummary `json:"series,omitempty"`
@@ -201,7 +201,7 @@ type ShelfItem struct {
 
 type Home struct {
 	ContinueReading []BookSummary   `json:"continueReading"`
-	Recent          []ShelfItem     `json:"recent"`        // 最近添加, comic series grouped
+	Recent          []ShelfItem     `json:"recent"`        // "Recently added", comic series grouped
 	RecentlyAdded   []BookSummary   `json:"recentlyAdded"` // books outside comic series (older clients)
 	RecentSeries    []SeriesSummary `json:"recentSeries"`
 	Libraries       []Library       `json:"libraries"`
@@ -257,7 +257,7 @@ type Candidate struct {
 	Tags          []string         `json:"tags"`
 	URL           *string          `json:"url"`
 	Score         float64          `json:"score"`
-	Rating        *float64         `json:"rating"` // 0..10, from the provider's readers (豆瓣评分)
+	Rating        *float64         `json:"rating"` // 0..10, from the provider's readers (Douban rating)
 }
 
 type CandidateSeries struct {

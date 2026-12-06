@@ -403,7 +403,7 @@ func (m *Manager) UpdateLibrary(ctx context.Context, id int64, in LibraryInput) 
 	return m.Library(ctx, id)
 }
 
-// DeleteLibrary removes the library from 书库; its files (on disk or in OpenList) are never touched.
+// DeleteLibrary removes the library from bookhub; its files (on disk or in OpenList) are never touched.
 func (m *Manager) DeleteLibrary(ctx context.Context, id int64) error {
 	l, err := m.libraryRow(ctx, id)
 	if err != nil {

@@ -37,7 +37,7 @@ export default function RootLayout() {
   const system = useColorScheme();
   const scheme: Scheme = pref === "light" || pref === "dark" ? pref : system === "dark" ? "dark" : "light";
   // Native views (tab bar, screen containers, alerts, keyboard) take the app's choice, not only the system's:
-  // without the override a 夜间 choice on a phone in light mode left native backgrounds white.
+  // without the override a Night choice on a phone in light mode left native backgrounds white.
   useEffect(() => {
     if (Platform.OS !== "web") Appearance.setColorScheme(pref === "system" ? "auto" : pref);
   }, [pref]);
@@ -75,7 +75,7 @@ export default function RootLayout() {
     else stopEvents(true);
   }, [loaded, token]);
 
-  // No login gate: the app opens on the tabs; signed-out screens point to 我的 → 账号与服务器 (/account).
+  // No login gate: the app opens on the tabs; signed-out screens point to Me → Account & server (/account).
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider key={treeScheme}>
@@ -118,7 +118,7 @@ export default function RootLayout() {
 }
 
 // A render error anywhere below shows this instead of killing the app (expo-router picks up the export).
-// The error is logged (lib/log.ts), and 反馈问题 uploads the log with it.
+// The error is logged (lib/log.ts), and "Report a problem" uploads the log with it.
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
   useEffect(() => {
     logger("crash").error("render error", error);

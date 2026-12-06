@@ -1,6 +1,6 @@
 // Comic reader chrome (docs/READER.md §3 "Comics"), separate from the text reader's: tap layouts instead of the 3×3
-// grid, a bottom panel with the page slider (reversed for right-to-left) and 阅读模式 / 页面 / 适应 / 下一话 / 设置, a
-// page-number pill while reading, a tabbed settings sheet (模式 / 显示 / 操作) and a page grid. Modelled on Mihon
+// grid, a bottom panel with the page slider (reversed for right-to-left) and Reading mode / Pages / Fit / Next chapter / Settings, a
+// page-number pill while reading, a tabbed settings sheet (Mode / Display / Controls) and a page grid. Modelled on Mihon
 // (Tachiyomi) and Kavita.
 import type { ComicSettings, ReaderSettings, TapAction } from "@shared/reader-protocol";
 import type { Relocation } from "../engine";
@@ -132,7 +132,7 @@ export class ComicPanel {
 type Tab = "mode" | "display" | "touch";
 const TAB_NAMES: [Tab, string][] = [["mode", "模式"], ["display", "显示"], ["touch", "操作"]];
 
-/** The 阅读模式 cards: mode + direction together, the way readers think of them. */
+/** The Reading mode cards: mode + direction together, the way readers think of them. */
 const MODES: { id: string; label: string; sub: string; icon: string; apply: Partial<C> }[] = [
   { id: "ltr", label: "从左到右", sub: "单页", icon: "pageLtr", apply: { mode: "single", direction: "ltr" } },
   { id: "rtl", label: "从右到左", sub: "单页 · 日漫", icon: "pageRtl", apply: { mode: "single", direction: "rtl" } },
@@ -186,7 +186,7 @@ function rows(host: ComicHost, tab: Tab, rerender: () => void): HTMLElement[] {
     );
     return out;
   }
-  // 操作
+  // Controls
   const diagram = (layout: C["tapLayout"]) =>
     h("div", { class: "tapmap" }, ...(TAPS[layout]).map((a) => h("i", { class: `z-${c.tapInvert && a !== "menu" ? (a === "prev" ? "next" : "prev") : a}` })));
   const layouts = (Object.keys(TAPS) as C["tapLayout"][]).map((l) =>

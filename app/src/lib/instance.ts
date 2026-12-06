@@ -1,5 +1,5 @@
 // Per-instance default server baked in at build time (app.config.ts `extra.server`, from APP_SERVER).
-// On web (automated testing) the Metro dev server proxies /api and /reader to the 书库 server
+// On web (automated testing) the Metro dev server proxies /api and /reader to the bookhub server
 // (metro.config.js), so the page's own origin is the default.
 import { Platform } from "react-native";
 import Constants from "expo-constants";

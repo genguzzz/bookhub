@@ -1,4 +1,4 @@
-// The app opens without a login screen (server, account and password live in 我的 → 账号与服务器, /account).
+// The app opens without a login screen (server, account and password live in Me → Account & server, /account).
 // Screens that need the server show this empty state while signed out; books already on this phone stay readable.
 import type { ComponentType } from "react";
 import { ScrollView, View } from "react-native";

@@ -73,7 +73,7 @@ export function readerPageUri(): Promise<string> {
     installing = install();
     installing.catch((e: unknown) => {
       log.error("install failed", e);
-      installing = null; // the next open tries again (an explicit user action: 重试 or opening a book)
+      installing = null; // the next open tries again (an explicit user action: Retry or opening a book)
     });
   }
   return installing;

@@ -1,5 +1,5 @@
-// 分享管理: every share link of the user (an admin: everyone's) — share again, copy, revoke (GET/DELETE
-// /api/shares). Same rows and copy as 设置 → 分享管理 on the web (web/src/sharing/ShareDialog.tsx ShareList).
+// Share management: every share link of the user (an admin: everyone's) — share again, copy, revoke (GET/DELETE
+// /api/shares). Same rows and copy as Settings → Share management on the web (web/src/sharing/ShareDialog.tsx ShareList).
 import { FlatList, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { ShareRow } from "@/components/ShareSheet";

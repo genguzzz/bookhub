@@ -233,7 +233,7 @@ export function TabsSkeleton({ n = 4 }: { n?: number }) {
   );
 }
 
-/** 继续阅读 / 书库 cards on the home page (.cont). */
+/** "Continue reading" / library cards on the home page (.cont). */
 export function ContSkeleton({ n = 2, cover = true }: { n?: number; cover?: boolean }) {
   return (
     <Busy className="cont">
@@ -251,7 +251,7 @@ export function ContSkeleton({ n = 2, cover = true }: { n?: number; cover?: bool
   );
 }
 
-/** 书单 tiles (.ctile). */
+/** List tiles (.ctile). */
 export function CollectionGridSkeleton({ n = 6 }: { n?: number }) {
   return (
     <Busy className="bgrid cgrid">

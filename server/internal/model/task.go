@@ -43,7 +43,7 @@ var DownloadSteps = []TaskStep{
 	{Key: "index", Label: "索引", State: "pending"},
 }
 
-// Steps of a download from a BitTorrent source (docs/DESIGN.md §6 "Magnet downloads"). 选种 happened in the client.
+// Steps of a download from a BitTorrent source (docs/DESIGN.md §6 "Magnet downloads"). Picking the torrent happened in the client.
 var TorrentSteps = []TaskStep{
 	{Key: "pick", Label: "选种", State: "done"},
 	{Key: "queue", Label: "添加到下载器", State: "pending"},

@@ -216,7 +216,7 @@ export function ask(message: string, screen?: string) {
   void run((signal) => fetch(api.aiChatUrl(), { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal }));
 }
 
-/** 重试: drop the failed answer and re-ask the chat's last question. */
+/** Retry: drop the failed answer and re-ask the chat's last question. */
 export function retry() {
   if (state.busy || state.chatId == null) return;
   const p = getPrefs();

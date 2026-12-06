@@ -4,7 +4,7 @@
 #   data/sample/library-comics/  comic library root: a 2-volume CBZ series with ComicInfo.xml
 #   data/sample/books/           files offered by the `sample` source (search → download → import tests)
 #   data/sample/comics/          a comic with chapters of page images for the `sample` source
-# Texts are public domain (陶渊明, 鲁迅 1918, 李白, Lewis Carroll 1865). Re-running replaces data/sample.
+# Texts are public domain (Tao Yuanming, Lu Xun 1918, Li Bai, Lewis Carroll 1865). Re-running replaces data/sample.
 # Usage: scripts/sample-library.sh [data-dir]   (default: ./data next to the repo root)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

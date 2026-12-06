@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Web UI e2e against the Go-served build: login → 找书 sample source → download → book → reader → progress.
+# Web UI e2e against the Go-served build: login → "Find books" sample source → download → book → reader → progress.
 # Needs Python Playwright with its Chromium (pip install playwright && playwright install chromium); see docs/DEV.md.
 # Usage: scripts/e2e/web.py [base]   base = http://127.0.0.1:8090 (Go-served build) or http://127.0.0.1:5173 (vite dev); API calls go to base too
 import json, os, sys, time, urllib.request, urllib.parse
@@ -12,7 +12,7 @@ def api(m, p, b=None, tok=None):
     r = urllib.request.Request(BASE+p, data=json.dumps(b).encode() if b is not None else None, method=m, headers={"content-type":"application/json", **({"authorization":"Bearer "+tok} if tok else {})})
     x = o.open(r, timeout=60).read(); return json.loads(x) if x else {}
 T = api("POST", "/api/auth/login", {"username":"admin","password":"bookhub-dev","device":"web-e2e"})["token"]
-# make the sample 桃花源记 downloadable again
+# make the sample "Peach Blossom Spring" downloadable again
 for it in api("GET", "/api/sources/sample/search?q="+urllib.parse.quote("桃花"), tok=T)["items"]:
     if it.get("inLibrary"): api("DELETE", f"/api/books/{it['inLibrary']['bookId']}?files=true", tok=T)
 item = [i for i in api("GET", "/api/sources/sample/search?q="+urllib.parse.quote("桃花"), tok=T)["items"] if "epub" in i["formats"]][0]

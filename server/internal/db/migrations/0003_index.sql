@@ -1,6 +1,6 @@
 -- Book index (docs/DESIGN.md §8 "Index"): author profiles from Wikipedia / Wikidata, a book's rating from its
 -- metadata provider, and genres (the fixed list in internal/metadata/genres.go) derived from the book's tags.
-ALTER TABLE person ADD COLUMN description TEXT;   -- one line, e.g. 中国科幻作家
+ALTER TABLE person ADD COLUMN description TEXT;   -- one line, e.g. "Chinese science fiction writer"
 ALTER TABLE person ADD COLUMN bio TEXT;
 ALTER TABLE person ADD COLUMN born TEXT;          -- YYYY[-MM[-DD]]
 ALTER TABLE person ADD COLUMN died TEXT;

@@ -1,6 +1,6 @@
 // Share link pages (docs/DESIGN.md §15 "Share links"), open without an account: /s/:token is the shared book,
 // series (chapters grouped by volume) or list, /s/:token/b/:bookId a book of a shared series or list, /s/:token/read/:bookId/:fileId reads a file online. The header
-// offers 登录 and 去首页 (the library itself needs an account). A password share asks once; the password stays in
+// offers sign-in and a link to the home page (the library itself needs an account). A password share asks once; the password stays in
 // this tab (sessionStorage) and the server's key goes on cover and file URLs.
 
 import { useEffect, useState } from "react";
@@ -129,7 +129,7 @@ function BookView({ token, b, share }: { token: string; b: PublicBook; share: Pu
 
 const SERIES_STATUS = { ongoing: "连载中", completed: "已完结", unknown: null } as const;
 
-/** 「第 12 话」 / 「第 3 卷」 for a numbered card whose title does not say it already. */
+/** "Chapter 12" / "Volume 3" for a numbered card whose title does not say it already. */
 function unitLabel(b: PublicBookCard): string {
   if (b.index == null || b.unit === "book") return b.title;
   const n = `第 ${b.index} ${UNIT_WORD[b.unit]}`;

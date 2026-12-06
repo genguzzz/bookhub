@@ -22,6 +22,15 @@ progress sync, plus online sources → download → ingest. `server/` Go 1.25 (o
   Update the doc in the same change.
 - **Failures leave a log line** (server `logx.Logger("mod")`, app `lib/log.ts`); secrets never appear ("set, N chars").
 
+## Language (owner rule)
+
+- **Code comments, commit messages (subject and body), tag messages and the default `README.md` are English only.**
+  The UI stays Simplified Chinese (see UI rules), so Chinese belongs in UI strings and user-facing messages only.
+  In a comment, refer to a UI label by an English description (the "Find books" page), not the Chinese text.
+- `README.zh-CN.md` is the Chinese translation of `README.md`; update both together.
+- Enforced by `.githooks` (`scripts/english-check.py`: commit-msg rejects Chinese in the message, pre-commit rejects
+  added comment lines with Chinese); `scripts/english-check.py all` checks the whole tree.
+
 ## Secrets and hosts
 
 Nothing deployment-specific is committed: hosts, bundle ids, tokens, credentials live in env files outside the repo
@@ -64,4 +73,5 @@ never revert another builder's requirements.
 
 ## Workflow
 
-Develop and test locally. Do not deploy, push, create repos or touch DNS unless the owner asks. The owner commits.
+Develop and test locally. Do not deploy, push, create repos or touch DNS unless the owner asks. Commit only when the
+owner asks, with an English message.

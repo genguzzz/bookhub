@@ -63,7 +63,7 @@ func torrentRig(t *testing.T, kind model.Kind) (*env, *qbittest.Server, string) 
 		c.QBURL, c.QBUser, c.QBPassword, c.QBCategory = qb.URL, qbittest.User, qbittest.Password, "bookhub"
 		c.QBSavePath, c.QBLocalPath = "/downloads/bookhub", filepath.Join(olRoot, "nas", "dl")
 		c.QBStallMinutes, c.QBMetadataMinutes = 1, 1
-		// metadata providers (元数据 step) go to a dead proxy: no network in tests; the fakes on 127.0.0.1 are direct
+		// metadata providers (Metadata step) go to a dead proxy: no network in tests; the fakes on 127.0.0.1 are direct
 		c.Proxy, c.NoProxy = "http://127.0.0.1:9", "127.0.0.1"
 	})
 	e.library(t, kind)

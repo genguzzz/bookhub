@@ -75,7 +75,7 @@ function set(key: string, patch: Partial<Entry<unknown>>) {
 const inflight = new Map<string, Promise<unknown>>();
 
 /** Fetch a key. A load already running for the key is shared (two screens, a quick re-focus). A failure is
- * remembered like an answer (`at`), so focus does not refetch it at once: the error shows with 重试 until then. */
+ * remembered like an answer (`at`), so focus does not refetch it at once: the error shows with Retry until then. */
 export function load<T>(key: string, fn: () => Promise<T>): Promise<T | undefined> {
   const running = inflight.get(key) as Promise<T | undefined> | undefined;
   if (running) return running;

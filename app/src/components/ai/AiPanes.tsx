@@ -1,5 +1,5 @@
-// Panes that slide over the chat inside the assistant sheet: 历史对话 (GET /api/ai/chats: open, delete) and
-// 偏好与记忆 (GET /api/ai/notes: what the assistant remembers, by kind; the user adds and deletes entries).
+// Panes that slide over the chat inside the assistant sheet: chat history (GET /api/ai/chats: open, delete) and
+// preferences and memory (GET /api/ai/notes: what the assistant remembers, by kind; the user adds and deletes entries).
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";

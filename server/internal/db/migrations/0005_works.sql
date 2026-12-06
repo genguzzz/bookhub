@@ -1,6 +1,6 @@
 -- Works structure (docs/DESIGN.md §3 "Works, volumes and chapters"): a series is the work; its books are whole
--- books, volumes (单行本) or chapters (话), and a chapter may belong to a volume. Series relate to each other
--- (续作 / 前作 / 外传 / 改编 …). Shares can open a whole series.
+-- books, volumes (tankobon) or chapters, and a chapter may belong to a volume. Series relate to each other
+-- (sequel / prequel / side story / adaptation …). Shares can open a whole series.
 
 ALTER TABLE book ADD COLUMN unit TEXT NOT NULL DEFAULT 'book' CHECK (unit IN ('book','volume','chapter'));
 ALTER TABLE book ADD COLUMN volume REAL;  -- the volume a chapter belongs to (ComicInfo Volume); a volume's own number is series_index

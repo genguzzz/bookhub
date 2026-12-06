@@ -1,4 +1,4 @@
-// 书单: manual lists and smart lists (rules), shared or private.
+// Lists: manual lists and smart lists (rules), shared or private.
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import type { Collection, RuleTerm, SmartRule } from "@shared/api-types";

@@ -1,4 +1,4 @@
-// 任务 (downloads, scans, metadata, imports, update checks; live over SSE) and 待入库 (files waiting for approval).
+// Tasks (downloads, scans, metadata, imports, update checks; live over SSE) and pending imports (files waiting for approval).
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import type { IngestItem, Task } from "@shared/api-types";
@@ -177,7 +177,7 @@ function TaskCard({ t, i = 0, nav, onRemoved }: { t: Task; i?: number; nav: Retu
   );
 }
 
-// ---------- 待入库 ----------
+// ---------- Pending imports ----------
 export function IngestPage() {
   const items = useLoad(() => api.ingestQueue(), []);
   const libs = useLoad(() => api.libraries(), []);

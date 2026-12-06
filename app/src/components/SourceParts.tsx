@@ -1,4 +1,4 @@
-// Pieces shared by 发现, the source page and the item page: a source item row, a source status line, and
+// Pieces shared by Discover, the source page and the item page: a source item row, a source status line, and
 // running the action an error names (API.md errors: verify / login / settings / retry / reauth / open_task).
 import { Text, View } from "react-native";
 import { router } from "expo-router";
@@ -65,7 +65,7 @@ export function StatusDot({ status }: { status: SourceStatus }) {
   );
 }
 
-/** onOpen: runs before the source page opens (the 来源 sheet closes itself). */
+/** onOpen: runs before the source page opens (the Sources sheet closes itself). */
 export function SourceCard({ s, onOpen }: { s: SourceInfo; onOpen?: () => void }) {
   return (
     <Press onPress={() => { onOpen?.(); router.push(sourceHref(s.id)); }} label={s.name} scale={0.98} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: radius.md, backgroundColor: colors.card, opacity: s.enabled ? 1 : 0.6 }}>
@@ -81,7 +81,7 @@ export function SourceCard({ s, onOpen }: { s: SourceInfo; onOpen?: () => void }
   );
 }
 
-/** A source item as a cover card, for the two-column feeds on 发现 and the source page. */
+/** A source item as a cover card, for the two-column feeds on Discover and the source page. */
 export function SourceItemCard({ item, width }: { item: SourceItem; width: number }) {
   const meta = [item.year, item.formats[0]?.toUpperCase(), item.size ? size(item.size) : null, torrentMeta(item)].filter(Boolean).join(" · ");
   return (
@@ -116,7 +116,7 @@ export function RankBadge({ rank }: { rank: number }) {
   );
 }
 
-/** A site's rating as the server words it (「豆瓣 ★ 8.9」「推荐值 93%」). */
+/** A site's rating as the server words it (e.g. "Douban ★ 8.9", "recommendation 93%"). */
 export function RatingText({ rating, count, size = 12 }: { rating: NonNullable<SourceItem["rating"]>; count?: boolean; size?: number }) {
   return (
     <Text style={{ fontSize: size, color: colors.warning, fontWeight: "700", marginTop: 2 }} numberOfLines={1}>
@@ -167,7 +167,7 @@ export function SourceItemRow({ item }: { item: SourceItem }) {
   );
 }
 
-/** 做种 N · indexer, for BitTorrent results (they have no cover, so lists show them as rows). */
+/** Seeders N · indexer, for BitTorrent results (they have no cover, so lists show them as rows). */
 export function torrentMeta(item: SourceItem): string | null {
   return item.torrent ? `做种 ${item.torrent.seeders} · ${item.torrent.indexer}` : null;
 }

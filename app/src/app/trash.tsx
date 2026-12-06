@@ -1,4 +1,4 @@
-// 回收站: books moved out of the library; restore, or (admin) delete for good.
+// Trash: books moved out of the library; restore, or (admin) delete for good.
 import { FlatList, View } from "react-native";
 import { BookRow } from "@/components/BookCards";
 import { EmptyState, ErrorBox, IconButton, MoreFooter, PillButton, Pull, Screen, TopBar, confirm, toast, toastError } from "@/components/ui"

@@ -19,7 +19,7 @@ type Mirrors struct {
 	settings *Settings
 
 	mu      sync.Mutex
-	results map[string]string // base → "正常 0.8 s" / "失败：…"
+	results map[string]string // base → "OK 0.8 s" / "Failed: …" (in Chinese)
 	checked time.Time
 }
 
@@ -107,7 +107,7 @@ func (m *Mirrors) Check(ctx context.Context, probe func(ctx context.Context, bas
 	return nil
 }
 
-// Details returns "当前镜像" plus the last check results as status rows.
+// Details returns "Current mirror" plus the last check results as status rows.
 func (m *Mirrors) Details() []model.LabelValue {
 	out := []model.LabelValue{{Label: "当前镜像", Value: strings.TrimPrefix(m.Current(), "https://")}}
 	m.mu.Lock()

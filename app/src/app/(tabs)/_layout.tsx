@@ -3,7 +3,7 @@ import { NativeTabs } from "expo-router/native-tabs";
 import { colors } from "@/lib/theme";
 import { useActiveCount, useIngestPending } from "@/lib/tasks";
 
-// Five tabs on the system tab bar. 任务 badge = running/queued tasks + files waiting in 待入库 (from SSE).
+// Five tabs on the system tab bar. The Tasks badge = running/queued tasks + files waiting in the ingest queue (from SSE).
 export default function TabsLayout() {
   const active = useActiveCount();
   const pending = useIngestPending();

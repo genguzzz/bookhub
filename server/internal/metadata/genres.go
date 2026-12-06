@@ -6,14 +6,14 @@ import (
 	"bookhub/internal/model"
 )
 
-// Genre is one entry of THE genre list (docs/DESIGN.md §8 "Index"): the 分类 filter of 书库. A book's genres are
-// derived from its tags (豆瓣 member tags, Open Library subjects, source tags), so they follow every tag change;
+// Genre is one entry of THE genre list (docs/DESIGN.md §8 "Index"): the Category filter of bookhub. A book's genres are
+// derived from its tags (Douban member tags, Open Library subjects, source tags), so they follow every tag change;
 // they are never edited directly. A tag matches when it contains a keyword (case-insensitive).
 type Genre struct {
 	Name     string
 	Kinds    []model.Kind
 	Keywords []string
-	// Not: a tag containing one of these never counts for this genre (网络文学 is not 文学)
+	// Not: a tag containing one of these never counts for this genre (web fiction is not literature)
 	Not []string
 }
 
@@ -85,7 +85,7 @@ func Classify(kind model.Kind, tags []string) []string {
 	return out
 }
 
-// matchTag: Chinese keywords match inside a tag (硬科幻 ⊃ 科幻); Latin ones as whole words (art ∌ smart).
+// matchTag: Chinese keywords match inside a tag ("hard SF" ⊃ "SF"); Latin ones as whole words (art ∌ smart).
 func matchTag(tag, kw string) bool {
 	if kw[0] >= 0x80 {
 		return strings.Contains(tag, kw)

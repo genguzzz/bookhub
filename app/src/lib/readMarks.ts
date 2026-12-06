@@ -1,4 +1,4 @@
-// The chapter of an online comic last opened on this phone (source item → chapter id), for 继续阅读 on the item page.
+// The chapter of an online comic last opened on this phone (source item → chapter id), for "Continue reading" on the item page.
 // Online chapters are not library books, so the server keeps no progress for them (docs/READER.md §6). One small
 // JSON file next to the book cache; localStorage on web.
 import { useSyncExternalStore } from "react";

@@ -74,7 +74,7 @@ func TestLargeCover(t *testing.T) {
 	}
 }
 
-// Newer books have a "g" in the reader key; cutting the key at it gave a 404 「微信读书上没有这本书」.
+// Newer books have a "g" in the reader key; cutting the key at it gave a 404 ("this book is not on WeChat Read").
 func TestReaderKeyWithG(t *testing.T) {
 	it, ok := bookInfo{Title: "长安的荔枝", ReaderLink: "https://weread.qq.com/web/reader/cc932860813ab67c2g014597"}.item()
 	if !ok || it.ID != "cc932860813ab67c2g014597" {

@@ -1,4 +1,4 @@
-// Package weread is the 微信读书 recommendation index (no downloads): the site's rankings, search and details,
+// Package weread is the WeChat Read recommendation index (no downloads): the site's rankings, search and details,
 // all from endpoints its web reader uses without login.
 //
 //	rankings  GET weread.qq.com/web/bookListInCategory/{category}?maxIndex={offset}&rank=1 (JSON, 20 per page;
@@ -203,7 +203,7 @@ func (b bookInfo) item() (model.SourceItem, bool) {
 	if len(b.PublishTime) >= 4 {
 		it.Year = srcutil.Int(b.PublishTime[:4])
 	}
-	// newRating is the 推荐值 in per mille (930 = 93.0%)
+	// newRating is the recommendation score in per mille (930 = 93.0%)
 	it.Rating = srcutil.Rating("推荐值", float64(b.NewRating)/10, 100, b.NewRatingCount)
 	if c := strings.TrimSpace(b.Category); c != "" {
 		it.Tags = append(it.Tags, c)
@@ -229,7 +229,7 @@ func largeCover(u string) string {
 
 var authorSplitRE = regexp.MustCompile(`\s+|[、,，]`)
 
-// splitAuthors: 「罗杰·洛温斯坦」, 「刘慈欣 等」, 「[美]A、B」.
+// splitAuthors: "Roger Lowenstein", "Liu Cixin et al.", "[US]A, B" (Chinese punctuation and markers).
 func splitAuthors(s string) []string {
 	out := []string{}
 	for _, p := range authorSplitRE.Split(strings.TrimSpace(s), -1) {

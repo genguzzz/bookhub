@@ -1,7 +1,7 @@
 package api
 
 // App logs and feedback (docs/API.md §Logs and feedback).
-// Logs: the app uploads its log files (我的 → 反馈问题, 上传日志, or automatically on the launch after an
+// Logs: the app uploads its log files (Me → Report a problem, Upload logs, or automatically on the launch after an
 // abnormal exit); each upload is $DATA_DIR/logs/<id>.log plus <id>.json (device, version, reason, user).
 // Feedback: one JSON file per report in $DATA_DIR/feedback, optionally linking an uploaded log.
 

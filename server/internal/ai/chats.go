@@ -57,7 +57,7 @@ type Chat struct {
 	ID          int64     `json:"id"`
 	Title       string    `json:"title"`
 	Running     bool      `json:"running"`
-	Interrupted bool      `json:"interrupted"` // the last question has no answer (server restarted mid-turn): offer 重试
+	Interrupted bool      `json:"interrupted"` // the last question has no answer (server restarted mid-turn): offer Retry
 	Messages    []Message `json:"messages"`
 }
 
@@ -242,8 +242,8 @@ func (s chatStore) delete(ctx context.Context, userID, id int64) error {
 
 // ---------- past conversations, for list_chats / read_chat ----------
 
-// plain is a message as text; ```cards blocks become their titles in order ("[卡片：1.《三体》(book:12) …]"),
-// so "上次推荐的第一本" resolves.
+// plain is a message as text; ```cards blocks become their titles in order ("[Cards: 1. <The Three-Body Problem> (book:12) …]", in Chinese),
+// so "the first one you recommended last time" resolves.
 func plain(m Message) string {
 	text := m.Content
 	if text == "" {

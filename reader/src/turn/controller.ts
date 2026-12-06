@@ -19,7 +19,7 @@ export interface GestureHost {
   rtl(): boolean;
   /** A text selection is in progress: no turns. */
   selecting(): boolean;
-  /** The grab point is a page corner in 仿真 mode: a diagonal pull (up to ~70° off horizontal) curls it. */
+  /** The grab point is a page corner in curl mode: a diagonal pull (up to ~70° off horizontal) curls it. */
   cornerGrab?(p: Point): boolean;
   /** A touch started while a turn still animates: finish that animation now, so the next swipe is not lost. */
   hurry?(): void;
@@ -128,7 +128,7 @@ export class TurnController {
       if (Math.hypot(dx, dy) < SLOP) return;
       const late = e.timeStamp - t.t0 > LONG_PRESS && t.type !== "mouse";
       const grab = { x: t.x0, y: t.y0 };
-      // A slanted swipe turns the page anywhere (up to ~65° off horizontal; a 仿真 corner ~70°): only a mostly
+      // A slanted swipe turns the page anywhere (up to ~65° off horizontal; a curl corner ~70°): only a mostly
       // vertical move is left alone.
       const horizontal = Math.abs(dx) >= Math.abs(dy) * SLANT ||
         (Math.abs(dx) >= Math.abs(dy) * 0.35 && !!this.host.cornerGrab?.(grab));

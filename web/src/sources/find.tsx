@@ -1,6 +1,6 @@
-// 找资源 on an index item's page (豆瓣读书, 微信读书, Open Library, Bangumi, AniList): the server searches every enabled
-// download source of the item's kind (API.md §7 "找资源"); each source shows its results or its own error. A result
-// opens that source's item page, where the existing download / 入库 actions are.
+// Find sources on an index item's page (Douban Books, WeChat Read, Open Library, Bangumi, AniList): the server searches every enabled
+// download source of the item's kind (API.md §7 "Find sources"); each source shows its results or its own error. A result
+// opens that source's item page, where the existing download / import actions are.
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import type { FindGroup, FindResult } from "@shared/api-types";

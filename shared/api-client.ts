@@ -205,7 +205,7 @@ export function createApi(opts: ClientOptions) {
     sourceSections: (id: string) => get<T.ExploreSections>(`/api/sources/${enc(id)}/explore`),
     sourceExplore: (id: string, sectionId: string, page = 1) => get<T.SourcePage>(`/api/sources/${enc(id)}/explore/${enc(sectionId)}`, { page }),
     sourceItem: (id: string, itemId: string) => get<T.SourceDetail>(`/api/sources/${enc(id)}/items/${enc(itemId)}`),
-    /** 找资源: search the download sources for an (index) item; q overrides the default query. */
+    /** Find sources: search the download sources for an (index) item; q overrides the default query. */
     sourceItemFind: (id: string, itemId: string, q?: string) =>
       get<T.FindResult>(`/api/sources/${enc(id)}/items/${enc(itemId)}/find`, q ? { q } : {}),
     chapterPages: (id: string, itemId: string, chapterId: string) =>
@@ -222,7 +222,7 @@ export function createApi(opts: ClientOptions) {
     deleteTask: (id: T.Id) => del(`/api/tasks/${id}`),
     clearTasks: () => del("/api/tasks", undefined, { state: "finished" }),
     ingest: (status: T.IngestItem["status"] = "pending") => get<T.IngestItem[]>("/api/ingest", { status }),
-    /** The 待入库 list: items waiting for a decision and items that failed (unrecognised file, failed import),
+    /** The pending-import list: items waiting for a decision and items that failed (unrecognised file, failed import),
      * which stay until the user removes them, newest first. */
     ingestQueue: async () => {
       const [pending, failed] = await Promise.all([get<T.IngestItem[]>("/api/ingest", { status: "pending" }), get<T.IngestItem[]>("/api/ingest", { status: "failed" })]);
@@ -324,7 +324,7 @@ export function aiCardRefs(block: string): { ref: string; note: string }[] {
   return out;
 }
 
-/** 「7s · 18.2k tokens · $0.012」 under an answer. */
+/** "7s · 18.2k tokens · $0.012" under an answer. */
 export function aiCostLine(m: { latencyMs?: number; usage?: T.AiUsage; costUsd?: number }): string {
   const parts: string[] = [];
   if (m.latencyMs) parts.push(`${Math.round(m.latencyMs / 1000)}s`);
@@ -347,7 +347,7 @@ export function searchableSources<S extends { enabled: boolean; caps: { search: 
   return list.filter((s) => s.enabled && s.caps.search && s.status.state !== "needs_setup" && s.status.state !== "disabled");
 }
 
-/** 发现 / 找书 order: recommendation indexes (榜单) first, then the download sources, each in registry order. */
+/** Discover / "Find books" order: recommendation indexes (rankings) first, then the download sources, each in registry order. */
 export function discoverOrder<S extends { caps: { index: boolean } }>(list: S[]): S[] {
   return [...list.filter((s) => s.caps.index), ...list.filter((s) => !s.caps.index)];
 }
@@ -357,14 +357,14 @@ export const UNIT_WORD: Record<T.BookUnit, string> = { book: "本", volume: "卷
 export const RELATION_LABEL: Record<T.SeriesRelationKind, string> = {
   sequel: "续作", prequel: "前作", spin_off: "衍生", side_story: "外传", adaptation: "改编", other: "相关",
 };
-/** The word for what a share opens, in titles (「分享系列「X」」) and list rows (「书单 · X」); a book has none. */
+/** The word for what a share opens, in titles ("Shared series X") and list rows ("List · X"); a book has none. */
 export const SHARE_KIND_WORD: Record<T.ShareKind, string> = { book: "", series: "系列", collection: "书单" };
-/** 「新增 12 话」 for a shelf entry standing for a series batch. */
+/** "12 new chapters" for a shelf entry standing for a series batch. */
 export function newBooksLabel(it: { newCount?: number; newUnit?: T.BookUnit }): string | null {
   if (!it.newCount) return null;
   return `新增 ${it.newCount} ${UNIT_WORD[it.newUnit ?? "book"]}`;
 }
-/** A series' books grouped by volume for its page: chapters under 「第 N 卷」, volumes and loose chapters by themselves. */
+/** A series' books grouped by volume for its page: chapters under "Volume N", volumes and loose chapters by themselves. */
 export function groupByVolume<B extends { unit: T.BookUnit; volume: number | null }>(books: B[]): { volume: number | null; books: B[] }[] {
   const out: { volume: number | null; books: B[] }[] = [];
   for (const b of books) {
@@ -376,7 +376,7 @@ export function groupByVolume<B extends { unit: T.BookUnit; volume: number | nul
   return out;
 }
 
-/** How a book is named in lists and cards: a comic chapter or volume (「第3话」) carries its series name, since
+/** How a book is named in lists and cards: a comic chapter or volume ("Chapter 3") carries its series name, since
  * chapters of different series share names. Detail pages show the plain title under the series link. */
 export function displayTitle(b: { kind: string; title: string; series: { name: string } | null }): string {
   if (b.kind !== "comic" || !b.series || b.title.includes(b.series.name)) return b.title;

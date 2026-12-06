@@ -267,7 +267,7 @@ func (m media) title() string {
 	return ""
 }
 
-// kind: light novels are ebooks (找资源 asks ebook sources for them), everything else a comic.
+// kind: light novels are ebooks (Find downloads asks ebook sources for them), everything else a comic.
 func (m media) kind() model.Kind {
 	if m.Format == "NOVEL" {
 		return model.KindEbook

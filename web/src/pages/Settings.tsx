@@ -1,4 +1,4 @@
-// 设置: 外观, 账户 (password, tokens, KOReader), 书库, 来源, 用户, 系统, 回收站.
+// Settings: Appearance, Account (password, tokens, KOReader), Libraries, Sources, Users, System, Trash.
 import { useEffect, useState } from "react";
 import { NavLink, useNavigate, useParams, useSearchParams } from "react-router";
 import type { ApiToken, Library, LibraryStorage, SourceInfo, SourceInfoWithSettings, SourceSetting } from "@shared/api-types";
@@ -79,7 +79,7 @@ function Card({ title, children, action }: { title: string; children: React.Reac
   );
 }
 
-// ---------- 外观 ----------
+// ---------- Appearance ----------
 function Appearance() {
   const [pref, setPref] = useState<ThemePref>(getThemePref());
   return (
@@ -108,7 +108,7 @@ function Appearance() {
   );
 }
 
-// ---------- 账户 ----------
+// ---------- Account ----------
 function Account() {
   const me = useMe();
   const tokens = useLoad(() => api.tokens(), []);
@@ -242,7 +242,7 @@ function Account() {
   );
 }
 
-// ---------- 书库 ----------
+// ---------- Libraries ----------
 function Libraries() {
   const libs = useLoad(() => api.libraries(), []);
   useReloadOn(libs.reload, (ev) => ev.type === "library.changed" || ev.type === "library.scan");
@@ -410,7 +410,7 @@ function FolderPicker({ storage, start, onPick, onClose }: { storage: LibrarySto
   );
 }
 
-// ---------- 来源 ----------
+// ---------- Sources ----------
 function Sources() {
   const me = useMe();
   const [params] = useSearchParams();
@@ -622,7 +622,7 @@ function SettingField({ f, value, onChange, disabled }: { f: SourceSetting; valu
   );
 }
 
-// ---------- 用户 ----------
+// ---------- Users ----------
 function Users() {
   const me = useMe();
   const users = useLoad(() => api.users(), []);
@@ -686,7 +686,7 @@ function Users() {
   );
 }
 
-// ---------- 系统 ----------
+// ---------- System ----------
 function System() {
   const sys = useLoad(() => api.system(), []);
   const d = sys.data;
@@ -735,7 +735,7 @@ function System() {
   );
 }
 
-// ---------- 回收站 ----------
+// ---------- Trash ----------
 function Trash() {
   const me = useMe();
   const trash = useLoad(() => api.trash({ limit: 200 }), []);

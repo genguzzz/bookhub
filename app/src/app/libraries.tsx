@@ -1,4 +1,4 @@
-// 书库管理 (admin): add a library (folder picker over GET /api/fs/dirs), scan, watch / auto-import switches,
+// Library management (admin): add a library (folder picker over GET /api/fs/dirs), scan, watch / auto-import switches,
 // remove (files on disk are never touched).
 import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";

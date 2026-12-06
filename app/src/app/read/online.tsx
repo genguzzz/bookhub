@@ -22,7 +22,7 @@ function chapterKey(...parts: string[]) {
 export default function ReadOnline() {
   const { sourceId, itemId, chapterId, title } = useLocalSearchParams<{ sourceId: string; itemId: string; chapterId: string; title?: string }>();
   const prepare = useCallback(async (): Promise<Prepared> => {
-    markChapter(sourceId, itemId, chapterId); // 继续阅读 on the item page
+    markChapter(sourceId, itemId, chapterId); // "Continue reading" on the item page
     const [pages, rs] = await Promise.all([api.chapterPages(sourceId, itemId, chapterId), api.readerSettings()]);
     const global: ReaderSettings = { ...DEFAULT_READER_SETTINGS, ...(rs.global ?? {}) };
     mutate("readerSettings", () => global);

@@ -85,7 +85,7 @@ export const stepper = (val: number, step: number, lo: number, hi: number, fmt: 
     h("button", { "aria-label": "增大", on: { click: () => fn(round2(clamp(val + step, lo, hi))) } }, "+"),
   );
 
-/** Equal-width choices in one pill (对齐, 翻页方式, …). */
+/** Equal-width choices in one pill (alignment, page-turn style, …). */
 export const seg = <T extends string>(opts: [T, string][], cur: T, fn: (v: T) => void) =>
   h("div", { class: "seg inline", role: "radiogroup" }, ...opts.map(([v, label]) =>
     h("button", { class: v === cur ? "on" : "", role: "radio", "aria-checked": String(v === cur), on: { click: () => fn(v) } }, label)));

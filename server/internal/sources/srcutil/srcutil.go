@@ -119,7 +119,7 @@ func LangLabel(lang string) string {
 	}
 }
 
-// VariantLabel builds "EPUB · 2.1 MB · 中文".
+// VariantLabel builds "EPUB · 2.1 MB · Chinese" (language name in Chinese).
 func VariantLabel(format string, size int64, lang string) string {
 	parts := []string{strings.ToUpper(format)}
 	if size > 0 {
@@ -326,7 +326,7 @@ var (
 
 // PlainText turns a description that may hold HTML (<p>, <br>, entities) into plain text: block tags and
 // <br> become line breaks, other tags are dropped, entities decoded, blank runs collapsed. A leading
-// 「内容简介 · · ·」 header (copied from book sites) is removed. Plain text passes through unchanged.
+// "Description · · ·" header (copied from book sites) is removed. Plain text passes through unchanged.
 func PlainText(s string) string {
 	if !strings.ContainsAny(s, "<&") {
 		return strings.TrimSpace(s)

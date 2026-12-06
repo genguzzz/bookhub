@@ -300,7 +300,7 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
 .seg.inline button.on { background: var(--ui-accent); color: #fff; box-shadow: none; }
 .card .mcard { background: var(--ui-ctl); }
 
-/* desktop: side panels — 目录 on the left, the rest on the right — and the edge hot zones that show them */
+/* desktop: side panels — the TOC on the left, the rest on the right — and the edge hot zones that show them */
 @media (min-width: 760px) {
   .sheet.left { left: 0; right: auto; border-radius: 0 20px 20px 0; box-shadow: 10px 0 40px rgba(0,0,0,.18); transform: translateX(-102%); }
   .sheet.left.show { transform: none; }

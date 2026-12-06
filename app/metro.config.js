@@ -1,5 +1,5 @@
 // Metro also watches ../shared (API types + client, reader protocol), imported as @shared/*.
-// For Expo web (automated testing) the dev server proxies /api and /reader to the 书库 server
+// For Expo web (automated testing) the dev server proxies /api and /reader to the bookhub server
 // (BOOKHUB_DEV_PROXY, default http://127.0.0.1:8090), so the app, the API and the reader iframe share
 // one origin — the same arrangement as production web, where the Go server serves everything.
 const http = require("http");

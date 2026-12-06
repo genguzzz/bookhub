@@ -1,6 +1,6 @@
-// 我的: account card, 设置 (账号与服务器 → /account, 存储与缓存 → /storage), appearance (day/night: system or
+// Me: account card, Settings (Account & server → /account, Storage & cache → /storage), appearance (day/night: system or
 // manual), downloaded books, notes, trash, library management (admin), KOReader sync, password, version and
-// updates, logs. Works signed out: the card and the rows that need the server point to 账号与服务器.
+// updates, logs. Works signed out: the card and the rows that need the server point to Account & server.
 import { useState } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
 import { useRouter, type Href } from "expo-router";

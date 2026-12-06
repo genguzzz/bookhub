@@ -127,7 +127,7 @@ export interface BookSummary {
   authors: PersonRef[];
   series: { id: Id; name: string; index: number | null } | null;
   unit: BookUnit;
-  volume: number | null; // the volume (单行本) a chapter belongs to
+  volume: number | null; // the volume (tankobon) a chapter belongs to
   cover: CoverRef | null;
   formats: string[];
   progress: ProgressBrief | null;
@@ -166,7 +166,7 @@ export interface Book extends BookSummary {
   tags: string[];
   /** Derived from the tags (server/internal/metadata/genres.go); filter with `genre=`. */
   genres: string[];
-  /** 0..10 from `ratingSource` (豆瓣评分). */
+  /** 0..10 from `ratingSource` (the Douban rating). */
   rating: number | null;
   ratingSource: string | null;
   files: BookFile[];
@@ -259,7 +259,7 @@ export interface SeriesSummary {
   name: string;
   cover: CoverRef | null;
   bookCount: number;
-  unit: BookUnit; // what most of its books are: count as 「12 话」 / 「3 卷」 / 「5 本」
+  unit: BookUnit; // what most of its books are: count as "12 chapters" / "3 volumes" / "5 books"
   unreadCount: number;
   status: "ongoing" | "completed" | "unknown";
   authors: PersonRef[];
@@ -312,7 +312,7 @@ export interface TagCount {
   name: string;
   bookCount: number;
 }
-/** What one book of a work is: a whole book, a volume (单行本, 卷) or a chapter (话). */
+/** What one book of a work is: a whole book, a volume (tankobon) or a chapter. */
 export type BookUnit = "book" | "volume" | "chapter";
 /** One entry of a shelf mixing works: a book, or a series standing for its books that arrived together. */
 export interface ShelfItem {
@@ -324,7 +324,7 @@ export interface ShelfItem {
 }
 export interface Home {
   continueReading: BookSummary[];
-  recent: ShelfItem[]; // 最近添加 by work (a comic with its chapters is one entry)
+  recent: ShelfItem[]; // "Recently added" by work (a comic with its chapters is one entry)
   recentlyAdded: BookSummary[]; // books outside comic series
   recentSeries: SeriesSummary[];
   libraries: Library[];
@@ -431,8 +431,8 @@ export interface SourceInfo {
   kind: Kind;
   version: string;
   hosts: string[];
-  /** index: a recommendation index (豆瓣读书, 微信读书, Open Library, Bangumi, AniList) — lists, rankings and details,
-   * no download; its items are found on the download sources with `sourceItemFind` (找资源). */
+  /** index: a recommendation index (Douban Books, WeChat Read, Open Library, Bangumi, AniList) — lists, rankings and details,
+   * no download; its items are found on the download sources with `sourceItemFind` (Find sources). */
   caps: { search: boolean; explore: boolean; login: boolean; download: boolean; pages: boolean; index: boolean };
   filters: SourceFilter[];
   enabled: boolean;
@@ -469,7 +469,7 @@ export interface SourceItem {
   inLibrary: { bookId: Id | null; seriesId: Id | null } | null;
   /** BitTorrent sources (prowlarr): swarm and indexer of the result. */
   torrent?: TorrentInfo;
-  /** Index sources: the site's rating (shown as `text`: 「豆瓣 ★ 8.9」「推荐值 93%」) and the place in a ranking. */
+  /** Index sources: the site's rating (shown as `text`, e.g. a Douban star rating or a recommendation percentage) and the place in a ranking. */
   rating: SourceRating | null;
   rank: number | null;
 }
@@ -514,14 +514,14 @@ export interface SourceDetail extends SourceItem {
   variants: Variant[];
   chapters: Chapter[];
   extra: { label: string; value: string }[];
-  /** Other names of the work (original, romanized, English); 找资源 offers them as queries. */
+  /** Other names of the work (original, romanized, English); Find sources offers them as queries. */
   altTitles: string[];
 }
-/** 找资源: GET /api/sources/{id}/items/{itemId}/find — every enabled download source of the item's kind, searched in
+/** Find sources: GET /api/sources/{id}/items/{itemId}/find — every enabled download source of the item's kind, searched in
  * parallel; each group has its first page or its error. */
 export interface FindResult {
   query: string;
-  /** Suggested queries, the default first (ebooks: 书名 + 作者). */
+  /** Suggested queries, the default first (ebooks: title + author). */
   queries: string[];
   kind: Kind;
   inLibrary: { bookId: Id | null; seriesId: Id | null } | null;
@@ -732,14 +732,14 @@ export type AiEffort = "off" | "low" | "medium" | "high";
 export interface AiChoice { value: string; label: string; hint: string }
 export interface AiOptions {
   models: AiChoice[];
-  efforts: AiChoice[]; // first: 默认 (value "") = send nothing, the server's setting
+  efforts: AiChoice[]; // first: Default (value "") = send nothing, the server's setting
   webSearch: { default: boolean; hint: string };
   defaults: { model: string; effort: string };
 }
 export interface AiStatus {
   configured: boolean; // AGENTD_TOKEN set on the server
   reachable: boolean;
-  credential: string; // "订阅 …abcd" / "API key …abcd" / ""; never the credential itself
+  credential: string; // masked label: the subscription marker + "…abcd" / "API key …abcd" / ""; never the credential itself
   queue: { running: number; waiting: number; max: number } | null;
   model: string;
   effort: AiEffort;
@@ -786,7 +786,7 @@ export interface AiAsk {
   model?: string;
   effort?: AiEffort;
   webSearch?: boolean;
-  screen?: string; // the page the assistant was opened from, e.g. "书《三体》(book 12)"
+  screen?: string; // the page the assistant was opened from, e.g. the book page of The Three-Body Problem (book 12)
 }
 export type AiMemoryKind = "profile" | "fact" | "reading" | "event" | "plan";
 export interface AiMemory { id: Id; kind: AiMemoryKind; text: string; tags: string[]; by: "ai" | "owner"; hits: number; createdAt: Time; updatedAt: Time }

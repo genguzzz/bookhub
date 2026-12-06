@@ -1,14 +1,14 @@
-// Package douban is the 豆瓣读书 recommendation index (no downloads): rankings, new books, search and details.
+// Package douban is the Douban Books recommendation index (no downloads): rankings, new books, search and details.
 //
 //	Top 250   GET m.douban.com/rexxar/api/v2/subject_collection/book_top250/items?start=&count=20 (JSON, Referer m.douban.com)
-//	月度热门   GET book.douban.com/chart?subcat=all|novel|literary&p=N (HTML, 20 per page; all ≈ 60 books, the
+//	monthly   GET book.douban.com/chart?subcat=all|novel|literary&p=N (HTML, 20 per page; all ≈ 60 books, the
 //	          subcats filter that list: novel/literary ≈ 20, history/social/art/comics ≈ 5, so those are left out)
-//	新书速递   GET book.douban.com/latest?p=N (HTML, same list markup)
+//	new books GET book.douban.com/latest?p=N (HTML, same list markup)
 //	search    GET m.douban.com/rexxar/api/v2/search/book?q=&start=&count=20 (JSON)
 //	detail    GET book.douban.com/subject/{id}/ (HTML, parsed by metadata.ParseDoubanSubject)
 //
 // The rexxar collections book_fiction / book_nonfiction / book_latest still answer but stopped updating in 2021,
-// and the weekly 虚构类/非虚构类 lists are gone from the site; the monthly chart replaced them.
+// and the weekly fiction/non-fiction lists are gone from the site; the monthly chart replaced them.
 package douban
 
 import (
@@ -306,7 +306,7 @@ var (
 )
 
 // parseList reads the list markup shared by /chart and /latest: li.media with h2 > a (title, subject link),
-// img.subject-cover, p.subject-abstract 「作者 / 2026-8 / 出版社 / 价格 / 装帧」, the rating line, and on the chart
+// img.subject-cover, p.subject-abstract "author / 2026-8 / publisher / price / binding", the rating line, and on the chart
 // strong.green-num-box (the rank).
 func parseList(b []byte, page int, ranked bool) (*model.SourcePage, error) {
 	doc, err := srcutil.Parse(b)
@@ -366,8 +366,8 @@ type meta struct {
 	publisher *string
 }
 
-// splitMeta reads 「[美] 作者 / 译者 译 / 2021-7 / 出版社 / 45.00元 / 平装」 (pages) or 「作者 / 2021 / 出版社」 (rexxar):
-// the parts before the date are people (translators, marked 译, are left out), the part after it the publisher.
+// splitMeta reads "[US] author / translator <translated-by mark> / 2021-7 / publisher / 45.00 yuan / paperback" (pages) or "author / 2021 / publisher" (rexxar):
+// the parts before the date are people (translators, marked with the "translated by" suffix, are left out), the part after it the publisher.
 func splitMeta(s string) meta {
 	var m meta
 	m.authors = []string{}

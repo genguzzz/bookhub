@@ -1,6 +1,6 @@
 name: iOS IPA
 
-# Builds an unsigned IPA on a GitHub-hosted Mac. Signing happens on the phone (全能签).
+# Builds an unsigned IPA on a GitHub-hosted Mac. Signing happens on the phone (in the signing app).
 #   push to main        → nothing (JS changes ship by scripts/ota.sh; no IPA unless asked)
 #   push tag vX.Y.Z      → build + GitHub Release
 #   manual run           → build only (optionally with an explicit build number)
@@ -8,9 +8,9 @@ name: iOS IPA
 # (./scripts/instance.sh ci), the IPA carries your values and is uploaded only as an encrypted
 # artifact; the Release gets the notes, never the binary. Without them it is the public example
 # build (com.example.bookhub) and the IPA is attached to the Release.
-# Publishing to a self-hosted 全能签 source happens outside GitHub: scripts/publish.sh fetches the
+# Publishing to a self-hosted signing-app source happens outside GitHub: scripts/publish.sh fetches the
 # IPA and hands it to your source publisher, so no publish token lives in GitHub.
-# Cut a release with: ./scripts/release.sh 0.2.0 "更新说明" [--publish]
+# Cut a release with: ./scripts/release.sh 0.2.0 "<release notes>" [--publish]
 on:
   push:
     tags: ["v*.*.*"]

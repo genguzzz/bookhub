@@ -298,7 +298,7 @@ export function ReaderPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookId]);
 
-  // Another device moved on: tell the reader (it offers 跳转).
+  // Another device moved on: tell the reader (it offers to jump there).
   useServerEvent((ev) => {
     if (ev.type !== "progress.updated" || ev.bookId !== bookId) return;
     const c = ctx.current;
@@ -351,7 +351,7 @@ export function OnlineReaderPage() {
       api.readerSettings().then((s) => api.saveReaderSettings({ ...DEFAULT_READER_SETTINGS, ...s.global, ...m.changed })).catch((e) => toastError("未能保存阅读设置", e));
   });
   useEffect(() => {
-    markChapter(sourceId, itemId, chapterId); // 继续阅读 on the item page
+    markChapter(sourceId, itemId, chapterId); // "Continue reading" on the item page
     (async () => {
       try {
         const [pages, settings] = await Promise.all([api.chapterPages(sourceId, itemId, chapterId), api.readerSettings()]);

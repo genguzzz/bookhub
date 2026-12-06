@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts the local 书库 stack for development and end-to-end testing (docs/DEV.md).
+# Starts the local bookhub stack for development and end-to-end testing (docs/DEV.md).
 #
 #   scripts/dev.sh up [--web] [--app] [--no-build]   build reader → web → server, start the server, seed it
 #   scripts/dev.sh down                              stop everything this script started
@@ -12,7 +12,7 @@
 # Seed (first run only): admin user + the two sample libraries. Credentials: BOOKHUB_DEV_USER / BOOKHUB_DEV_PASSWORD
 # (default admin / bookhub-dev — a local test account, never used anywhere else).
 # BOOKHUB_DEV_OPENLIST_ROOT=/scratch/folder (needs OPENLIST_* in the env file): also seed the OpenList libraries
-# 网盘书籍 → <root>/书籍 and 网盘漫画 → <root>/漫画, created first so downloads default to them. Use a scratch folder.
+# The cloud-drive Books and Comics libraries → their folders under <root>, created first so downloads default to them. Use a scratch folder.
 # Server env: BOOKHUB_ENV_FILE (default server/.env if present, else none). Z-Library needs ZLIB_ENV_FILE there.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

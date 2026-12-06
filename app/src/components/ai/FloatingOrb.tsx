@@ -1,4 +1,4 @@
-// The assistant orb, styled and moving like 影库's: centred above the tab bar on the tab screens, a little
+// The assistant orb, styled and moving like mediahub's: centred above the tab bar on the tab screens, a little
 // smaller in the bottom-right corner elsewhere, springing between the two; hidden in the reader and the sheet
 // itself, and while signed out. Tap opens the assistant sheet (app/ai.tsx) with the page as context (a book /
 // series / person / source item / library / collection); press and hold starts a new conversation. The ring

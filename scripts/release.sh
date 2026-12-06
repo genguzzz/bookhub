@@ -1,9 +1,9 @@
 #!/bin/sh
 # Cut a release: bump app/package.json, commit, tag vX.Y.Z (annotated, message = notes), push.
 # The tag build (~17 min on a GitHub Mac) attaches the unsigned IPA to a GitHub Release;
-# then scripts/publish.sh puts it into the 全能签 source. With --publish this script starts
+# then scripts/publish.sh puts it into the signing-app source. With --publish this script starts
 # publish.sh in the background, which waits for the build.
-#   ./scripts/release.sh 0.2.0 "新增：xxx；修复：yyy" [--publish] [--retag]
+#   ./scripts/release.sh 0.2.0 "<release notes>" [--publish] [--retag]
 # --retag: the tag already exists but is not yours — a new fork inherits all of upstream's tags — so
 # replace it (locally and on origin) with your own and build it on your fork.
 set -e

@@ -1,5 +1,5 @@
-// 系列 (a work): its books in order, chapters grouped under their volume (第 N 卷), continue reading, 检查更新 at
-// the linked source, edit, 分享 (the whole series), 关联作品 (续作 / 前作 / 外传 …).
+// Series (a work): its books in order, chapters grouped under their volume, continue reading, check for updates at
+// the linked source, edit, share (the whole series), related works (sequel / prequel / side story …).
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import type { BookSummary, Series, SeriesRelationKind, SeriesSummary } from "@shared/api-types";
@@ -202,7 +202,7 @@ function BookGroup({ books, layout }: { books: BookSummary[]; layout: "grid" | "
 
 const RELATION_KINDS = Object.keys(RELATION_LABEL) as SeriesRelationKind[];
 
-/** 关联作品 → 添加: find another series by name, pick what it is to this one (续作 / 前作 / …). */
+/** Related works → Add: find another series by name, pick what it is to this one (sequel / prequel / …). */
 function RelateDialog({ s, onClose, onSaved }: { s: Series; onClose: () => void; onSaved: (s: Series) => void }) {
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<SeriesRelationKind>("sequel");

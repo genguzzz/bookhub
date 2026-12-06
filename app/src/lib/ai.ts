@@ -37,16 +37,16 @@ export const ai = {
   lastDelta: 0,
   /** the stream dropped and we are following the server again */
   reconnecting: false,
-  /** the chat's last question has no answer and nothing runs (server restarted): offer 重试 */
+  /** the chat's last question has no answer and nothing runs (server restarted): offer Retry */
   interrupted: false,
-  /** the page the sheet was opened from ("书（book 12）"), sent with each question */
+  /** the page the sheet was opened from ("book (book 12)"), sent with each question */
   screen: "",
   /** this phone's picks; null = not sent, the server's default applies */
   model: null as string | null,
   effort: null as string | null,
   webSearch: null as boolean | null,
   notes: [] as AiMemory[],
-  /** the memory the assistant saved last in this answer ("已记住：…") */
+  /** the memory the assistant saved last in this answer ("Remembered: ...") */
   saved: "",
 };
 

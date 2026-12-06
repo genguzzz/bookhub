@@ -1,6 +1,6 @@
-// 找资源 on an index item (豆瓣读书, 微信读书, Open Library, Bangumi, AniList), the same as the web page: the server
-// searches every enabled download source of the item's kind (API.md §7 "找资源") and each source shows its results
-// or its own error. A result opens that source's item page, where the existing download / 入库 actions are.
+// "Find sources" on an index item (Douban Books, WeChat Read, Open Library, Bangumi, AniList), the same as the web page: the server
+// searches every enabled download source of the item's kind (API.md §7 "Find sources") and each source shows its results
+// or its own error. A result opens that source's item page, where the existing download / import actions are.
 import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
@@ -93,7 +93,7 @@ function Group({ g, query, retry }: { g: FindGroup; query: string; retry: () => 
   );
 }
 
-/** 已在书库 for an index item: opens the book or the series. */
+/** "Already in library" for an index item: opens the book or the series. */
 export function InLibraryBar({ inLibrary }: { inLibrary: NonNullable<FindResult["inLibrary"]> }) {
   const router = useRouter();
   return (

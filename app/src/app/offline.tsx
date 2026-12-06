@@ -1,5 +1,5 @@
-// 下载到本机: pinned books (lib/bookCache.ts), never evicted from the cache. Every book opens from this phone once
-// downloaded; 删除 frees space.
+// Downloaded to this phone: pinned books (lib/bookCache.ts), never evicted from the cache. Every book opens from this phone once
+// downloaded; Delete frees space.
 import { FlatList, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Cover } from "@/components/Cover";

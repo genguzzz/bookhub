@@ -31,3 +31,7 @@ data/
 
 # QA screenshots and run artifacts (kept locally, not versioned)
 qa/
+
+# Python bytecode
+__pycache__/
+*.pyc

@@ -1,5 +1,5 @@
-// 找书: pick a source, search or browse it; the item page downloads a variant (ebook) or chapters (comic) into the
-// library through the one pipeline (download → 校验 → 入库 → 元数据 → 索引), with live progress from SSE.
+// "Find books": pick a source, search or browse it; the item page downloads a variant (ebook) or chapters (comic) into the
+// library through the one pipeline (download → verify → import → metadata → index), with live progress from SSE.
 import { Fragment, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import type { Chapter, Kind, SourceDetail, SourceInfo, SourceItem, Task } from "@shared/api-types";
@@ -162,8 +162,8 @@ function Explore({ s }: { s: SourceInfo }) {
 }
 
 // ---------- item ----------
-// Same interaction as the app (docs/DESIGN.md §7 "Source item page"): comics read first — 开始阅读 / 继续阅读 and a
-// click on a chapter reads it; 下载 opens a dialog (全部未下载 / 选择章节, the library, 直接入库). Ebooks list their
+// Same interaction as the app (docs/DESIGN.md §7 "Source item page"): comics read first — "Start reading" / "Continue reading" and a
+// click on a chapter reads it; Download opens a dialog (all not yet downloaded / pick chapters, the library, import directly). Ebooks list their
 // versions to download.
 const readHref = (d: SourceDetail, c: Chapter) =>
   c.downloaded
@@ -186,7 +186,7 @@ export function SourceItemPage() {
   const next = last ?? d?.chapters[0];
   const status = d?.extra.find((x) => x.label === "状态")?.value;
   const index = !!source.data?.caps.index;
-  // 找资源 for index items: the download sources' results, library match and author links (one request)
+  // Find sources for index items: the download sources' results, library match and author links (one request)
   const [findQ, setFindQ] = useState<string | undefined>(undefined);
   const find = useLoad(() => (index ? api.sourceItemFind(sourceId, itemId, findQ) : Promise.resolve(null)), [sourceId, itemId, index, findQ]);
   const inLibrary = d?.inLibrary ?? find.data?.inLibrary ?? null;

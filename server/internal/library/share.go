@@ -598,7 +598,7 @@ func (m *Manager) ShareMeta(ctx context.Context, token string) (title, desc, cov
 	return "书单：" + c.name, fmt.Sprintf("%s 分享的书单，共 %d 本", r.owner, len(ids)), img, true
 }
 
-// unitWord is the counter for a list of books: 话 for chapters, 卷 for volumes, else 本.
+// unitWord is the counter for a list of books: the chapter counter for chapters, the volume counter for volumes, else the book counter.
 func unitWord(books []model.PublicBookCard) string {
 	ch, vol := 0, 0
 	for _, b := range books {

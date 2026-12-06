@@ -27,7 +27,7 @@ type downloadPayload struct {
 }
 
 // SubmitDownload validates the request against the source registry and queues a download task
-// (steps 下载 → 校验 → 入库 → 元数据 → 索引, docs/DESIGN.md §6).
+// (steps Download → Verify → Import → Metadata → Index, docs/DESIGN.md §6).
 func (m *Manager) SubmitDownload(ctx context.Context, userID int64, req model.DownloadRequest) (*model.Task, error) {
 	src, ok := m.sources.Get(req.SourceID)
 	if !ok {
@@ -134,7 +134,7 @@ func (m *Manager) runDownload(ctx context.Context, h *Handle, raw json.RawMessag
 		return m.downloadTorrent(ctx, h, p, tf, detail, dir)
 	}
 	if h.StepDone("import") && h.Task.Result != nil {
-		// retry after the import succeeded: only 元数据 and 索引 remain
+		// retry after the import succeeded: only Metadata and Index remain
 		return m.finishImport(ctx, h, h.Task.Result.BookIDs, detail)
 	}
 	if p.Kind == model.KindComic {
@@ -195,7 +195,7 @@ func (m *Manager) downloadEbook(ctx context.Context, h *Handle, p downloadPayloa
 	return m.finishImport(ctx, h, bookIDs, detail)
 }
 
-// finishImport runs the 元数据 and 索引 steps for imported books.
+// finishImport runs the Metadata and Index steps for imported books.
 func (m *Manager) finishImport(ctx context.Context, h *Handle, bookIDs []int64, detail *model.SourceDetail) error {
 	h.Result(func(r *model.TaskResult) {
 		for _, id := range bookIDs {
@@ -426,7 +426,7 @@ func (m *Manager) downloadComic(ctx context.Context, h *Handle, p downloadPayloa
 	tid := h.ID()
 	h.Step("import", "active")
 	var bookIDs []int64
-	waiting := 0 // chapters already in the library: left in 待入库
+	waiting := 0 // chapters already in the library: left in "Pending import"
 	for i, c := range chapters {
 		idx := c.Number
 		if idx == nil {

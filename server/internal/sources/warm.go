@@ -5,8 +5,8 @@ import (
 	"time"
 )
 
-// Warm fetches the first page of every section of the enabled recommendation indexes (豆瓣、微信读书、
-// Open Library、Bangumi、AniList) into the sources' own caches, a few at a time. The first reader after a
+// Warm fetches the first page of every section of the enabled recommendation indexes (Douban, WeChat Read,
+// Open Library, Bangumi, AniList) into the sources' own caches, a few at a time. The first reader after a
 // restart or a deploy then gets the lists at once instead of waiting seconds for the sites; after that the
 // caches refresh themselves in the background as they expire (srcutil.Memo).
 //

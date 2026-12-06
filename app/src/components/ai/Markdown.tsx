@@ -1,6 +1,6 @@
 // Markdown for assistant answers → RN elements, with a small parser of its own (no package: the app updates by
 // OTA): headings, paragraphs, lists, quotes, rules, code blocks, simple tables, bold / italic / inline code /
-// links. Links to in-app paths ([三体](/books/12), /series/<id>, /persons/<id>, /discover/<source>/<item>, /tasks —
+// links. Links to in-app paths ([The Three-Body Problem](/books/12), /series/<id>, /persons/<id>, /discover/<source>/<item>, /tasks —
 // the web's paths, shared/api-client.ts aiTargetPath) open the app's screen; other links open in the browser.
 import { memo, useMemo, type ReactNode } from "react";
 import { Linking, Platform, ScrollView, Text, View, type TextStyle } from "react-native";

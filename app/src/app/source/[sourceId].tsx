@@ -1,5 +1,5 @@
-// One online source: 搜索 (with the source's own filters), 浏览 (explore sections, comic sources) and 设置 (admin;
-// passwords are never shown). Its state, details and actions (验证 / 登录 / 检查, admin) sit behind the status
+// One online source: Search (with the source's own filters), Browse (explore sections, comic sources) and Settings (admin;
+// passwords are never shown). Its state, details and actions (Verify / Log in / Check, admin) sit behind the status
 // button in the top bar; the page itself shows one tappable line only when the source needs attention.
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Switch, Text, TextInput, useWindowDimensions, View } from "react-native";
@@ -79,7 +79,7 @@ function SettingsForm({ src }: { src: SourceInfoWithSettings }) {
 }
 
 export default function SourceScreen() {
-  // ?section= (发现 → 全部) opens 浏览 on that section
+  // ?section= (Discover → All) opens Browse on that section
   const { sourceId: raw, q: q0, section: sec0 } = useLocalSearchParams<{ sourceId: string; q?: string; section?: string }>();
   const id = decodeURIComponent(raw);
   const admin = useSettings((s) => s.userRole === "admin");

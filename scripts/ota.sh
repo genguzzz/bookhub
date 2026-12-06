@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Publish a JS-only over-the-air update of the iPhone app to a 书库 server (docs/DEV.md "App OTA"):
-#   APP_SERVER=https://books.example.com BOOKHUB_ADMIN_TOKEN=… scripts/ota.sh "修复：xxx"
+# Publish a JS-only over-the-air update of the iPhone app to a bookhub server (docs/DEV.md "App OTA"):
+#   APP_SERVER=https://books.example.com BOOKHUB_ADMIN_TOKEN=… scripts/ota.sh "<release notes>"
 # APP_SERVER may also come from ${BOOKHUB_CONFIG_DIR:-~/.config/bookhub}/instance.env (the environment wins).
 # Phones running a binary with the same runtimeVersion (app/app.config.ts RUNTIME_VERSION) download it on the
 # next launch and apply it after a restart. Native changes (new or upgraded native packages, plugins,
 # permissions, Info.plist, Expo SDK) need a RUNTIME_VERSION bump and a new IPA instead.
-# BOOKHUB_ADMIN_TOKEN is an API token of an admin user (我的 → API 令牌); it is never printed.
+# BOOKHUB_ADMIN_TOKEN is an API token of an admin user (Me → API tokens); it is never printed.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 . "$ROOT/scripts/lib/instance.sh"

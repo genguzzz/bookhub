@@ -1,4 +1,4 @@
-// The AI orb (same look as 影库): a rotating aurora ring around a dark glass core. SVG has no conic gradient,
+// The AI orb (same look as mediahub): a rotating aurora ring around a dark glass core. SVG has no conic gradient,
 // so the ring is drawn as thin pie slices whose colours step through the stops. `aura` adds a blurred glow: the
 // same colours as soft radial blobs around the ring, rotating with it and breathing.
 import { memo, useEffect, useState, type ReactNode } from "react";

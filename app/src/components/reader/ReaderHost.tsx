@@ -4,7 +4,7 @@
 // bar. The reader page is the copy bundled with the app (lib/readerBundle.ts, file://) and books open from this
 // phone (lib/bookCache.ts); on web the server's page is used. Before the reader reports `loaded` the host shows the
 // cover (with download progress while a book is fetched the first time); if the page or the book cannot open it
-// shows the reason with 重试 / 返回. After `loaded`, `Prepared.sync` brings what changed on the server.
+// shows the reason with Retry / Back. After `loaded`, `Prepared.sync` brings what changed on the server.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Animated, BackHandler, Platform, Pressable, Text, View, useColorScheme, useWindowDimensions } from "react-native";
 import { router } from "expo-router";

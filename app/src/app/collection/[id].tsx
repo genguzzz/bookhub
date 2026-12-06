@@ -1,4 +1,4 @@
-// One collection (书单): its books (GET /api/books?collection=).
+// One collection (reading list): its books (GET /api/books?collection=).
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";

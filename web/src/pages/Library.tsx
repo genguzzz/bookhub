@@ -1,5 +1,5 @@
-// 书库: the list of libraries (mobile tab) and one library's books or series, with filters, sort and paging. A comic
-// library lists works (GET /api/works: a series once, never its chapters); an ebook library has 书籍 / 系列 views.
+// Libraries: the list of libraries (mobile tab) and one library's books or series, with filters, sort and paging. A comic
+// library lists works (GET /api/works: a series once, never its chapters); an ebook library has Books / Series views.
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import type { BookQuery, Library } from "@shared/api-types";
 import { api } from "@/api";

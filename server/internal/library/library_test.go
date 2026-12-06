@@ -339,7 +339,7 @@ func TestDownloadPipelineSampleSource(t *testing.T) {
 }
 
 // A download takes its title and authors from the picked source item, not from the file's own metadata
-// (a scanned PDF's embedded Title is often 「封面」).
+// (a scanned PDF's embedded Title is often "Cover").
 func TestIngestDownloadUsesSourceTitle(t *testing.T) {
 	e := setup(t)
 	e.library(t, model.KindEbook)

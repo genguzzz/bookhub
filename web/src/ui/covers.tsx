@@ -122,7 +122,7 @@ export function SeriesRow({ s }: { s: SeriesSummary }) {
   );
 }
 
-/** One work of a shelf (GET /api/works, home 最近添加): a series card, or a book card. */
+/** One work of a shelf (GET /api/works, home "Recently added"): a series card, or a book card. */
 export function WorkCard({ it, i = 0, tag, line }: { it: ShelfItem; i?: number; tag?: string | null; line?: string | null }) {
   if (it.series) return <SeriesCard s={it.series} i={i} tag={tag} line={line} />;
   if (it.book) return <BookCard b={it.book} i={i} />;

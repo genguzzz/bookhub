@@ -1,6 +1,6 @@
 // One stage of the assistant's work — consecutive thinking and tool calls — as a collapsible card: while it is the
 // live tail it stays open and the reasoning streams in; once the answer moves on it folds to one line
-// ("思考 2 次 · 5 步"). Open, it lists the steps in order: a thought shows its first lines (tap for all), a tool
+// ("thought 2 times · 5 steps"). Open, it lists the steps in order: a thought shows its first lines (tap for all), a tool
 // call opens to its request and result.
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, ScrollView, Text, View } from "react-native";

@@ -1,7 +1,7 @@
 // Book files on this phone (docs/READER.md §2, app column). Every book the app opens (and every book a download
 // task imports, `cacheImported`) is downloaded once into <documents>/bookhub/books — large files as parallel byte
 // ranges — keyed by file id + etag (GET /api/files/{id}/link), and read from there with no network: OpenList files come straight from the cloud storage CDN (`direct`, no auth header), local-library files
-// from the server (Bearer). 下载到本机 pins a book so it is never evicted; other books are evicted oldest-opened
+// from the server (Bearer). "Download to this phone" pins a book so it is never evicted; other books are evicted oldest-opened
 // first above CACHE_LIMIT. Comic pages that stay on the server (CBR/CB7/image folders, online chapters) are cached
 // under pages/<key>/. Progress the server did not accept (offline) waits in `pending` and is sent on the next
 // `hello`. One index file (index.json); names, not absolute paths, because the app container path changes
@@ -43,7 +43,7 @@ export interface CachedFile {
   direction: "ltr" | "rtl";
   size: number;
   cover: string | null; // file name in covers/
-  pinned: boolean; // 下载到本机
+  pinned: boolean; // downloaded to this phone
   savedAt: string;
   openedAt: string;
 }
@@ -106,7 +106,7 @@ function loadIndex() {
   migrateOffline();
 }
 
-/** App 0.1.1 kept 下载到本机 copies in documents/offline with absolute paths; move them in as pinned files. */
+/** App 0.1.1 kept downloaded-to-phone copies in documents/offline with absolute paths; move them in as pinned files. */
 function migrateOffline() {
   const old = new Directory(Paths.document, "offline");
   if (!booksDir || !coversDir || !old.exists) return;
@@ -430,7 +430,7 @@ export function removeBook(bookId: number) {
   emit();
 }
 
-/** 清除缓存: everything that is not pinned (books and comic pages). */
+/** Clear cache: everything that is not pinned (books and comic pages). */
 export function clearCache() {
   let n = 0;
   for (const e of Object.values(index.files)) {
@@ -580,7 +580,7 @@ const subscribeBoth = (l: () => void) => {
   };
 };
 
-/** 下载到本机 (pinned): re-renders only when that answer changes. */
+/** Downloaded to this phone (pinned): re-renders only when that answer changes. */
 export function usePinnedBook(bookId: number) {
   return useSyncExternalStore(subscribe, () => isPinned(bookId));
 }
@@ -591,7 +591,7 @@ export function useCachedBook(bookId: number) {
   return { entry: cachedFor(bookId), pinned: Object.values(index.files).some((e) => e.bookId === bookId && e.pinned), progress: a?.progress ?? null };
 }
 
-/** 下载到本机 list (pinned books). */
+/** Downloaded-to-phone list (pinned books). */
 export function usePinned() {
   useSyncExternalStore(subscribe, () => version);
   const items = Object.values(index.files).filter((e) => e.pinned).sort((a, b) => b.savedAt.localeCompare(a.savedAt));

@@ -1,4 +1,4 @@
-// Pieces shared by 搜索, 找书 and source detail: one source's results with its own error and action, status chips,
+// Pieces shared by Search, "Find books" and source detail: one source's results with its own error and action, status chips,
 // and live task progress for a download started from here.
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -68,7 +68,7 @@ export function SourceItemCard({ item, i }: { item: SourceItem; i: number }) {
   );
 }
 
-/** A source error with the action the server suggests (重新验证 / 去登录 / 打开设置 / 重试). */
+/** A source error with the action the server suggests (re-verify / sign in / open settings / retry). */
 export function SourceError({ error, sourceId, retry }: { error: unknown; sourceId: string; retry: () => void }) {
   const me = useMe();
   const nav = useNavigate();
@@ -95,7 +95,7 @@ export function SourceError({ error, sourceId, retry }: { error: unknown; source
 export function useSourceSearch(sourceId: string, q: string, filters: Record<string, string> = {}, enabled = true) {
   const [pages, setPages] = useState<SourcePage[]>([]);
   const [error, setError] = useState<unknown>(null);
-  const [moreFailed, setMoreFailed] = useState(false); // a later page failed: the results stay, AutoMore offers 重试
+  const [moreFailed, setMoreFailed] = useState(false); // a later page failed: the results stay, AutoMore offers a retry
   const [busy, setBusy] = useState(false);
   const key = `${sourceId}|${q}|${JSON.stringify(filters)}`;
   const load = async (page: number, replace: boolean) => {
@@ -156,8 +156,8 @@ export function SourceResults({ sourceId, s }: { sourceId: string; s: ReturnType
   );
 }
 
-/** The end of a paged list: loads the next page by itself when it scrolls into view (no 加载更多 button); shows
- * 正在加载… while it does, and 重试 after a failure (no automatic retry loop). */
+/** The end of a paged list: loads the next page by itself when it scrolls into view (no "Load more" button); shows
+ * a loading indicator while it does, and a retry after a failure (no automatic retry loop). */
 export function AutoMore({ hasMore, busy, failed, load }: { hasMore: boolean; busy: boolean; failed: boolean; load: () => void }) {
   const ref = useSentinel(() => {
     if (hasMore && !busy && !failed) load();

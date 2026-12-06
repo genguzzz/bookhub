@@ -1,5 +1,5 @@
-// 我的 → 存储与缓存: what lib/bookCache.ts keeps on this phone. Books opened once stay cached (evicted oldest
-// first above the limit); 下载到本机 books are never evicted; 清除缓存 removes everything that is not pinned.
+// Me → Storage & cache: what lib/bookCache.ts keeps on this phone. Books opened once stay cached (evicted oldest
+// first above the limit); books downloaded to this phone are never evicted; "Clear cache" removes everything that is not pinned.
 import { ScrollView, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Group, ListItem, PillButton, Screen, TopBar, confirm, styles, toast } from "@/components/ui";

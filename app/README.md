@@ -1,6 +1,6 @@
-# 书库 iPhone app
+# bookhub iPhone app
 
-Expo SDK 58 / React Native 0.88 / expo-router, same patterns as the 影库 app (mediahub-oss). Talks to the server only
+Expo SDK 58 / React Native 0.88 / expo-router, same patterns as the mediahub app (mediahub-oss). Talks to the server only
 through `shared/api-client.ts` (docs/API.md) and hosts the reader bundle through `shared/reader-protocol.ts`
 (docs/READER.md). This file covers how the app is organised; the contracts live in those docs.
 

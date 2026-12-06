@@ -118,7 +118,7 @@ func (m *Manager) downloadTorrent(ctx context.Context, h *Handle, p downloadPayl
 		return m.cleanupTorrent(ctx, h, qb, st)
 	}
 
-	// 添加到下载器 (also when a retry finds the torrent gone from qBittorrent)
+	// Add to downloader (also when a retry finds the torrent gone from qBittorrent)
 	h.Step("queue", "active")
 	h.Message("正在添加到下载器")
 	if err := m.ensureTorrent(ctx, h, qb, tf, p, st, dir); err != nil {
@@ -524,7 +524,7 @@ func (p *progressWriter) Write(b []byte) (int, error) {
 	return n, err
 }
 
-// cleanupTorrent removes the torrent with its files from the downloader, unless BOOKHUB_QB_KEEP is set. A failure here does not undo the import: the step shows 出错 and the message
+// cleanupTorrent removes the torrent with its files from the downloader, unless BOOKHUB_QB_KEEP is set. A failure here does not undo the import: the step shows "Error" and the message
 // says what is left behind.
 func (m *Manager) cleanupTorrent(ctx context.Context, h *Handle, qb *qbit.Client, st *torrentState) error {
 	if m.cfg.QBKeep {
@@ -549,7 +549,7 @@ func removeTorrent(ctx context.Context, qb *qbit.Client, st *torrentState) error
 }
 
 // dropTorrent removes the torrent of a download task that is being deleted (failed or canceled: the torrent was
-// kept so 重试 could resume). Failures are logged; the task goes either way.
+// kept so Retry could resume). Failures are logged; the task goes either way.
 func (m *Manager) dropTorrent(ctx context.Context, taskID int64) {
 	dir := m.cfg.Path("staging", strconv.FormatInt(taskID, 10))
 	if _, err := os.Stat(torrentStatePath(dir)); err != nil || m.cfg.TorrentMissing() != "" {
@@ -573,7 +573,7 @@ var (
 )
 
 // seriesName is a comic pack's series name from the release title: group tags in brackets, volume ranges and
-// format words dropped ("[Group] 进击的巨人 第01-34卷 (Digital)" → "进击的巨人"). The user can rename it later.
+// format words dropped ("[Group] Attack on Titan Vol.01-34 (Digital)" → "Attack on Titan", also with Chinese volume ranges). The user can rename it later.
 func seriesName(title string) string {
 	s := bracketRE.ReplaceAllString(title, " ")
 	s = volRangeRE.ReplaceAllString(s, " ")

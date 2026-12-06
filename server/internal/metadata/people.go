@@ -2,7 +2,7 @@ package metadata
 
 // Author profiles (docs/DESIGN.md §8 "Index"): Wikidata finds the person (a human, P31 = Q5) and gives birth / death
 // (P569 / P570), a photo (P18) and the dated works (P50 author or P170 creator, P577 / P571 dates); Wikipedia (zh,
-// simplified variant; else en) gives the description and the bio. 豆瓣's author pages are behind a challenge page
+// simplified variant; else en) gives the description and the bio. Douban's author pages are behind a challenge page
 // from servers, so they are not used.
 
 import (
@@ -274,7 +274,7 @@ func (r *Registry) wikiWorks(ctx context.Context, qid string) ([]Work, error) {
 	if err := r.wiki().getJSON(ctx, "https://query.wikidata.org/sparql?"+url.Values{"format": {"json"}, "query": {sparql}}.Encode(), &res); err != nil {
 		return nil, err
 	}
-	// single volumes of a series are filed as works too (「One Piece, Volume 3: …」)
+	// single volumes of a series are filed as works too ("One Piece, Volume 3: …")
 	cjk := 0
 	for _, b := range res.Results.Bindings {
 		if hasCJK(b["wLabel"].Value) {

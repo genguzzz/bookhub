@@ -6,7 +6,7 @@ import (
 	"bookhub/internal/model"
 )
 
-// Series relations (docs/DESIGN.md §3 "Works, volumes and chapters"): 续作 / 前作 / 衍生 / 外传 / 改编 / 相关.
+// Series relations (docs/DESIGN.md §3 "Works, volumes and chapters"): sequel / prequel / spin-off / side story / adaptation / related.
 // Each relation is stored from both sides; inverse gives the other side's kind.
 var relationKinds = map[string]string{
 	"sequel": "prequel", "prequel": "sequel", "spin_off": "spin_off", "side_story": "side_story",

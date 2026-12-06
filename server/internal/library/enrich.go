@@ -75,7 +75,7 @@ func (m *Manager) BackfillGenres(ctx context.Context) {
 	}
 }
 
-// Enrich implements tasks.Importer (元数据 step): enrichOne for each book, failures logged.
+// Enrich implements tasks.Importer (Metadata step): enrichOne for each book, failures logged.
 func (m *Manager) Enrich(ctx context.Context, bookIDs []int64) {
 	for _, id := range bookIDs {
 		if err := m.enrichOne(ctx, id); err != nil {
@@ -110,7 +110,7 @@ func (m *Manager) backfillIndex(ctx context.Context) {
 // enrichMin: a title-only match must be at least this close (an ISBN match scores 1).
 const enrichMin = 0.8
 
-// Enrich matches an ebook against the metadata providers (豆瓣 first for Chinese books) and fills what is empty and
+// Enrich matches an ebook against the metadata providers (Douban first for Chinese books) and fills what is empty and
 // not locked: description, publisher, date, ISBN, language, cover, rating; the provider's tags are added (which also
 // sets the genres). Nothing is locked, so a later manual match still applies. Comics are matched as series by hand.
 // No match is not an error (logged).
@@ -199,7 +199,7 @@ func (m *Manager) enrichOne(ctx context.Context, bookID int64) error {
 			filled = append(filled, "tags")
 		}
 	}
-	// 豆瓣's image CDN refuses plain requests (HTTP 418): its covers are not fetched
+	// Douban's image CDN refuses plain requests (HTTP 418): its covers are not fetched
 	if !cover.Valid && c.CoverURL != nil && *c.CoverURL != "" && c.Provider != "douban" && !contains(lk, "cover") {
 		if data, err := m.httpGet(ctx, c.Provider, *c.CoverURL); err == nil {
 			if cid, err := m.covers.Save(ctx, data, "", "provider"); err == nil {

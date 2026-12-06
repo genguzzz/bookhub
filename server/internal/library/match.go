@@ -10,14 +10,14 @@ import (
 	"bookhub/internal/model"
 )
 
-// Matching an index item (豆瓣读书, Bangumi …: no source link, no MD5) against the library for 找资源
-// (docs/API.md §7 "找资源"): ISBN first, then the title with one of the authors; comics also by series name.
+// Matching an index item (Douban Books, Bangumi …: no source link, no MD5) against the library for Find downloads
+// (docs/API.md §7 "Find downloads"): ISBN first, then the title with one of the authors; comics also by series name.
 
 var (
 	bracketRE = regexp.MustCompile(`[（(【\[《〈「『][^）)】\]》〉」』]*[）)】\]》〉」』]`)
 )
 
-// normTitle: lower case, bracketed parts (「（纪念版）」, 「[美]」) and everything but letters and digits removed.
+// normTitle: lower case, bracketed parts ("(Commemorative edition)", "[US]") and everything but letters and digits removed.
 func normTitle(s string) string {
 	s = bracketRE.ReplaceAllString(strings.ToLower(s), "")
 	var b strings.Builder
@@ -126,7 +126,7 @@ func anyName(people string, names map[string]bool) bool {
 	return false
 }
 
-// PersonIDs maps author names (as an index source writes them: 「[美] 洛莉·戈特利布」) to library persons.
+// PersonIDs maps author names (as an index source writes them: "[US] Lori Gottlieb" in Chinese) to library persons.
 func (m *Manager) PersonIDs(ctx context.Context, names []string) map[string]int64 {
 	out := map[string]int64{}
 	for _, n := range names {

@@ -246,7 +246,7 @@ call("GET", "/api/sources/sample")
 call("GET", "/api/sources/mangadex/explore")
 sc = call("GET", "/api/sources/sample-comic/search?q=") or {"items": []}
 check(sc["items"] and all(i.get("sourceId") == "sample-comic" for i in sc["items"]), "sample-comic: items carry sourceId")
-# 找资源 from a recommendation index (network: 豆瓣读书 subject 2567698 三体): groups = enabled download sources of the kind
+# Find sources from a recommendation index (network: Douban Books subject 2567698, The Three-Body Problem): groups = enabled download sources of the kind
 idx = {s["id"] for s in srcs if s["caps"].get("index")}
 check(idx and all(not s["caps"]["download"] for s in srcs if s["id"] in idx), "index sources: caps.index, no download")
 top = call("GET", "/api/sources/douban/explore/top250", timeout=120)
@@ -262,7 +262,7 @@ def download_flow(source_id, query, want_format=None, timeout=600):
     res = call("GET", f"/api/sources/{source_id}/search?q=" + urllib.request.quote(query), timeout=120)
     items = (res or {}).get("items", [])
     check(items, f"{source_id}: search {query!r} returns items")
-    # clients build /item/{sourceId}/{itemId} from these: an empty sourceId opened 页面不存在 on the phone
+    # clients build /item/{sourceId}/{itemId} from these: an empty sourceId opened "page not found" on the phone
     check(all(i.get("sourceId") == source_id for i in items), f"{source_id}: search items carry sourceId")
     for it in items:
         if want_format and want_format not in it.get("formats", []):
@@ -306,7 +306,7 @@ if new_ids:
         sr = call("GET", "/api/sources/sample/search?q=" + urllib.request.quote("桃花"))
         check(sr and any(i.get("inLibrary") for i in sr["items"]), "search result marked inLibrary after download")
 
-# duplicate → waits in 待入库; fake epub → fails at 校验 with retry action
+# duplicate → waits in the pending-import queue; fake epub → fails at verification with retry action
 bad = call("GET", "/api/sources/sample/search?q=not-a-book")
 if bad and bad["items"]:
     det = call("GET", f"/api/sources/sample/items/{bad['items'][0]['id']}")

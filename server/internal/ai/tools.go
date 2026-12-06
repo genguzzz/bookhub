@@ -1022,7 +1022,7 @@ func runDownload(ctx context.Context, t *turnTools, a args) (any, error) {
 // ---------- MCP ----------
 
 // labelOf is a step's label. At a tool's start its input has not streamed yet: parts built from missing fields
-// ("在书库找「」") are dropped, so it reads "在书库找" until the input arrives.
+// ("Find \"\" in the library") are dropped, so it reads "Find in the library" until the input arrives.
 func labelOf(name string, input json.RawMessage) string {
 	for _, d := range tools {
 		if d.name != name {

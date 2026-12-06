@@ -360,7 +360,7 @@ a.chip:hover, button.chip:hover { background: var(--primary-soft); color: var(--
 .enter :is(.bcard, .sitem, .task, .cont > .card) { animation: card-in 360ms var(--ease) both; animation-delay: calc(var(--i, 0) * 22ms); }
 .enter-fade { animation: fade-in 260ms var(--ease) both; }
 
-/* 书单 tiles */
+/* list tiles */
 .cgrid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 .ctile { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; aspect-ratio: 4 / 3; padding: 8px; border-radius: 14px; background: var(--card-muted); transition: transform 320ms var(--ease), box-shadow 320ms var(--ease); }
 .ctile .ph { border-radius: 6px; background: var(--border); opacity: .5; }
@@ -402,7 +402,7 @@ a.btn:active, a.ibtn:active, a.chip:active, [role="button"]:active, [role="check
 .pubpw h2 { margin: 0; font-size: 18px; }
 .pubpw .input, .pubpw .btn { width: 100%; }
 
-/* series page: volume headings, 关联作品 cards with a remove button */
+/* series page: volume headings, related-work cards with a remove button */
 .vol-h { font-size: 16px; font-weight: 700; margin: 0 0 12px; display: flex; align-items: baseline; gap: 8px; }
 .rel { position: relative; }
 .rel .rel-x { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: blur(8px); opacity: 0; transition: opacity 160ms; }

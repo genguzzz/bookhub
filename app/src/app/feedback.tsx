@@ -1,4 +1,4 @@
-// 我的 → 反馈问题: pick what went wrong, say a few words, and (by default) attach this phone's log.
+// Me → Report a problem: pick what went wrong, say a few words, and (by default) attach this phone's log.
 // The log goes to POST /api/logs first; the report (POST /api/feedback) carries its id. Below: earlier reports
 // and how they were handled. Works for crashes too: after an abnormal exit the log is already uploaded and
 // its id arrives here as ?logId=.

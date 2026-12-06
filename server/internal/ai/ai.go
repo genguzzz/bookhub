@@ -1,4 +1,4 @@
-// Package ai is 书库's assistant (docs/AI.md): chats per user, run as turns in agentd — the host's shared Claude
+// Package ai is bookhub's assistant (docs/AI.md): chats per user, run as turns in agentd — the host's shared Claude
 // Agent SDK runtime — with our tools served to agentd's CLI by a per-turn MCP endpoint (/internal/mcp/<token>).
 // The model, the credential and the residential proxy are agentd's; chats, memory, prompt and tools are ours.
 package ai
@@ -88,7 +88,7 @@ func (s *Service) defaults() (model, effort string, web bool) {
 	return model, effort, s.cfg.AIWebSearch
 }
 
-// Options is the chat's model menu (GET /api/ai/options); the first effort, 默认 (""), sends nothing.
+// Options is the chat's model menu (GET /api/ai/options); the first effort, "Default" (""), sends nothing.
 type Options struct {
 	Models    []Choice `json:"models"`
 	Efforts   []Choice `json:"efforts"`
@@ -147,7 +147,7 @@ func costOf(model string, u Usage) (float64, bool) {
 type Status struct {
 	Configured bool   `json:"configured"` // AGENTD_TOKEN set
 	Reachable  bool   `json:"reachable"`
-	Credential string `json:"credential"` // "订阅 …abcd" / "API key …abcd" / ""
+	Credential string `json:"credential"` // "Subscription …abcd" / "API key …abcd" / "" (labels shown in Chinese)
 	Queue      *struct {
 		Running int `json:"running"`
 		Waiting int `json:"waiting"`

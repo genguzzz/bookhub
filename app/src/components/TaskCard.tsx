@@ -1,5 +1,5 @@
-// One task with live progress from SSE (task.updated): steps 下载 → 校验 → 入库 → 元数据 → 索引, bytes and
-// speed, the error with its action, and the explicit 取消 / 重试 / 删除 actions (no automatic retries).
+// One task with live progress from SSE (task.updated): steps download → verify → import → metadata → index, bytes and
+// speed, the error with its action, and the explicit Cancel / Retry / Delete actions (no automatic retries).
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { router } from "expo-router";

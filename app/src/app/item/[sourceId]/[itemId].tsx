@@ -1,7 +1,7 @@
 // A source item, the same interaction as the web page (docs/DESIGN.md §7 "Source item page"): reading comes first.
-// Comics: 开始阅读 / 继续阅读 (the chapter last opened on this phone), and a tap on a chapter reads it (its library
-// copy once downloaded); downloading is the secondary 下载 button — a sheet for 全部未下载 or 选择章节, the target
-// library and 直接入库. Ebooks cannot be read before downloading: their versions list is the main part. A download is
+// Comics: Start reading / Continue reading (the chapter last opened on this phone), and a tap on a chapter reads it (its library
+// copy once downloaded); downloading is the secondary Download button — a sheet for all not-yet-downloaded chapters or a chapter selection, the target
+// library and direct import (skip review). Ebooks cannot be read before downloading: their versions list is the main part. A download is
 // one POST /api/downloads; its task shows here live (SSE).
 import { useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Switch, Text, View } from "react-native";
@@ -79,7 +79,7 @@ function About({ d }: { d: SourceDetail }) {
   );
 }
 
-/** Where downloads go: the library and 直接入库, chosen in the download sheet. */
+/** Where downloads go: the library and direct import, chosen in the download sheet. */
 function TargetRows({ kind, target, setTarget }: { kind: SourceDetail["kind"]; target: Target; setTarget: (t: Target) => void }) {
   const libs = useQuery("libraries", () => api.libraries());
   const mine = (libs.data ?? []).filter((l) => l.kind === kind);
@@ -162,7 +162,7 @@ export default function ItemPage() {
   const [opened] = useState(() => Date.now());
   const shown = tasks.filter((t) => isActive(t) || Date.parse(t.updatedAt) > opened - 30 * 60_000).slice(0, 2);
   const notDownloaded = d?.chapters.filter((c) => !c.downloaded) ?? [];
-  // a recommendation index (豆瓣读书, Bangumi …): no download here; 找资源 searches the download sources
+  // a recommendation index (Douban Books, Bangumi ...): no download here; "Find sources" searches the download sources
   const index = !!source?.caps.index;
   const [findQ, setFindQ] = useState<string | undefined>(undefined);
   const find = useQuery(index ? `srcfind:${sourceId}:${itemId}:${findQ ?? ""}` : null, () => api.sourceItemFind(sourceId, itemId, findQ), { staleMs: 10 * 60_000 });
@@ -208,7 +208,7 @@ export default function ItemPage() {
     setSel(c && !c.downloaded ? new Set([c.id]) : new Set());
   };
 
-  // 开始阅读 = the first chapter; 继续阅读 = the one last opened here
+  // Start reading = the first chapter; Continue reading = the one last opened here
   const last = d?.chapters.find((c) => c.id === lastId);
   const next = last ?? d?.chapters[0];
 

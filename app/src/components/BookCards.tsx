@@ -1,6 +1,6 @@
 // Book and series cards. Tapping opens the detail page with the iOS zoom transition from the cover
 // (Link.AppleZoom → Link.AppleZoomTarget on the detail page; a plain push elsewhere); long press opens the
-// 更多 sheet (components/BookMenu.tsx).
+// More sheet (components/BookMenu.tsx).
 import { useState, type ReactNode } from "react";
 import { Animated, Platform, Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { Link, type Href } from "expo-router";
@@ -42,7 +42,7 @@ function OfflineDot({ bookId }: { bookId: number }) {
   );
 }
 
-/** Dark translucent label on a cover's bottom-left corner (count of a series, 已读完): reads on any cover. */
+/** Dark translucent label on a cover's bottom-left corner (count of a series, "Finished"): reads on any cover. */
 function CoverBadge({ text, icon }: { text: string; icon: keyof typeof Ionicons.glyphMap }) {
   return (
     <View style={{ position: "absolute", left: 6, bottom: 6, flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: "rgba(0,0,0,0.55)", borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 }}>
@@ -71,7 +71,7 @@ export function BookTile({ book, width, showProgress = true }: { book: BookSumma
   );
 }
 
-// Wide card for the 继续阅读 history row on 首页: cover, title, author, progress.
+// Wide card for the "Continue reading" history row on Home: cover, title, author, progress.
 export function ContinueCard({ book, width }: { book: BookSummary; width: number }) {
   const p = book.progress;
   return (
@@ -117,7 +117,7 @@ export function BookRow({ book, right }: { book: BookSummary; right?: ReactNode 
   );
 }
 
-/** note replaces the status line, e.g. 「新增 12 话」 for a series on 最近添加. */
+/** note replaces the status line, e.g. "12 new chapters" for a series on Recently added. */
 export function SeriesTile({ series, width, note }: { series: SeriesSummary; width: number; note?: string | null }) {
   return (
     <ZoomLink href={`/series/${series.id}`} label={series.name} style={{ width }}>
@@ -172,8 +172,8 @@ export function WorkRow({ item }: { item: ShelfItem }) {
   return null;
 }
 
-/** One work on a shelf (最近添加, /api/works lists): a book, or the series standing for its books. A comic shows
- * once as its series, never as its chapters (「新增 12 话」 on 最近添加 instead of 12 tiles). */
+/** One work on a shelf (Recently added, /api/works lists): a book, or the series standing for its books. A comic shows
+ * once as its series, never as its chapters ("12 new chapters" on Recently added instead of 12 tiles). */
 export function ShelfTile({ item, width }: { item: ShelfItem; width: number }) {
   if (item.series) return <SeriesTile series={item.series} width={width} note={newBooksLabel(item)} />;
   if (item.book) return <BookTile book={item.book} width={width} />;

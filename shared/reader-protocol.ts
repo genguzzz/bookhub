@@ -10,8 +10,8 @@ export type Locator =
   | { type: "page"; page: number; pages: number; fraction: number }; // page is 0-based
 
 // ---- settings ----
-export type ReaderTheme = "day" | "sepia" | "night" | "black"; // 白天 / 护眼 / 夜间 / 纯黑
-export type TurnMode = "curl" | "slide" | "cover" | "none" | "scroll"; // 仿真 / 滑动 / 覆盖 / 无动画 / 上下滚动
+export type ReaderTheme = "day" | "sepia" | "night" | "black"; // day / eye-care / night / pure black
+export type TurnMode = "curl" | "slide" | "cover" | "none" | "scroll"; // curl / slide / cover / no animation / vertical scroll
 export type TapAction = "prev" | "next" | "menu" | "none";
 
 export interface ComicSettings {
@@ -136,7 +136,7 @@ export type HostToReader = Base &
         auth?: { header: string };
         locator?: Locator;
         settings: ReaderSettings; // global merged with the book's override
-        override?: Partial<ReaderSettings> | null; // the book's override as stored (shows 「仅对本书生效」 on)
+        override?: Partial<ReaderSettings> | null; // the book's override as stored (shows "This book only" on)
         annotations: Annotation[];
         serverProgress?: Progress;
         device: { platform: "web" | "ios"; safeArea: SafeArea; systemDark: boolean };

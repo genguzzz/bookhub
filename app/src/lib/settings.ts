@@ -15,7 +15,7 @@ export interface Settings {
   userRole: "admin" | "user" | "";
   theme: "system" | "light" | "dark";
   layout: "grid" | "list"; // book lists
-  discoverLayout: "shelf" | "grid"; // 发现: cover shelves per list, or one list as a two-column feed
+  discoverLayout: "shelf" | "grid"; // Discover: cover shelves per list, or one list as a two-column feed
 }
 
 const store = Platform.OS === "web"

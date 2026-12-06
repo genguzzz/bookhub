@@ -27,7 +27,7 @@ with sync_playwright() as pw:
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.on("console", lambda m: m.type == "error" and errs.append(m.text[:200]))
     def login():
-        # no login gate: signed out, 首页 shows 去设置登录 → 我的 → 账号与服务器
+        # no login gate: signed out, the home page shows "Go to settings to sign in" → Me → Account & server
         pg.goto(APP + "/"); pg.get_by_text("去设置登录").first.wait_for(timeout=20000)
         pg.screenshot(path=f"{SHOT}/app-signed-out.png")
         pg.get_by_text("去设置登录").first.click()
@@ -86,7 +86,7 @@ with sync_playwright() as pw:
         pg.get_by_text("李白诗选").first.wait_for(timeout=10000)
     step("library search (pinyin)", search)
     def share():
-        # 更多 → 分享 → 生成 (on web the link is copied), then 我的 → 分享管理 lists it
+        # More → Share → Create (on web the link is copied), then Me → Manage shares lists it
         before = len(api("GET", "/api/shares", tok=T))
         pg.goto(APP + f"/book/{bid}"); pg.get_by_text("开始阅读").first.wait_for(timeout=15000)
         pg.get_by_label("更多").first.click(); pg.get_by_text("分享", exact=True).first.click()
@@ -100,7 +100,7 @@ with sync_playwright() as pw:
         api("DELETE", f"/api/shares/{shares[0]['id']}", tok=T)
     step("book 更多 → 分享 → 分享管理", share)
     def series_share():
-        # a whole work (系列) is shareable too, and its page groups chapters by volume
+        # a whole work (series) is shareable too, and its page groups chapters by volume
         s = api("GET", "/api/series?limit=20", tok=T)["items"]
         sid = next(x["id"] for x in s if x["bookCount"] > 1)
         before = len(api("GET", "/api/shares", tok=T))

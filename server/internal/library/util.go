@@ -152,8 +152,8 @@ var leadingArticle = regexp.MustCompile(`(?i)^(the|a|an)\s+`)
 // sortKey makes titles and names sortable across scripts: Han → pinyin with spaces, leading
 // English articles dropped, lower case.
 // sortKey is the stored sort key of a title or name: lower case, leading article dropped, Han characters as
-// pinyin, and numbers in natural order (第二卷 after 第一卷, Vol 10 after Vol 9): numbering written in Chinese
-// numerals (第十二回, 三卷) becomes digits and every digit run is zero-padded. Bump sortKeyVersion when the
+// pinyin, and numbers in natural order (volume 2 after volume 1, Vol 10 after Vol 9): numbering written in Chinese
+// numerals ("chapter twelve", "three volumes") becomes digits and every digit run is zero-padded. Bump sortKeyVersion when the
 // rules change, so stored keys are rebuilt at startup (RefreshSortKeys).
 func sortKey(s string) string {
 	s = strings.TrimSpace(s)
@@ -196,7 +196,7 @@ func sortKey(s string) string {
 
 var numberRE = regexp.MustCompile(`(\d+(?:\.\d+)?)`)
 
-// indexFromName finds the volume/chapter number in a file or folder name ("示例漫画 - 2", "Vol.03").
+// indexFromName finds the volume/chapter number in a file or folder name ("Some Comic - 2", "Vol.03").
 func indexFromName(name string) *float64 {
 	m := numberRE.FindAllString(name, -1)
 	if len(m) == 0 {
@@ -214,7 +214,7 @@ var (
 	chapterNameRE = regexp.MustCompile(`(?i)(第\s*[\d一二三四五六七八九十百千.]+\s*[话話回章集]|\bch(apter|ap)?\.?\s*\d|\bep(isode)?\.?\s*\d|\b#\d)`)
 )
 
-// unitFromName guesses what a file of a series is from its name: "第3卷" / "Vol.3" a volume, "第12话" / "Ch.12"
+// unitFromName guesses what a file of a series is from its name: "Vol.3" (or its Chinese form) a volume, "Ch.12" (or its Chinese form)
 // a chapter; "" when the name does not say.
 func unitFromName(name string) string {
 	switch {
@@ -227,7 +227,7 @@ func unitFromName(name string) string {
 }
 
 // bookUnit is the unit a new book gets: the file's own (ComicInfo), else its name's, else a comic in a series is
-// a volume (a loose CBZ of a series is usually a 单行本) and anything else a whole book.
+// a volume (a loose CBZ of a series is usually a tankobon) and anything else a whole book.
 func bookUnit(extracted, name string, kind model.Kind, inSeries bool) string {
 	if extracted != "" {
 		return extracted
@@ -294,11 +294,11 @@ const sortKeyVersion = "sort_key_v2"
 
 var (
 	digitsRE = regexp.MustCompile(`\d+`)
-	// 第…(卷|章|…) / 第… / …(卷|册|…) written in Chinese numerals
+	// ordinal prefix and/or unit suffix (volume, chapter, book …) with the number in Chinese numerals
 	cnNumberingRE = regexp.MustCompile(`(第)([零〇一二两三四五六七八九十百千]+)([卷册部集话話章回篇辑輯期编編季]?)|([零〇一二两三四五六七八九十百千]+)([卷册部集话話章回篇辑輯期编編季])`)
 )
 
-// cnNumber parses a Chinese numeral up to 9999 (十二, 二十, 一百零五, 两千).
+// cnNumber parses a Chinese numeral up to 9999 (12, 20, 105, 2000 written in Chinese).
 func cnNumber(s string) (int, bool) {
 	digit := map[rune]int{'零': 0, '〇': 0, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9}
 	unit := map[rune]int{'十': 10, '百': 100, '千': 1000}
@@ -306,7 +306,7 @@ func cnNumber(s string) (int, bool) {
 	seenUnit := false
 	for _, r := range s {
 		if d, ok := digit[r]; ok {
-			cur = cur*10 + d // 一九八四 style digit strings as well
+			cur = cur*10 + d // digit-by-digit strings ("one nine eight four") as well
 			continue
 		}
 		u, ok := unit[r]
@@ -315,7 +315,7 @@ func cnNumber(s string) (int, bool) {
 		}
 		seenUnit = true
 		if cur == 0 {
-			cur = 1 // 十二 = 12
+			cur = 1 // "ten two" = 12
 		}
 		total += cur * u
 		cur = 0

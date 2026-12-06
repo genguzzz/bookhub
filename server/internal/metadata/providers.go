@@ -264,7 +264,7 @@ func stripTags(s string) string {
 	return strings.Join(out, "\n\n")
 }
 
-// ---- 豆瓣读书 (subject_suggest + subject page, 1 request/s) ----
+// ---- Douban Books (subject_suggest + subject page, 1 request/s) ----
 
 type douban struct{ c *client }
 
@@ -324,7 +324,7 @@ var (
 	dbInfoRE  = regexp.MustCompile(`(?s)<div id="info"[^>]*>(.*?)</div>`)
 	dbIntroRE = regexp.MustCompile(`(?s)<div class="intro">(.*?)</div>`)
 	dbCoverRE = regexp.MustCompile(`(?s)id="mainpic".*?<img src="([^"]+)"`)
-	// the tags 豆瓣 members use most, in the page's ad-targeting script: criteria = '7:科幻|7:刘慈欣|…|3:/subject/…/'
+	// the tags Douban members use most, in the page's ad-targeting script: criteria = '7:<tag>|7:<tag>|…|3:/subject/…/' (e.g. 7:science fiction|7:Liu Cixin)
 	dbCriteriaRE = regexp.MustCompile(`criteria = '([^']*)'`)
 	dbRatingRE   = regexp.MustCompile(`property="v:average">\s*([0-9.]+)\s*<`)
 	dbVotesRE    = regexp.MustCompile(`property="v:votes">(\d+)<`)
@@ -355,7 +355,7 @@ func (p *douban) page(ctx context.Context, u, id string) (*model.Candidate, erro
 }
 
 // ParseDoubanSubject reads a book.douban.com/subject/{id}/ page (id "" = take it from the page's og:url). The
-// 豆瓣读书 index source (sources/douban) uses it for its item details too.
+// Douban Books index source (sources/douban) uses it for its item details too.
 func ParseDoubanSubject(page, id string) (*model.Candidate, error) {
 	if id == "" {
 		m := dbOgURLRE.FindStringSubmatch(page)
@@ -387,7 +387,7 @@ func ParseDoubanSubject(page, id string) (*model.Candidate, error) {
 				c.Publisher = strPtr(v)
 			case "副标题":
 				c.Subtitle = strPtr(v)
-			case "出版年", "出版时间": // the page says 出版时间 since 2026
+			case "出版年", "出版时间": // the page says the second form (publication date) since 2026
 				c.PublishedDate = strPtr(normDate(v))
 			case "ISBN":
 				c.ISBN = strPtr(v)

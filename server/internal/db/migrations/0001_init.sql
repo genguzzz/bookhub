@@ -1,4 +1,4 @@
--- 书库 schema v1. Overview in docs/DESIGN.md §3. Times are unix seconds.
+-- bookhub schema v1. Overview in docs/DESIGN.md §3. Times are unix seconds.
 
 CREATE TABLE user (
   id            INTEGER PRIMARY KEY,
@@ -285,7 +285,7 @@ CREATE TABLE source_state (
 );
 
 -- Full-text index, maintained by the indexer (library package), one row per book, rowid = book.id.
--- trigram: substring match for CJK (三体 inside 三体II·黑暗森林); query terms < 3 chars use LIKE instead.
+-- trigram: substring match for CJK (a 2-character title inside a longer title that contains it); query terms < 3 chars use LIKE instead.
 -- pinyin holds full pinyin and initials of title, series and people ("santi st liucixin lcx").
 CREATE VIRTUAL TABLE book_fts USING fts5(
   title, subtitle, series, people, tags, publisher, isbn, description, pinyin,

@@ -1,4 +1,4 @@
-// The flap and shadows of a text 仿真 turn as a few DOM layers (no canvas, no text): every frame only changes
+// The flap and shadows of a text curl turn as a few DOM layers (no canvas, no text): every frame only changes
 // clip-paths, transforms and an opacity, which the compositor applies without repainting. The gradients are
 // drawn once per turn in a fixed box along the x axis and rotated / stretched onto the fold.
 //   lifted shadow — the shadow the lifted page throws on the page underneath, next to the fold (+n side)

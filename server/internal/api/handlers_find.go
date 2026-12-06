@@ -13,8 +13,8 @@ import (
 	"bookhub/internal/model"
 )
 
-// 找资源 (docs/API.md §7): GET /api/sources/{id}/items/{itemId}/find?q= — from an item of any source (in practice a
-// recommendation index: 豆瓣读书, Bangumi …) search every enabled, set-up download source of the item's kind in
+// Find downloads (docs/API.md §7): GET /api/sources/{id}/items/{itemId}/find?q= — from an item of any source (in practice a
+// recommendation index: Douban Books, Bangumi …) search every enabled, set-up download source of the item's kind in
 // parallel and return each source's first page or its error, plus whether the library already has the book. The
 // list of sources comes from the registry, so a new download source shows up here without changes.
 
@@ -48,7 +48,7 @@ var (
 	findSpaceRE   = regexp.MustCompile(`\s+`)
 )
 
-// cleanTitle drops edition notes in brackets (「（纪念版）」「（全三册）」「[美]」) that download sites rarely carry.
+// cleanTitle drops edition notes in brackets ("(Commemorative edition)", "(3-volume set)", "[US]", in Chinese) that download sites rarely carry.
 func cleanTitle(s string) string {
 	out := strings.TrimSpace(findSpaceRE.ReplaceAllString(findBracketRE.ReplaceAllString(s, " "), " "))
 	if out == "" {

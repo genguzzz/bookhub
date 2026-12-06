@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy the 书库 server to your host over ssh (settings in $BOOKHUB_CONFIG_DIR/instance.env, see instance.env.example).
+# Deploy the bookhub server to your host over ssh (settings in $BOOKHUB_CONFIG_DIR/instance.env, see instance.env.example).
 #   server/deploy/deploy.sh --init        first time: directories, .env from server/.env.example, systemd unit,
 #                                         nginx site (when NGINX_SITE_PATH is set); then edit the .env and deploy
 #   server/deploy/deploy.sh               build reader + web + server for the host, upload, swap, restart, health check

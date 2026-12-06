@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// TorrentFile is what 书库 needs from a .torrent: name, v1 info-hash and the file list in torrent order (the order
+// TorrentFile is what bookhub needs from a .torrent: name, v1 info-hash and the file list in torrent order (the order
 // qBittorrent numbers files by).
 type TorrentFile struct {
 	Name     string

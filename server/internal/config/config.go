@@ -54,8 +54,8 @@ type Config struct {
 	QBURL              string // BOOKHUB_QB_URL: qBittorrent WebUI base URL
 	QBUser             string // BOOKHUB_QB_USER
 	QBPassword         string // BOOKHUB_QB_PASSWORD (secret)
-	QBCategory         string // BOOKHUB_QB_CATEGORY: category of 书库's torrents, default bookhub
-	QBSavePath         string // BOOKHUB_QB_SAVE_PATH: folder 书库's torrents save into, as qBittorrent sees it (in its container)
+	QBCategory         string // BOOKHUB_QB_CATEGORY: category of bookhub's torrents, default bookhub
+	QBSavePath         string // BOOKHUB_QB_SAVE_PATH: folder bookhub's torrents save into, as qBittorrent sees it (in its container)
 	QBLocalPath        string // BOOKHUB_QB_LOCAL_PATH: the same folder as this server sees it (default BOOKHUB_QB_SAVE_PATH)
 	QBKeep             bool   // BOOKHUB_QB_KEEP: keep torrent and files on the downloader after import (default: remove)
 	QBStallMinutes     int    // BOOKHUB_QB_STALL_MINUTES: fail a download without progress for this long, default 30

@@ -1,4 +1,4 @@
-// The chapter of an online comic last opened in this browser (source item → chapter id), for 继续阅读 on the item
+// The chapter of an online comic last opened in this browser (source item → chapter id), for "Continue reading" on the item
 // page; online chapters are not library books, so the server keeps no progress for them (docs/READER.md §6).
 const KEY = "bookhub.readMarks";
 
@@ -18,7 +18,7 @@ export function markChapter(sourceId: string, itemId: string, chapterId: string)
   try {
     localStorage.setItem(KEY, JSON.stringify(m));
   } catch {
-    /* storage full or off: 继续阅读 falls back to 开始阅读 */
+    /* storage full or off: "Continue reading" falls back to "Start reading" */
   }
 }
 

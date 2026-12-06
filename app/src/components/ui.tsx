@@ -234,7 +234,7 @@ export function ProgressBar({ value, color, height = 4, style }: { value: number
 
 const STEP_COLOR = { done: () => colors.textSoft, active: () => colors.primary, pending: () => colors.border, error: () => colors.danger, skipped: () => colors.border };
 
-// Pipeline steps (下载 → 校验 → 入库 → 元数据 → 索引): dots joined by lines, labels under each.
+// Pipeline steps (download → verify → import → metadata → index): dots joined by lines, labels under each.
 export function Steps({ steps, compact }: { steps: TaskStep[]; compact?: boolean }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
@@ -267,8 +267,8 @@ export function EmptyState({ icon = "file-tray-outline", text, action }: { icon?
 // ---------- errors ----------
 // ErrorState fills a screen that has nothing else to show; ErrorBox sits inside a page (a shelf, a list that already
 // has a header). Both name what happened (rate limit, network, login, not found) from the error code or, failing
-// that, the server's Chinese message, and offer the action the server named (API.md errors: 重试 / 重新验证 / 去登录 /
-// 打开设置 / 打开任务). A message that says how long to wait (「请 60 秒后再试」) counts down on the button.
+// that, the server's Chinese message, and offer the action the server named (API.md errors: Retry / Re-verify / Log in /
+// Open settings / Open task). A message that says how long to wait ("try again in 60 seconds") counts down on the button.
 
 type ErrKind = "rate" | "network" | "login" | "notFound" | "generic";
 
@@ -290,7 +290,7 @@ function errKind(code: string | undefined, text: string): ErrKind {
 
 const waitLabel = (s: number) => (s > 120 ? `${Math.ceil(s / 60)} 分钟` : `${s} 秒`);
 
-/** Seconds a message asks to wait (「请 60 秒后再试」), counting down. */
+/** Seconds a message asks to wait ("try again in 60 seconds"), counting down. */
 function useWait(text: string) {
   const secs = (t: string) => {
     const m = /(\d+)\s*(秒|分钟)/.exec(t);
@@ -316,7 +316,7 @@ function errButton({ onRetry, action, onAction }: ErrProps) {
   return action && onAction ? { label: action.label, run: () => onAction(action) } : onRetry ? { label: "重试", run: onRetry } : null;
 }
 
-/** A whole screen that failed: icon, what happened, the server's message, 重试 (and 返回 on pushed screens). */
+/** A whole screen that failed: icon, what happened, the server's message, Retry (and Back on pushed screens). */
 export function ErrorState(p: ErrProps & { back?: boolean }) {
   const router = useRouter();
   const kind = errKind(p.code, p.text);

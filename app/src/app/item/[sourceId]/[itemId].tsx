@@ -13,7 +13,7 @@ import { Cover } from "@/components/Cover";
 import { TaskCard } from "@/components/TaskCard";
 import { RatingText, runErrorAction } from "@/components/SourceParts";
 import { FindSection, InLibraryBar } from "@/components/FindParts";
-import { Chip, ChipRow, ErrorState, FadeIn, PillButton, Press, Screen, Sheet, TopBar, longPressHaptic, styles, toast, toastError } from "@/components/ui"
+import { Chip, ChipRow, ErrorState, FadeIn, PillButton, Press, Screen, Sheet, TopBar, longPressHaptic, styles, toast, toastError, useTopBarHeight } from "@/components/ui"
 import { api, imgSource, type Chapter, type ErrorAction, type FindResult, type SourceDetail, type Variant } from "@/lib/api";
 import { size } from "@/lib/format";
 import { useQuery } from "@/lib/query";
@@ -283,9 +283,11 @@ export default function ItemPage() {
     </FadeIn>
   ) : null;
 
+  const barH = useTopBarHeight();
   return (
     <Screen>
-      <TopBar title="" />
+      <TopBar transparent title="" />
+      {!d ? <View style={{ height: barH }} /> : null}
       {q.error && !d ? <ErrorState back code={q.errorCode} text={q.error} action={q.errorAction} onAction={(a) => void runErrorAction(a, { sourceId, retry: q.refresh })} onRetry={() => void q.refresh()} /> : null}
       {!d && !q.error ? (
         <View style={{ flexDirection: "row", gap: 16, paddingHorizontal: 18, paddingTop: 8 }}>
@@ -308,7 +310,8 @@ export default function ItemPage() {
               onLongPress={() => { longPressHaptic(); if (selecting) toggle(item); else startSelect(item); }}
             />
           )}
-          contentContainerStyle={{ paddingBottom: selecting ? 120 : 60 }}
+          // starts at the top of the screen: the blurred cover runs under the transparent top bar and status bar
+          contentContainerStyle={{ paddingTop: barH, paddingBottom: selecting ? 120 : 60 }}
           initialNumToRender={30}
         />
       ) : null}

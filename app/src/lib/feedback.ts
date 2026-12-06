@@ -40,7 +40,8 @@ export async function startSessionTracking(): Promise<{ logId: string; state: st
   const prev = previousSession();
   markSession("active");
   AppState.addEventListener("change", (s) => markSession(s === "active" ? "active" : "background"));
-  if (!prev || prev.state === "background") return null;
+  // "reloading": the previous run restarted itself into an update (lib/updates.ts restartToApply), not a crash
+  if (!prev || prev.state === "background" || prev.state === "reloading") return null;
   log.warn("previous session ended abnormally", prev);
   try {
     const logId = await uploadLogs(prev.state === "crashed" ? "上次运行出错退出（JS）" : "上次运行异常退出", { previous: prev });

@@ -17,6 +17,7 @@ import { usePaged, useQuery } from "@/lib/query";
 import { useSettings } from "@/lib/settings";
 import { colors, radius } from "@/lib/theme";
 import { signedInOnly } from "@/components/SignedOut";
+import { dockScroll } from "@/lib/dock";
 
 type View3 = Kind | "person";
 type Status = NonNullable<BookQuery["status"]> | "all";
@@ -82,6 +83,7 @@ function People({ header }: { header: React.ReactElement }) {
   const q = usePaged("persons:index", (offset, limit) => api.persons({ role: "author", offset, limit }));
   return (
     <FlatList
+      {...dockScroll}
       data={q.items}
       keyExtractor={(p) => String(p.id)}
       contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}

@@ -11,6 +11,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Orb } from "@/components/ai/Orb";
+import { orbExit, useOrbMotion } from "@/components/ai/orbMotion";
 import { initAi, newChat, setContext, useAiSelect } from "@/lib/ai";
 import { useSettings } from "@/lib/settings";
 import { colors } from "@/lib/theme";
@@ -49,18 +50,8 @@ function Orbit() {
   const hidden = HIDDEN.some((r) => r.test(pathname));
   const onTab = TAB_ROUTES.has(pathname);
 
-  // One absolute anchor near the bottom; the orb moves by translateY (spring) between "above the tab bar"
-  // and "near the bottom" as the tab bar comes and goes. On web the tab bar is at the top.
-  const base = insets.bottom + 18;
-  const lift = onTab && native ? 49 - 4 : 0; // tab bar ≈ 49 pt
-  const [y] = useState(() => new Animated.Value(-lift));
-  const [show] = useState(() => new Animated.Value(hidden ? 0 : 1));
-  useEffect(() => {
-    Animated.spring(y, { toValue: -lift, useNativeDriver: native, damping: 18, stiffness: 180, mass: 0.9 }).start();
-  }, [lift, y]);
-  useEffect(() => {
-    Animated.timing(show, { toValue: hidden ? 0 : 1, duration: hidden ? 160 : 240, easing: Easing.out(Easing.cubic), useNativeDriver: native }).start();
-  }, [hidden, show]);
+  // enter / exit / move: components/ai/orbMotion.ts (shared with mediahub and OKX Helper). On web the tab bar is at the top.
+  const wrap = useOrbMotion({ hidden, docked: onTab && native, size: SIZE, bottom: insets.bottom + 18 });
 
   // press feedback: shrink while held, spring back with a little overshoot
   const [scale] = useState(() => new Animated.Value(1));
@@ -68,19 +59,15 @@ function Orbit() {
   const held = useRef(false);
 
   const open = (fresh: boolean) => {
+    orbExit(); // shrink away while the sheet rises, instead of vanishing when the route changes
     if (fresh) newChat();
     const c = contextOf(pathname);
     if (c) setContext(c);
     router.push("/ai" as Href);
   };
 
-  const showScale = show.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] });
   return (
-    <Animated.View
-      pointerEvents={hidden ? "none" : "box-none"}
-      style={{ position: "absolute", left: 0, right: 0, bottom: base, alignItems: onTab ? "center" : "flex-end", paddingRight: onTab ? 0 : 14, zIndex: 41, opacity: show,
-        transform: [{ translateY: y }, { scale: onTab ? showScale : Animated.multiply(showScale, 0.86) }] }}
-    >
+    <Animated.View pointerEvents={hidden ? "none" : "box-none"} style={wrap}>
       <Pressable
         testID="ai-orb"
         accessibilityRole="button"

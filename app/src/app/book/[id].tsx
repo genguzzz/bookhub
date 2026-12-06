@@ -10,7 +10,7 @@ import { Cover } from "@/components/Cover";
 import { ActionSheet, type SheetAction } from "@/components/ActionSheet";
 import { bookActions } from "@/components/BookMenu";
 import { ShareSheet } from "@/components/ShareSheet";
-import { Chip, ErrorBox, ErrorState, FadeIn, Group, ListItem, PillButton, Press, ProgressBar, Row, Screen, SectionTitle, Sheet, TopBar, styles, toast, toastError } from "@/components/ui"
+import { Chip, ErrorBox, ErrorState, FadeIn, Group, ListItem, PillButton, Press, ProgressBar, Row, Screen, SectionTitle, Sheet, TopBar, styles, toast, toastError, useTopBarHeight } from "@/components/ui"
 import { api, coverSource, type Book, type Candidate, type MetadataField, type ProviderResult } from "@/lib/api";
 import { invalidate, mutate, useQuery } from "@/lib/query";
 import { bookMeta, cacheSupported, canCache, cancelDownload, download, removeBook, useCachedBook } from "@/lib/bookCache";
@@ -48,16 +48,16 @@ function Hero({ book }: { book: Book }) {
             {book.series.name}{book.series.index !== null ? ` · 第 ${book.series.index} 卷` : ""} ›
           </Text>
         ) : null}
-        {book.rating !== null || book.genres.length || book.publishedDate ? (
+        {book.rating != null || book.genres?.length || book.publishedDate ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 6, marginTop: 8 }}>
-            {book.rating !== null ? (
+            {book.rating != null ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 8, height: 24, borderRadius: 12, backgroundColor: colors.card }}>
                 <Ionicons name="star" size={12} color={colors.primary} />
                 <Text style={{ fontSize: 13, fontWeight: "600", color: colors.text, fontVariant: ["tabular-nums"] }}>{book.rating.toFixed(1)}</Text>
                 {book.ratingSource === "douban" ? <Text style={{ fontSize: 11, color: colors.textSoft }}>豆瓣</Text> : null}
               </View>
             ) : null}
-            {book.genres.map((g) => (
+            {(book.genres ?? []).map((g) => (
               <Text key={g} onPress={() => router.navigate({ pathname: "/library", params: { kind: book.kind, genre: g } })} style={{ fontSize: 13, color: colors.primary, paddingHorizontal: 8, lineHeight: 24, borderRadius: 12, overflow: "hidden", backgroundColor: colors.primarySoft }}>{g}</Text>
             ))}
             {book.publishedDate ? <Text style={{ fontSize: 13, color: colors.textSoft }}>{book.publishedDate.slice(0, 4)} 年</Text> : null}
@@ -239,10 +239,12 @@ export default function BookPage() {
       ]
     : [];
 
+  const barH = useTopBarHeight();
   return (
     <Screen>
       <TopBar transparent title="" />
-      <ScrollView style={{ flex: 1, marginTop: -60 }} contentContainerStyle={{ paddingTop: 60, paddingBottom: 60 }}>
+      {/* the scroll view starts at the top of the screen: the blurred cover runs under the status bar */}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: barH, paddingBottom: 60 }}>
         {q.error && !b ? <ErrorState back code={q.errorCode} text={q.error} onRetry={() => void q.refresh()} /> : null}
         {!b && !q.error ? <HeroSkeleton /> : null}
         {b ? (

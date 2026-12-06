@@ -1,0 +1,21 @@
+diff --git a/node_modules/react-native-screens/ios/RNSScreenStack.mm b/node_modules/react-native-screens/ios/RNSScreenStack.mm
+index 5da1196..cd04807 100644
+--- a/node_modules/react-native-screens/ios/RNSScreenStack.mm
++++ b/node_modules/react-native-screens/ios/RNSScreenStack.mm
+@@ -680,7 +680,15 @@ RNS_IGNORE_SUPER_CALL_END
+   // When the transition is ongoing the property won't be updated immediatly. We therefore avoid
+   // making any updated when transition is ongoing and schedule updates for when the transition
+   // is complete.
+-  if (_controller.transitionCoordinator != nil) {
++  // bookhub patch (patches/react-native-screens+4.30.0.patch): since iOS 18 push / pop transitions are
++  // interruptible and viewControllers is updated at once even mid-transition, so a push or pop made during one (a
++  // tap right after the zoom back, Back during the zoom in) is applied now instead of after the transition's spring
++  // has fully settled (about a second after it looks finished).
++  BOOL interruptible = NO;
++  if (@available(iOS 18.0, *)) {
++    interruptible = _controller.transitionCoordinator.isInterruptible;
++  }
++  if (_controller.transitionCoordinator != nil && !interruptible) {
+     if (!_updateScheduled) {
+       _updateScheduled = YES;
+       __weak RNSScreenStackView *weakSelf = self;

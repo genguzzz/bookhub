@@ -83,11 +83,20 @@ export function Press({ children, onPress, onLongPress, style, disabled, scale =
 }
 
 // Top bar for pushed screens: back chevron, centered title, optional right actions.
+/** Height of TopBar: content under a transparent one starts this far down. */
+export function useTopBarHeight() {
+  return useSafeAreaInsets().top + TOP_BAR;
+}
+const TOP_BAR = 6 + 34 + 10; // padding above, the button row, padding below
+
+/** Back button, title, actions. `transparent`: floats over the page (round back button), so a page's colour or
+ * blurred cover runs behind it and the status bar; the page pads its content by useTopBarHeight(). */
 export function TopBar({ title, right, transparent }: { title?: string; right?: ReactNode; transparent?: boolean }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingBottom: 10, paddingTop: insets.top + 6, backgroundColor: transparent ? "transparent" : colors.bg, zIndex: 5 }}>
+    <View style={[{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingBottom: 10, paddingTop: insets.top + 6, minHeight: insets.top + TOP_BAR, backgroundColor: transparent ? "transparent" : colors.bg, zIndex: 5 },
+      transparent ? { position: "absolute", top: 0, left: 0, right: 0 } : null]}>
       <Pressable hitSlop={12} accessibilityLabel="返回" onPress={() => { if (router.canGoBack()) router.back(); else router.replace("/"); }} style={({ pressed }) => ({ width: 72, opacity: pressed ? 0.6 : 1 })}>
         <View style={transparent ? { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.backdrop, alignItems: "center", justifyContent: "center" } : undefined}>
           <Ionicons name="chevron-back" size={transparent ? 22 : 26} color={transparent ? "#fff" : colors.text} />

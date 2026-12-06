@@ -4,7 +4,8 @@
 // let the user restart right away from a banner.
 import { AppState } from "react-native";
 import * as Updates from "expo-updates";
-import { logger } from "./log";
+import { logger, markSession } from "./log";
+import { colors } from "./theme";
 
 const log = logger("updates");
 
@@ -47,11 +48,16 @@ export async function checkAndFetch(reason: string): Promise<boolean> {
   }
 }
 
+/** Restart into the downloaded update. The session is marked "reloading" first, so the next launch doesn't report
+ * the restart as an abnormal exit; the native reload screen (white by default) takes the app's background colour,
+ * without a spinner, and fades out when the new bundle has drawn. */
 export async function restartToApply() {
   log.info("reloading to apply update");
+  markSession("reloading");
   try {
-    await Updates.reloadAsync();
+    await Updates.reloadAsync({ reloadScreenOptions: { backgroundColor: colors.bg, spinner: { enabled: false }, fade: true } });
   } catch (e) {
+    markSession("active");
     log.error("reload failed", e);
   }
 }

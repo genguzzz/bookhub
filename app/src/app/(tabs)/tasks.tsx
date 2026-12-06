@@ -16,6 +16,7 @@ import { colors, radius } from "@/lib/theme";
 import { logger } from "@/lib/log";
 import { signedInOnly } from "@/components/SignedOut";
 import { IngestCardsSkeleton, TaskCardsSkeleton } from "@/components/Skeletons";
+import { dockScroll } from "@/lib/dock";
 
 const log = logger("ingest");
 type View_ = "active" | "recent" | "ingest";
@@ -182,7 +183,7 @@ function Tasks() {
     }, true);
 
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }} refreshControl={<Pull onRefresh={() => (view === "ingest" ? ingest.refresh() : reloadTasks())} />}>
+    <ScrollView {...dockScroll} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }} refreshControl={<Pull onRefresh={() => (view === "ingest" ? ingest.refresh() : reloadTasks())} />}>
       <TabHeader
         title="任务"
         right={

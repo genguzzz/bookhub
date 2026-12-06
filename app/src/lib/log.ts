@@ -144,7 +144,7 @@ export function installGlobalHandlers() {
 // foreground, "background" once it leaves it, "crashed" after a fatal JS error. Finding "active" or
 // "crashed" at launch means the previous run ended abnormally (a native crash, a watchdog kill, or a
 // JS crash); lib/feedback.ts then uploads the log automatically.
-type SessionState = "active" | "background" | "crashed";
+type SessionState = "active" | "background" | "crashed" | "reloading"; // reloading: restarting into an OTA update
 
 function sessionFile(): File {
   return new File(logDir(), "session.json");

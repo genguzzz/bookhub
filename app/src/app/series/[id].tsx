@@ -167,11 +167,9 @@ export default function SeriesPage() {
   const header = s ? (
     <FadeIn>
       <View style={{ flexDirection: "row", gap: 16, paddingHorizontal: 18 }}>
+        {/* target of the series card's Link.AppleZoom (shared-element zoom from the grid) */}
         <Link.AppleZoomTarget>
-          {/* target of the series card's Link.AppleZoom (shared-element zoom from the grid) */}
-          <Link.AppleZoomTarget>
-            <View><Cover cover={s.cover} title={s.name} width={Math.min(120, width * 0.3)} radius={8} size={640} /></View>
-          </Link.AppleZoomTarget>
+          <View><Cover cover={s.cover} title={s.name} width={Math.min(120, width * 0.3)} radius={8} size={640} /></View>
         </Link.AppleZoomTarget>
         <View style={{ flex: 1, gap: 4, justifyContent: "flex-end" }}>
           <Text style={styles.h2} numberOfLines={3}>{s.name}</Text>

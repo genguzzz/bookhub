@@ -10,6 +10,7 @@ import { api, type Library, type ShelfItem } from "@/lib/api";
 import { useQuery } from "@/lib/query";
 import { useSettings } from "@/lib/settings";
 import { signedInOnly } from "@/components/SignedOut";
+import { dockScroll } from "@/lib/dock";
 
 const PAD = 18;
 const ROW_GAP = 20;
@@ -58,6 +59,7 @@ function Home() {
   const enter = useEntrance("home", !!h);
   return (
     <ScrollView
+      {...dockScroll}
       style={{ flex: 1 }}
       contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}
       refreshControl={<Pull onRefresh={() => home.refresh()} />}

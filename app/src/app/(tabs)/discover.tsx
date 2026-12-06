@@ -19,6 +19,7 @@ import { colors, radius } from "@/lib/theme";
 import { signedInOnly } from "@/components/SignedOut";
 import { Bone } from "@/components/Skeletons";
 import { gridColumns } from "@/components/BookCards";
+import { dockScroll } from "@/lib/dock";
 
 const PREVIEW = 5;
 const TILE = 104;
@@ -101,6 +102,7 @@ function Feed({ src, header }: { src: SourceInfo; header: ReactElement }) {
   const list = usePages(sec ? `${src.id}|feed|${sec}` : null, fetchPage);
   return (
     <FlatList
+      {...dockScroll}
       key={`feed${g.cols}`}
       data={list.items}
       keyExtractor={(it) => it.id}
@@ -275,7 +277,7 @@ function Discover() {
   }
 
   return (
-    <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }} refreshControl={<Pull onRefresh={() => sources.refresh()} />}>
+    <ScrollView {...dockScroll} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }} refreshControl={<Pull onRefresh={() => sources.refresh()} />}>
       {header}
       {!sources.data && !sources.error ? <View style={{ paddingHorizontal: PAD, marginTop: 24, gap: 14 }}><ShelfSkeleton /><ShelfSkeleton /></View> : null}
       {q ? (

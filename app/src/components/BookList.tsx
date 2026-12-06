@@ -10,6 +10,7 @@ import type { BookSummary, ShelfItem } from "@/lib/api";
 import { useSettings } from "@/lib/settings";
 import { colors } from "@/lib/theme";
 import type { usePaged } from "@/lib/query";
+import { dockScroll } from "@/lib/dock";
 
 type Paged<T> = ReturnType<typeof usePaged<T>>;
 
@@ -23,6 +24,7 @@ function PagedCovers<T>({ q, header, empty, emptyIcon = "book-outline", bottom =
   const grid = (layout ?? setting) === "grid";
   return (
     <FlatList
+      {...dockScroll}
       key={grid ? `g${cols}` : "list"}
       data={q.items}
       keyExtractor={keyOf}

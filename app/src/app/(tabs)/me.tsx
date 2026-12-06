@@ -15,6 +15,7 @@ import { checkAndFetch, restartToApply, runningLabel, updatesEnabled } from "@/l
 import { useStreamState } from "@/lib/events";
 import { size } from "@/lib/format";
 import { colors, radius } from "@/lib/theme";
+import { dockScroll } from "@/lib/dock";
 
 function Input({ label, value, onChange, secure }: { label: string; value: string; onChange: (s: string) => void; secure?: boolean }) {
   return (
@@ -102,7 +103,7 @@ export default function Me() {
 
   const host = s.server.replace(/^https?:\/\//, "");
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}>
+    <ScrollView {...dockScroll} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}>
       <TabHeader title="我的" />
       <View style={{ paddingHorizontal: 18 }}>
         <Press onPress={() => router.push("/account")} scale={0.98} label="账号与服务器" style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: radius.lg, backgroundColor: colors.card }}>

@@ -28,14 +28,20 @@ const EMPTY: Entry<unknown> = { loading: false, at: 0, seq: 0 };
 
 // Entries with data are mirrored to one JSON file so a cold start without network still shows the last
 // lists. Memory only on web (expo-file-system has no web implementation).
+// SCHEMA is the shape of the cached API data: bump it whenever an API type gains or changes a field the screens
+// read, so a file written by an older build is dropped instead of rendered (a book cached before `rating` existed
+// had it undefined, and the book page threw). Files without a version are version 0.
+const SCHEMA = 2;
 const STORE_MAX = 4_000_000;
 const store = Platform.OS === "web" ? null : new File(Paths.document, "query-cache.json");
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
 try {
   if (store?.exists) {
-    const saved = JSON.parse(store.textSync()) as Record<string, { data: unknown; at: number }>;
-    for (const [k, v] of Object.entries(saved)) if (v && v.data !== undefined) entries.set(k, { data: v.data, loading: false, at: v.at || 0, seq: 0 });
+    const file = JSON.parse(store.textSync()) as { v?: number; entries?: Record<string, { data: unknown; at: number }> };
+    if (file.v === SCHEMA && file.entries) {
+      for (const [k, v] of Object.entries(file.entries)) if (v && v.data !== undefined) entries.set(k, { data: v.data, loading: false, at: v.at || 0, seq: 0 });
+    } else log.info("cache file from an older schema, starting empty", { found: file.v ?? 0, want: SCHEMA });
   }
 } catch (e) {
   log.warn("cache file unreadable, starting empty", e);
@@ -55,7 +61,7 @@ function save() {
       out[k] = { data: e.data, at: e.at };
     }
     if (!store.exists) store.create({ intermediates: true });
-    store.writeSync(JSON.stringify(out));
+    store.writeSync(JSON.stringify({ v: SCHEMA, entries: out }));
   } catch (e) {
     log.warn("cache save failed", e);
   }

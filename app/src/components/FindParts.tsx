@@ -5,10 +5,11 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { Chip, ChipRow, ErrorBox, Press, styles } from "./ui"
+import { Chip, ChipRow, ErrorBox, PillButton, Press, styles } from "./ui"
 import { SourceItemRow, runErrorAction } from "./SourceParts";
 import type { ErrorAction, FindGroup, FindResult } from "@/lib/api";
 import { colors, fonts, radius } from "@/lib/theme";
+import { addToLibrary, openInLibrary, useMembership } from "@/lib/library";
 import { Bone } from "./Skeletons";
 
 const PREVIEW = 4;
@@ -93,15 +94,31 @@ function Group({ g, query, retry }: { g: FindGroup; query: string; retry: () => 
   );
 }
 
-/** "Already in library" for an index item: opens the book or the series. */
-export function InLibraryBar({ inLibrary }: { inLibrary: NonNullable<FindResult["inLibrary"]> }) {
-  const router = useRouter();
+/** An index item's place in my library: "in library" (opens it) or "on the server" with an "add to library" button. */
+export function LibraryBar({ item }: { item: { sourceId: string; id: string; title: string; inLibrary: FindResult["inLibrary"]; inStore: FindResult["inStore"] } }) {
+  const m = useMembership(item);
+  const [busy, setBusy] = useState(false);
+  if (m.inLibrary) {
+    const l = m.inLibrary;
+    return (
+      <Press label="在书库中打开" onPress={() => openInLibrary(l)}
+        style={{ marginHorizontal: 18, marginTop: 14, padding: 12, borderRadius: radius.md, backgroundColor: colors.success + "1F", flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <Ionicons name="checkmark-circle" size={20} color={colors.success} />
+        <Text style={{ flex: 1, color: colors.text, fontSize: 15 }}>这本书已在书库</Text>
+        <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
+      </Press>
+    );
+  }
+  if (!m.inStore) return null;
+  const store = m.inStore;
   return (
-    <Press label="在书库中打开" onPress={() => (inLibrary.bookId ? router.push(`/book/${inLibrary.bookId}`) : router.push(`/series/${inLibrary.seriesId}`))}
-      style={{ marginHorizontal: 18, marginTop: 14, padding: 12, borderRadius: radius.md, backgroundColor: colors.success + "1F", flexDirection: "row", alignItems: "center", gap: 10 }}>
-      <Ionicons name="checkmark-circle" size={20} color={colors.success} />
-      <Text style={{ flex: 1, color: colors.text, fontSize: 15 }}>这本书已在书库</Text>
-      <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
-    </Press>
+    <View style={{ marginHorizontal: 18, marginTop: 14, padding: 12, paddingLeft: 14, borderRadius: radius.md, backgroundColor: colors.primarySoft, flexDirection: "row", alignItems: "center", gap: 10 }}>
+      <Ionicons name="cloud-done-outline" size={20} color={colors.primary} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ color: colors.text, fontSize: 15, fontWeight: "600" }}>服务器已有</Text>
+        <Text style={styles.faint} numberOfLines={1}>不用下载，加入后马上可以读</Text>
+      </View>
+      <PillButton small icon="add" label="加入书库" loading={busy} onPress={() => { setBusy(true); void addToLibrary(item, store).finally(() => setBusy(false)); }} />
+    </View>
   );
 }

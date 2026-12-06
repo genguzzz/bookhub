@@ -1,5 +1,6 @@
 // The More sheet for a book (long press on any book card, More on the book page). One host in the root
-// layout; openBookMenu(book) shows it from anywhere.
+// layout; openBookMenu(book) shows it from anywhere. Everyone can remove a book from their own library; only admins
+// move it to the trash (which hides it from every user).
 import { useSyncExternalStore } from "react";
 import { router } from "expo-router";
 import { ActionSheet, type SheetAction } from "./ActionSheet";
@@ -8,6 +9,8 @@ import { api, type BookSummary } from "@/lib/api";
 import { invalidate } from "@/lib/query";
 import { bookMeta, cacheSupported, canCache, download, removeBook, isPinned } from "@/lib/bookCache";
 import { authors } from "@/lib/format";
+import { getSettings } from "@/lib/settings";
+import { removeFromLibrary, removeMessage } from "@/lib/library";
 
 let current: BookSummary | null = null;
 const listeners = new Set<() => void>();
@@ -49,27 +52,43 @@ export function bookActions(b: BookSummary, opts: { detail?: boolean } = {}): Sh
     }
   }
   acts.push({
-    label: "移到回收站",
-    icon: "trash-outline",
+    label: "从书库移除",
+    icon: "remove-circle-outline",
     destructive: true,
-    note: "可在 我的 → 回收站 恢复，文件不会删除",
-    confirm: { title: "移到回收站", message: `《${b.title}》会从书库里隐藏，可以在回收站恢复。`, ok: "移到回收站" },
+    note: "阅读进度和笔记会保留",
+    confirm: { title: "从书库移除", message: removeMessage(b.title), ok: "移除" },
     run: async () => {
-      await api.deleteBook(b.id, false);
-      invalidate("home");
-      invalidate("books");
+      await removeFromLibrary({ bookId: b.id });
       invalidate(`series:${b.series?.id ?? 0}`);
-      toast("已移到回收站", b.title, {
-        label: "撤销",
-        onPress: () =>
-          void api.restore(b.id).then(
-            () => { invalidate("home"); invalidate("books"); toast("已恢复", b.title); },
-            (e: unknown) => toastError("未能恢复", e),
-          ),
-      });
+      toast("已从书库移除", b.title);
       if (opts.detail && router.canGoBack()) router.back();
     },
   });
+  // the trash hides the book from everyone: admins only (docs/MULTIUSER.md §1)
+  if (getSettings().userRole === "admin") {
+    acts.push({
+      label: "移到回收站",
+      icon: "trash-outline",
+      destructive: true,
+      note: "可在 我的 → 回收站 恢复，文件不会删除",
+      confirm: { title: "移到回收站", message: `《${b.title}》会从所有成员的书库里隐藏，可以在回收站恢复。`, ok: "移到回收站" },
+      run: async () => {
+        await api.deleteBook(b.id, false);
+        invalidate("home");
+        invalidate("books");
+        invalidate(`series:${b.series?.id ?? 0}`);
+        toast("已移到回收站", b.title, {
+          label: "撤销",
+          onPress: () =>
+            void api.restore(b.id).then(
+              () => { invalidate("home"); invalidate("books"); toast("已恢复", b.title); },
+              (e: unknown) => toastError("未能恢复", e),
+            ),
+        });
+        if (opts.detail && router.canGoBack()) router.back();
+      },
+    });
+  }
   return acts;
 }
 

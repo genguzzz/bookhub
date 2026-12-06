@@ -16,6 +16,7 @@ import { SearchPage } from "./pages/Search";
 import { Discover, SourceItemPage } from "./pages/Discover";
 import { IngestPage, TasksPage } from "./pages/Tasks";
 import { SettingsPage } from "./pages/Settings";
+import { AdminPage } from "./pages/Admin";
 import { OnlineReaderPage, ReaderPage } from "./pages/Reader";
 import { Empty } from "./ui/kit";
 
@@ -63,6 +64,8 @@ const router = createBrowserRouter([
   {
     element: <Gate><Outlet /></Gate>,
     children: [
+  { path: "/admin", element: <AdminPage /> },
+  { path: "/admin/:tab", element: <AdminPage /> },
   { path: "/read/:bookId", element: <ReaderPage /> },
   { path: "/read-online/:sourceId/:itemId/:chapterId", element: <OnlineReaderPage /> },
   {

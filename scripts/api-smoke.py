@@ -399,6 +399,11 @@ if reg:
         added = call("POST", "/api/me/library", {"bookIds": [a]}) or {}
         check(added.get("added") == 1 and added.get("quota", {}).get("used") == 1, f"add a store book ({added})")
         call("GET", f"/api/books/{a}")
+        # editing the shared store is admin-only, even for a member of the book
+        call("PATCH", f"/api/books/{a}", {"title": "x"}, expect=(403,))
+        call("POST", f"/api/books/{a}/metadata/search", {}, expect=(403,))
+        call("POST", f"/api/books/{a}/refresh", expect=(403,))
+        call("DELETE", f"/api/books/{a}/cover", expect=(403,))
         call("POST", "/api/me/library", {"bookIds": [b]}, expect=(409,))
         rm = call("DELETE", f"/api/me/library/books/{a}") or {}
         check(rm.get("removed") == 1 and rm.get("quota", {}).get("used") == 0, "remove from library")

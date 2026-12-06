@@ -9,11 +9,12 @@ import type { Loaded } from "@/lib/hooks";
 import { Icon } from "@/ui/icons";
 import { Empty } from "@/ui/kit";
 import { SourceGridSkeleton } from "@/ui/skeleton";
+import { LibraryNotice } from "./library";
 import { SourceError, SourceItemCard } from "./parts";
 
 const PREVIEW = 6;
 
-export function FindSection({ sourceId, find, onQuery }: { sourceId: string; find: Loaded<FindResult | null>; onQuery: (q: string | undefined) => void }) {
+export function FindSection({ sourceId, itemId, find, onQuery }: { sourceId: string; itemId: string; find: Loaded<FindResult | null>; onQuery: (q: string | undefined) => void }) {
   const r = find.data;
   const [text, setText] = useState("");
   useEffect(() => {
@@ -44,15 +45,7 @@ export function FindSection({ sourceId, find, onQuery }: { sourceId: string; fin
           </button>
         ))}
       </form>
-      {r?.inLibrary ? (
-        <div className="notice" style={{ background: "var(--success-soft)", marginBottom: 6 }}>
-          <Icon name="check" size="sm" />
-          <span style={{ flex: 1 }}>这本书已在书库</span>
-          <Link className="btn sm" to={r.inLibrary.bookId ? `/books/${r.inLibrary.bookId}` : `/series/${r.inLibrary.seriesId}`}>
-            查看
-          </Link>
-        </div>
-      ) : null}
+      {r ? <LibraryNotice sourceId={sourceId} itemId={itemId} inLibrary={r.inLibrary} inStore={r.inStore} /> : null}
       {find.error ? <SourceError error={find.error} sourceId={sourceId} retry={find.reload} /> : null}
       {!r && !find.error ? (
         <>

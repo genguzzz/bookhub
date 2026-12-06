@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-# Web UI e2e against the Go-served build: login → "Find books" sample source → download → book → reader → progress.
+# Web UI e2e against the Go-served build: login → "Find books" sample source → download → book → reader → progress;
+# then multiple users: the admin console creates an invite → a new browser registers with it → empty home → a sample
+# item already on the server shows "on the server" → add to library → it is on home; quota; no admin-only actions.
 # Needs Python Playwright with its Chromium (pip install playwright && playwright install chromium); see docs/DEV.md.
 # Usage: scripts/e2e/web.py [base]   base = http://127.0.0.1:8090 (Go-served build) or http://127.0.0.1:5173 (vite dev); API calls go to base too
 import json, os, sys, time, urllib.request, urllib.parse
@@ -49,8 +51,58 @@ with sync_playwright() as pw:
     # search page (library + pinyin)
     pg.goto(BASE + "/search?q=taohua"); pg.wait_for_timeout(1500); pg.screenshot(path=f"{SHOT}/web-search.png")
     pg.goto(BASE + "/tasks"); pg.wait_for_timeout(1000); pg.screenshot(path=f"{SHOT}/web-tasks.png")
+
+    # ---- multiple users (docs/MULTIUSER.md §4) ----
+    pg.goto(BASE + "/admin"); pg.get_by_text("近 30 天").wait_for(timeout=10000)
+    pg.screenshot(path=f"{SHOT}/web-admin.png")
+    pg.goto(BASE + "/admin/invites"); pg.get_by_role("button", name="批量生成").click()
+    pg.locator(".modal input").nth(4).fill("web e2e")
+    pg.get_by_role("button", name="生成", exact=True).click()
+    code = pg.locator(".invite-codes .t").first.inner_text().strip()
+    assert len(code) == 11 and code[5] == "-", f"invite code {code!r}"
+    pg.screenshot(path=f"{SHOT}/web-admin-invites.png")
+    pg.keyboard.press("Escape")
+    email = f"web-e2e-{int(time.time())}@example.com"
+    uc = br.new_context(viewport={"width": 390, "height": 844})
+    up = uc.new_page()
+    up.on("console", lambda m: m.type == "error" and "409" not in m.text and errors.append(m.text))
+    up.on("pageerror", lambda e: errors.append(str(e)))
+    up.goto(BASE + "/login?invite=" + code)
+    assert up.locator("input").nth(2).input_value() == code, "invite code prefilled"
+    up.locator("input").nth(0).fill(email); up.locator("input").nth(1).fill("short")
+    up.get_by_role("button", name="注册并登录").click()
+    up.locator(".errbox", has_text="密码至少 8 位").wait_for(timeout=5000)
+    up.locator("input").nth(1).fill("web-e2e-pass")
+    up.get_by_role("button", name="注册并登录").click()
+    up.wait_for_url(lambda u: "/login" not in u, timeout=15000)
+    up.get_by_text("你的书库还是空的").wait_for(timeout=10000)
+    up.screenshot(path=f"{SHOT}/web-user-home-empty.png")
+    up.goto(BASE + "/discover?source=sample&q=" + urllib.parse.quote("桃花"))
+    card = up.locator(".sitem", has=up.get_by_text("服务器已有")).first
+    card.wait_for(timeout=15000)
+    card.get_by_role("button", name="加入书库").click()
+    up.locator(".toast", has_text="已加入书库").wait_for(timeout=10000)
+    up.locator(".sitem .chip", has_text="已在书库").first.wait_for(timeout=5000)
+    up.screenshot(path=f"{SHOT}/web-user-added.png")
+    up.goto(BASE + "/"); up.get_by_text("桃花源记").first.wait_for(timeout=10000)
+    up.goto(BASE + "/settings/account"); up.get_by_text("书库：已用 1 / 200 部作品").wait_for(timeout=10000)
+    up.locator(".gsearch input").fill("桃花"); up.keyboard.press("Enter")
+    up.locator("a[href^='/books/']").first.click(); up.wait_for_url("**/books/**", timeout=10000)
+    up.get_by_role("button", name="开始阅读").wait_for(timeout=10000); up.wait_for_timeout(800)  # the menu closes on scroll
+    up.get_by_role("button", name="更多").last.click()
+    up.get_by_role("button", name="从书库移除").wait_for(timeout=5000)
+    for hidden in ["编辑", "刮削", "移到回收站", "删除书和文件", "刷新元数据"]:
+        assert not up.get_by_role("button", name=hidden, exact=True).count(), f"user sees {hidden}"
+    up.screenshot(path=f"{SHOT}/web-user-book-menu.png")
+    up.goto(BASE + "/admin"); up.wait_for_url(lambda u: "/admin" not in u, timeout=5000)
+    uc.close()
+    pg.goto(BASE + "/admin/users"); pg.get_by_text(email).wait_for(timeout=10000)
+    pg.screenshot(path=f"{SHOT}/web-admin-users.png")
     br.close()
 print("errors", errors[:10])
 assert prog and prog["device"] == "网页", "progress not saved by the web reader"
 assert not errors, "browser errors"
+# the throwaway user goes again (its used invite stays, as invites in use cannot be deleted)
+u = next(x for x in api("GET", "/api/admin/users", tok=T) if x.get("email") == email)
+api("DELETE", f"/api/admin/users/{u['id']}", tok=T)
 print("web e2e passed")

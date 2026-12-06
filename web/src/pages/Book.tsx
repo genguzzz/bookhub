@@ -1,8 +1,9 @@
-// Book details: cover, metadata, files, series, actions (Read / Download / Edit / Scrape / More) at the top.
+// Book details: cover, metadata, files, series, actions (Read / Download / Edit / Scrape / More) at the top. Editing the
+// shared store (edit, scrape, refresh, trash, delete) is for admins; everyone can remove the book from their own library.
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import type { Book, Candidate, MetadataField, ProviderResult } from "@shared/api-types";
-import { api } from "@/api";
+import { api, ApiError } from "@/api";
 import { isAdmin, useMe } from "@/lib/auth";
 import { ago, bytes, date, pct } from "@/lib/format";
 import { useLoad, useReloadOn, useBack } from "@/lib/hooks";
@@ -12,6 +13,7 @@ import { Button, confirm, Empty, ErrorState, Field, MenuButton, Modal, Toggle } 
 import { HeroSkeleton } from "@/ui/skeleton";
 import { toast, toastError } from "@/ui/toast";
 import { ShareDialog } from "@/sharing/ShareDialog";
+import { removeFromLibrary } from "@/sources/library";
 
 const LANGS: Record<string, string> = { zh: "中文", "zh-CN": "简体中文", "zh-TW": "繁体中文", en: "英文", ja: "日文", ko: "韩文", fr: "法文", de: "德文" };
 
@@ -27,7 +29,11 @@ export function BookPage() {
   const [dialog, setDialog] = useState<null | "edit" | "meta" | "collect" | "share">(null);
   const [expanded, setExpanded] = useState(false);
   const b = book.data;
+  const admin = isAdmin(me);
 
+  // a link to a book outside my library (or gone from the server) answers 404
+  if (book.error instanceof ApiError && book.error.status === 404)
+    return <Empty icon="books" title="书库里没有这本书" body="它可能已从你的书库移除，或者链接已经失效。" action={<Link className="btn primary" to="/">回到首页</Link>} />;
   if (book.error) return <ErrorState error={book.error} retry={book.reload} />;
   if (!b) return <HeroSkeleton actions={4} />;
 
@@ -50,12 +56,19 @@ export function BookPage() {
   const remove = async (files: boolean) => {
     const ok = await confirm({
       title: files ? "删除这本书和它的文件？" : "把这本书移到回收站？",
-      body: files ? "文件会从磁盘上删除，不能恢复。" : "可以在 设置 → 回收站 里恢复。文件不会被删除。",
+      body: files ? "所有用户的书库都会移除它，文件会从磁盘上删除，不能恢复。" : "所有用户的书库都会移除它，可以在 设置 → 回收站 里恢复。文件不会被删除。",
       ok: files ? "删除文件" : "移到回收站",
     });
     if (!ok) return;
     await api.deleteBook(b.id, files);
     toast(files ? "已删除" : "已移到回收站");
+    back();
+  };
+  const leave = async () => {
+    const ok = await confirm({ title: `从书库移除《${b.title}》？`, body: "阅读进度和笔记会保留，之后可以重新加入。", ok: "移除" });
+    if (!ok) return;
+    await removeFromLibrary({ bookId: b.id });
+    toast("已从书库移除", b.title);
     back();
   };
   const refresh = async () => {
@@ -118,24 +131,29 @@ export function BookPage() {
                 下载
               </MenuButton>
             ) : null}
-            <Button size="lg" icon="edit" onClick={() => setDialog("edit")}>
-              编辑
-            </Button>
+            {admin ? (
+              <Button size="lg" icon="edit" onClick={() => setDialog("edit")}>
+                编辑
+              </Button>
+            ) : null}
             <Button size="lg" icon="share" onClick={() => setDialog("share")}>
               分享
             </Button>
-            <Button size="lg" icon="wand" onClick={() => setDialog("meta")}>
-              刮削
-            </Button>
+            {admin ? (
+              <Button size="lg" icon="wand" onClick={() => setDialog("meta")}>
+                刮削
+              </Button>
+            ) : null}
             <MenuButton
               items={[
                 { label: progress?.finished ? "标记为未读完" : "标记为读完", icon: "check", onClick: () => setFinished(!progress?.finished) },
                 { label: "清除阅读进度", icon: "restore", onClick: clearProgress, hidden: !progress },
                 { label: "加入书单", icon: "collection", onClick: () => setDialog("collect") },
-                { label: "刷新元数据", icon: "refresh", onClick: refresh },
+                { label: "刷新元数据", icon: "refresh", onClick: refresh, hidden: !admin },
                 "-",
-                { label: "移到回收站", icon: "trash", danger: true, onClick: () => remove(false), hidden: !!b.deletedAt },
-                { label: "删除书和文件", icon: "trash", danger: true, onClick: () => remove(true), hidden: !isAdmin(me) },
+                { label: "从书库移除", icon: "logout", danger: true, onClick: leave },
+                { label: "移到回收站", icon: "trash", danger: true, onClick: () => remove(false), hidden: !admin || !!b.deletedAt },
+                { label: "删除书和文件", icon: "trash", danger: true, onClick: () => remove(true), hidden: !admin },
               ]}
             />
           </div>

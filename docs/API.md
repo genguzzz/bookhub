@@ -203,15 +203,16 @@ SourceLink = { sourceId: string, sourceName: string, itemId: string, chapterId: 
 (default `desc` for dates, `asc` for title/series), `offset`, `limit`.
 
 `GET /api/books/{id}` → `Book`
-`PATCH /api/books/{id}` partial `{ title, subtitle, sortTitle, description, language, publisher, publishedDate,
+🔒 `PATCH /api/books/{id}` partial `{ title, subtitle, sortTitle, description, language, publisher, publishedDate,
 isbn, readingDirection, seriesId | seriesName, seriesIndex, authors: string[], people: {name, role}[], tags: string[],
 lockedFields: string[] }` → `Book`. Every field set here is added to `lockedFields` unless `lockedFields` is sent.
 🔒 `DELETE /api/books/{id}?files=true|false` → 204. `files=false` (default) moves the book to the trash only;
 `files=true` also deletes its files from disk. Either way it leaves every user's library; a user removes a book from
 their own library with `DELETE /api/me/library/books/{id}`.
 `PUT /api/books/{id}/cover` multipart `file` (image) or JSON `{ "url": "https://…" }`, query `source=upload|client`
-→ `CoverRef`. `upload` replaces the cover and locks it; `client` (the reader's rendered PDF page) only fills a missing
-cover and otherwise returns the current one. `DELETE /api/books/{id}/cover` → 204 (back to the embedded cover).
+→ `CoverRef`. `upload` (🔒, also any JSON url) replaces the cover and locks it; `client` (the reader's rendered PDF page,
+any member) only fills a missing cover and otherwise returns the current one. 🔒 `DELETE /api/books/{id}/cover` → 204
+(back to the embedded cover).
 `GET /api/covers/{coverId}?w=320` → image (immutable cache headers; `v` makes the URL change with the content)
 
 Metadata:
@@ -228,11 +229,11 @@ Candidate = {
 }
 ```
 
-`POST /api/books/{id}/metadata/search` `{ query?: string, providers?: string[] }` → `MetadataSearch`
+🔒 `POST /api/books/{id}/metadata/search` `{ query?: string, providers?: string[] }` → `MetadataSearch`
 (all providers for the book's kind and language when `providers` is absent; each provider reports its own error)
-`POST /api/books/{id}/metadata/apply` `{ provider, candidateId, fields: string[] }` (`fields` ⊂ title, subtitle,
+🔒 `POST /api/books/{id}/metadata/apply` `{ provider, candidateId, fields: string[] }` (`fields` ⊂ title, subtitle,
 authors, description, publisher, publishedDate, isbn, series, tags, cover, language) → `Book`
-`POST /api/books/{id}/refresh` → `Task` (kind `metadata`, re-reads files and providers; locked fields kept)
+🔒 `POST /api/books/{id}/refresh` → `Task` (kind `metadata`, re-reads files and providers; locked fields kept)
 `GET /api/metadata/providers` → `{ id, name, kinds: ("ebook"|"comic")[], languages: string[], needsKey: boolean, configured: boolean }[]`
 
 Series:
@@ -255,11 +256,11 @@ books matches; `status` is the work's state over all its books (unread: none sta
 
 `GET /api/series` → `Paged<SeriesSummary>` (`library`, `kind`, `person`, `tag`, `sort=name|added|updated`, `order`, `offset`, `limit`)
 `GET /api/series/{id}` → `Series`
-`PATCH /api/series/{id}` `{ name, sortName, originalName, description, status, totalCount, tags, lockedFields }` → `Series`
+🔒 `PATCH /api/series/{id}` `{ name, sortName, originalName, description, status, totalCount, tags, lockedFields }` → `Series`
 `POST /api/series/{id}/check-updates` → `Task` (kind `update_check`; finds new chapters at the linked source)
-`PUT /api/series/{id}/relations` `{ relatedId, kind }` → `Series` (kind = what the related series is to this one: 续作 `sequel`,
+🔒 `PUT /api/series/{id}/relations` `{ relatedId, kind }` → `Series` (kind = what the related series is to this one: 续作 `sequel`,
 前作 `prequel`, 衍生 `spin_off`, 外传 `side_story`, 改编 `adaptation`, 相关 `other`; the inverse is stored on the other series)
-`DELETE /api/series/{id}/relations/{relatedId}` → `Series`
+🔒 `DELETE /api/series/{id}/relations/{relatedId}` → `Series`
 
 People and tags:
 `GET /api/persons?role=author&q=&offset&limit` → `Paged<PersonSummary>` (`{ id, name, bookCount, photo, description }`)

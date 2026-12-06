@@ -39,6 +39,26 @@ const THEME_NEXT: Record<ThemePref, ThemePref> = { system: "light", light: "dark
 const THEME_LABEL: Record<ThemePref, string> = { system: "跟随系统", light: "浅色", dark: "深色" };
 const THEME_ICON: Record<ThemePref, string> = { system: "auto", light: "sun", dark: "moon" };
 
+/** Day / night / system, one tap each (also in the admin console's header). */
+export function ThemeButton() {
+  const [theme, setTheme] = useState(getThemePref());
+  return (
+    <button
+      className="ibtn"
+      title={`主题：${THEME_LABEL[theme]}`}
+      aria-label={`主题：${THEME_LABEL[theme]}`}
+      onClick={() => {
+        const n = THEME_NEXT[theme];
+        setThemePref(n);
+        setTheme(n);
+        toast(`已切换为${THEME_LABEL[n]}`);
+      }}
+    >
+      <Icon name={THEME_ICON[theme]} />
+    </button>
+  );
+}
+
 /** Pages whose header is a cover (book, series, online item): the top bar is transparent over it until scrolled. */
 const IMMERSIVE = /^\/(books|series)\/\d+$|^\/discover\/[^/]+\/[^/]+$/;
 
@@ -51,7 +71,6 @@ export function Shell() {
   useReloadOn(libs.reload, (ev) => ev.type === "library.changed" || ev.type === "library.scan");
   const counts = useCounts();
   const [q, setQ] = useState(loc.pathname === "/search" ? params.get("q") ?? "" : "");
-  const [theme, setTheme] = useState(getThemePref());
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -131,25 +150,14 @@ export function Shell() {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索书名、作者、系列、拼音" enterKeyHint="search" aria-label="搜索" />
           </form>
           <AiButton />
-          <button
-            className="ibtn"
-            title={`主题：${THEME_LABEL[theme]}`}
-            aria-label={`主题：${THEME_LABEL[theme]}`}
-            onClick={() => {
-              const n = THEME_NEXT[theme];
-              setThemePref(n);
-              setTheme(n);
-              toast(`已切换为${THEME_LABEL[n]}`);
-            }}
-          >
-            <Icon name={THEME_ICON[theme]} />
-          </button>
+          <ThemeButton />
           <MenuButton
             icon="user"
             label={me.name}
             items={[
               { label: `${me.name}${me.role === "admin" ? "（管理员）" : ""}`, icon: "user", onClick: () => nav("/settings/account") },
               { label: "设置", icon: "settings", onClick: () => nav("/settings") },
+              { label: "管理后台", icon: "server", onClick: () => nav("/admin"), hidden: me.role !== "admin" },
               "-",
               { label: "退出登录", icon: "logout", danger: true, onClick: logout },
             ]}

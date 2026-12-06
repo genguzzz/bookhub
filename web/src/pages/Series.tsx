@@ -1,18 +1,21 @@
 // Series (a work): its books in order, chapters grouped under their volume, continue reading, check for updates at
-// the linked source, edit, share (the whole series), related works (sequel / prequel / side story …).
+// the linked source, edit (admins), share (the whole series), remove from my library, related works (sequel / prequel / side
+// story …; edited by admins).
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import type { BookSummary, Series, SeriesRelationKind, SeriesSummary } from "@shared/api-types";
 import { groupByVolume, RELATION_LABEL, UNIT_WORD } from "@shared/api-client";
-import { api } from "@/api";
+import { api, ApiError } from "@/api";
+import { isAdmin, useMe } from "@/lib/auth";
 import { authors, pct } from "@/lib/format";
 import { useLoad, useLocalState, useReloadOn, useBack } from "@/lib/hooks";
 import { BookCard, Cover, SeriesCard, sharedName } from "@/ui/covers";
 import { Icon } from "@/ui/icons";
-import { Button, confirm, Empty, ErrorState, Field, IconButton, Modal } from "@/ui/kit";
+import { Button, confirm, Empty, ErrorState, Field, IconButton, MenuButton, Modal } from "@/ui/kit";
 import { BookGridSkeleton, HeroSkeleton, SectionHeadSkeleton } from "@/ui/skeleton";
 import { toast, toastError } from "@/ui/toast";
 import { ShareDialog } from "@/sharing/ShareDialog";
+import { removeFromLibrary } from "@/sources/library";
 
 const STATUS: Record<Series["status"], string> = { ongoing: "连载中", completed: "已完结", unknown: "状态未知" };
 
@@ -27,7 +30,10 @@ export function SeriesPage() {
   const [edit, setEdit] = useState(false);
   const [share, setShare] = useState(false);
   const [relate, setRelate] = useState(false);
+  const admin = isAdmin(useMe());
   const d = s.data;
+  if (s.error instanceof ApiError && s.error.status === 404)
+    return <Empty icon="comic" title="书库里没有这个系列" body="它可能已从你的书库移除，或者链接已经失效。" action={<Link className="btn primary" to="/">回到首页</Link>} />;
   if (s.error) return <ErrorState error={s.error} retry={s.reload} />;
   if (!d)
     return (
@@ -41,6 +47,13 @@ export function SeriesPage() {
     );
   const next = d.books.find((b) => !b.progress?.finished) ?? d.books[0];
   const started = d.books.some((b) => b.progress);
+  const leave = async () => {
+    const ok = await confirm({ title: `从书库移除《${d.name}》整个系列？`, body: `${d.bookCount} ${UNIT_WORD[d.unit]}都会移出你的书库。阅读进度和笔记会保留，之后可以重新加入。`, ok: "移除" });
+    if (!ok) return;
+    await removeFromLibrary({ seriesId: d.id });
+    toast("已从书库移除", d.name);
+    back();
+  };
   const check = async () => {
     await api.checkSeriesUpdates(d.id);
     toast("已开始检查更新", "有新章节时会出现在任务里", { label: "查看任务", onClick: () => nav("/tasks") });
@@ -91,9 +104,12 @@ export function SeriesPage() {
             <Button size="lg" icon="share" onClick={() => setShare(true)}>
               分享
             </Button>
-            <Button size="lg" icon="edit" onClick={() => setEdit(true)}>
-              编辑
-            </Button>
+            {admin ? (
+              <Button size="lg" icon="edit" onClick={() => setEdit(true)}>
+                编辑
+              </Button>
+            ) : null}
+            <MenuButton items={[{ label: "从书库移除整个系列", icon: "logout", danger: true, onClick: leave }]} />
           </div>
           {d.description ? <p className="desc clamp" style={{ marginTop: 16 }}>{d.description}</p> : null}
         </div>
@@ -129,16 +145,18 @@ export function SeriesPage() {
       <section className="section">
         <div className="section-h">
           <h2>关联作品</h2>
-          <Button size="sm" icon="plus" onClick={() => setRelate(true)}>
-            添加
-          </Button>
+          {admin ? (
+            <Button size="sm" icon="plus" onClick={() => setRelate(true)}>
+              添加
+            </Button>
+          ) : null}
         </div>
         {d.relations.length ? (
           <div className="bgrid">
             {d.relations.map((r, i) => (
               <div key={r.series.id} className="rel">
                 <SeriesCard s={r.series} i={i} tag={RELATION_LABEL[r.kind]} />
-                <button
+                {admin ? <button
                   className="ibtn rel-x"
                   title="取消关联"
                   aria-label="取消关联"
@@ -153,7 +171,7 @@ export function SeriesPage() {
                   }}
                 >
                   <Icon name="close" size="sm" />
-                </button>
+                </button> : null}
               </div>
             ))}
           </div>

@@ -122,8 +122,9 @@ App (Expo)
 - Added beyond §2: `user_activity(user_id, day)` (daily active users for `daily[].activeUsers`, written with
   `last_seen_at`), `ingest_item.user_id` (whose pending file it is), indexes `book_cover`, `task_user`.
 - Store routes are admin-only: `DELETE /api/books/{id}` (trash or files), `GET /api/trash`, `POST /api/trash/{id}/restore`
-  (restore adds the book to every admin's library). Editing a book or series (metadata, cover, relations) stays open to
-  users who have it and changes the shared store.
+  (restore adds the book to every admin's library). Editing shared store data is admin-only too: book metadata
+  (`PATCH`, metadata search / apply, refresh), covers (except the reader's `source=client` fill of a missing cover),
+  series edits and series relations. Clients hide these actions from users.
 - Tasks and ingest items belong to the user who started them (admins see all); events follow the same audience.
 - `Library.bookCount` / `seriesCount` count the caller's books; the home shelf "recently added" is ordered by when a
   book joined the caller's library (`user_book.added_at`); `/api/books` and `/api/works` `sort=added` keep the store time.

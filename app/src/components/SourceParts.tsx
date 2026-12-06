@@ -1,13 +1,15 @@
 // Pieces shared by Discover, the source page and the item page: a source item row, a source status line, and
 // running the action an error names (API.md errors: verify / login / settings / retry / reauth / open_task).
+import { useState } from "react";
 import { Text, View } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Cover } from "./Cover";
-import { Press, Tag, toast, toastError } from "./ui";
+import { PillButton, Press, Tag, toast, toastError } from "./ui";
 import { api, type ErrorAction, type SourceInfo, type SourceItem, type SourceStatus } from "@/lib/api";
 import { invalidate } from "@/lib/query";
 import { setSettings } from "@/lib/settings";
+import { addToLibrary, openInLibrary, useMembership } from "@/lib/library";
 import { size } from "@/lib/format";
 import { colors, radius } from "@/lib/theme";
 
@@ -83,14 +85,15 @@ export function SourceCard({ s, onOpen }: { s: SourceInfo; onOpen?: () => void }
 
 /** A source item as a cover card, for the two-column feeds on Discover and the source page. */
 export function SourceItemCard({ item, width }: { item: SourceItem; width: number }) {
+  const m = useMembership(item);
   const meta = [item.year, item.formats[0]?.toUpperCase(), item.size ? size(item.size) : null, torrentMeta(item)].filter(Boolean).join(" · ");
   return (
     <Press onPress={() => router.push(itemHref(item.sourceId, item.id))} label={item.title} scale={0.97} style={{ width }}>
       <View>
         <Cover url={item.coverUrl} title={item.title} width={width} radius={8} />
         {item.rank ? <RankBadge rank={item.rank} /> : null}
-        {item.inLibrary ? (
-          <View style={{ position: "absolute", left: item.rank ? 34 : 6, top: 6 }}><Tag solid color={colors.success} text="已在书库" /></View>
+        {m.inLibrary || m.inStore ? (
+          <View style={{ position: "absolute", left: item.rank ? 34 : 6, top: 6 }}><MembershipTag inLibrary={!!m.inLibrary} /></View>
         ) : null}
         {item.latestChapter ? (
           <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.55)", borderBottomLeftRadius: 8, borderBottomRightRadius: 8, paddingHorizontal: 7, paddingVertical: 3 }}>
@@ -146,7 +149,28 @@ export function SourceItemGrid({ items, cols: n, tile, gap = 14 }: { items: Sour
   );
 }
 
+/** The "in library" or "on the server" badge (on the server: one tap on the item adds it). */
+export function MembershipTag({ inLibrary }: { inLibrary: boolean }) {
+  return inLibrary ? <Tag solid color={colors.success} text="已在书库" /> : <Tag solid color={colors.primary} text="服务器已有" />;
+}
+
+/** The row's own action: "add to library" for a book on the server, then "open". */
+function RowAction({ item }: { item: SourceItem }) {
+  const m = useMembership(item);
+  const [busy, setBusy] = useState(false);
+  if (m.inStore) {
+    const store = m.inStore;
+    return <PillButton small icon="add" label="加入书库" loading={busy} onPress={() => { setBusy(true); void addToLibrary(item, store).finally(() => setBusy(false)); }} />;
+  }
+  if (m.inLibrary && !item.inLibrary) {
+    const l = m.inLibrary;
+    return <PillButton small variant="soft" label="打开" onPress={() => openInLibrary(l)} />;
+  }
+  return null;
+}
+
 export function SourceItemRow({ item }: { item: SourceItem }) {
+  const m = useMembership(item);
   const meta = [item.authors.join("、"), item.year, item.language, item.publisher].filter(Boolean).join(" · ");
   return (
     <Press onPress={() => router.push(itemHref(item.sourceId, item.id))} label={item.title} scale={0.98} style={{ flexDirection: "row", gap: 12, paddingVertical: 9 }}>
@@ -156,13 +180,14 @@ export function SourceItemRow({ item }: { item: SourceItem }) {
         {meta ? <Text style={{ fontSize: 12, color: colors.textSoft }} numberOfLines={1}>{meta}</Text> : null}
         {item.rating ? <RatingText rating={item.rating} /> : null}
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5, alignItems: "center" }}>
-          {item.inLibrary ? <Tag solid color={colors.success} text="已在书库" /> : null}
+          {m.inLibrary || m.inStore ? <MembershipTag inLibrary={!!m.inLibrary} /> : null}
           {item.formats.slice(0, 3).map((f) => <Tag key={f} text={f.toUpperCase()} color={colors.textSoft} />)}
           {item.size ? <Text style={{ fontSize: 12, color: colors.textFaint }}>{size(item.size)}</Text> : null}
           {item.latestChapter ? <Text style={{ fontSize: 12, color: colors.textFaint }} numberOfLines={1}>更新到 {item.latestChapter}</Text> : null}
           {item.torrent ? <Text style={{ fontSize: 12, color: item.torrent.seeders > 0 ? colors.success : colors.textFaint }} numberOfLines={1}>{torrentMeta(item)}</Text> : null}
         </View>
       </View>
+      <View style={{ justifyContent: "center" }}><RowAction item={item} /></View>
     </Press>
   );
 }

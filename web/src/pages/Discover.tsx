@@ -2,7 +2,7 @@
 // library through the one pipeline (download → verify → import → metadata → index), with live progress from SSE.
 import { Fragment, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import type { Chapter, Kind, SourceDetail, SourceInfo, SourceItem, Task } from "@shared/api-types";
+import type { Chapter, InStore, Kind, SourceDetail, SourceInfo, SourceItem, Task } from "@shared/api-types";
 import { discoverOrder } from "@shared/api-client";
 import { api } from "@/api";
 import { isAdmin, useMe } from "@/lib/auth";
@@ -15,6 +15,7 @@ import { ChipsSkeleton, HeroSkeleton, SourceGridSkeleton, TabsSkeleton } from "@
 import { toast } from "@/ui/toast";
 import { AutoMore, SourceChip, SourceCover, SourceError, SourceItemCard, SourceResults, TaskProgress, useSourceSearch, useTask } from "@/sources/parts";
 import { FindSection } from "@/sources/find";
+import { AddToLibraryButton, addToLibrary, useMembership } from "@/sources/library";
 
 export function Discover() {
   const me = useMe();
@@ -189,7 +190,10 @@ export function SourceItemPage() {
   // Find sources for index items: the download sources' results, library match and author links (one request)
   const [findQ, setFindQ] = useState<string | undefined>(undefined);
   const find = useLoad(() => (index ? api.sourceItemFind(sourceId, itemId, findQ) : Promise.resolve(null)), [sourceId, itemId, index, findQ]);
-  const inLibrary = d?.inLibrary ?? find.data?.inLibrary ?? null;
+  const m = useMembership(sourceId, itemId, d?.inLibrary ?? find.data?.inLibrary ?? null, d?.inStore ?? find.data?.inStore ?? null);
+  const inLibrary = m.inLibrary;
+  // on the server: an ebook's editions join my library instead of downloading; a comic joins as a series (top action)
+  const inStore = d && !index ? m.inStore : null;
   return (
     <>
       <button className="back" onClick={() => back()}>
@@ -205,6 +209,11 @@ export function SourceItemPage() {
             <SourceCover item={d} w={320} />
             <div style={{ minWidth: 0 }}>
               <h1>{d.title}</h1>
+              {inLibrary || inStore ? (
+                <div className="chips" style={{ marginTop: 8 }}>
+                  {inLibrary ? <span className="chip ok">已在书库</span> : <span className="chip store">服务器已有</span>}
+                </div>
+              ) : null}
               <div className="people">
                 {index && find.data ? find.data.authors.map((a) => (a.personId ? <Link key={a.name} to={`/persons/${a.personId}`}>{a.name}</Link> : <span key={a.name}>{a.name}</span>)) : d.authors.join("、")}
               </div>
@@ -230,7 +239,8 @@ export function SourceItemPage() {
                     {last ? "继续阅读" : "开始阅读"} · {next.title}
                   </Link>
                 ) : null}
-                {!index && d.kind === "comic" ? (
+                {inStore && d.kind === "comic" ? <AddToLibraryButton sourceId={sourceId} itemId={itemId} inStore={inStore} title={d.title} size="lg" primary={!(next && (canRead || next.downloaded))} /> : null}
+                {!index && d.kind === "comic" && !inStore ? (
                   <button className="btn lg" onClick={() => setDlg(true)}>
                     <Icon name="download" size="sm" />
                     下载
@@ -239,12 +249,12 @@ export function SourceItemPage() {
                 {inLibrary?.bookId ? (
                   <Link className="btn lg" to={`/books/${inLibrary.bookId}`}>
                     <Icon name="books" size="sm" />
-                    书库中
+                    打开
                   </Link>
                 ) : inLibrary?.seriesId ? (
                   <Link className="btn lg" to={`/series/${inLibrary.seriesId}`}>
                     <Icon name="comic" size="sm" />
-                    书库中
+                    打开
                   </Link>
                 ) : null}
                 {d.url ? (
@@ -276,10 +286,10 @@ export function SourceItemPage() {
                   </dl>
                 </section>
               ) : null}
-              <FindSection sourceId={sourceId} find={find} onQuery={setFindQ} />
+              <FindSection sourceId={sourceId} itemId={itemId} find={find} onQuery={setFindQ} />
             </>
           ) : d.kind === "ebook" ? (
-            <Variants d={d} target={target} setTarget={setTarget} />
+            <Variants d={d} target={target} setTarget={setTarget} inStore={inStore} />
           ) : (
             <Chapters d={d} canRead={canRead} lastId={lastId} selecting={selecting} setSelecting={setSelecting} target={target} openSettings={() => setDlg(true)} />
           )}
@@ -348,7 +358,7 @@ function DownloadOptions({ kind, libraryId, setLibraryId, auto, setAuto }: { kin
   );
 }
 
-function Variants({ d, target, setTarget }: { d: SourceDetail; target: Target; setTarget: (t: Target) => void }) {
+function Variants({ d, target, setTarget, inStore }: { d: SourceDetail; target: Target; setTarget: (t: Target) => void; inStore: InStore | null }) {
   const nav = useNavigate();
   const { libraryId, auto } = target;
   const setLibraryId = (libraryId: number | undefined) => setTarget({ ...target, libraryId });
@@ -364,18 +374,23 @@ function Variants({ d, target, setTarget }: { d: SourceDetail; target: Target; s
       <div className="section-h">
         <h2>版本</h2>
       </div>
-      <DownloadOptions kind="ebook" libraryId={libraryId} setLibraryId={setLibraryId} auto={auto} setAuto={setAuto} />
+      {inStore ? (
+        <p className="small muted" style={{ margin: "-4px 0 12px" }}>服务器上已有这本书，加入书库就能阅读，不用下载。</p>
+      ) : (
+        <DownloadOptions kind="ebook" libraryId={libraryId} setLibraryId={setLibraryId} auto={auto} setAuto={setAuto} />
+      )}
       {!d.variants.length ? <Empty icon="download" title="这本书没有可下载的版本" /> : null}
       <div className="list card" style={{ padding: 6 }}>
         {d.variants.map((v) => (
-          <VariantRow key={v.id} label={v.label || `${v.format.toUpperCase()}${v.size ? ` · ${bytes(v.size)}` : ""}`} note={v.note} task={started[v.id] ?? null} onDownload={() => download(v.id, v.format.toUpperCase())} />
+          <VariantRow key={v.id} label={v.label || `${v.format.toUpperCase()}${v.size ? ` · ${bytes(v.size)}` : ""}`} note={v.note} task={started[v.id] ?? null} onDownload={() => download(v.id, v.format.toUpperCase())}
+            onAdd={inStore ? () => addToLibrary(d.sourceId, d.id, inStore, d.title, nav) : undefined} />
         ))}
       </div>
     </section>
   );
 }
 
-function VariantRow({ label, note, task: initial, onDownload }: { label: string; note: string | null; task: Task | null; onDownload: () => Promise<void> }) {
+function VariantRow({ label, note, task: initial, onDownload, onAdd }: { label: string; note: string | null; task: Task | null; onDownload: () => Promise<void>; onAdd?: () => Promise<void> }) {
   const task = useTask(initial);
   const nav = useNavigate();
   const done = task?.status === "done";
@@ -400,6 +415,10 @@ function VariantRow({ label, note, task: initial, onDownload }: { label: string;
       ) : task?.status === "failed" ? (
         <Button icon="refresh" onClick={async () => { await api.retryTask(task.id); toast("已重新开始"); }} errorTitle="未能重试">
           重试
+        </Button>
+      ) : onAdd ? (
+        <Button kind="primary" icon="plus" onClick={onAdd} errorTitle="未能加入书库">
+          加入书库
         </Button>
       ) : (
         <Button kind="primary" icon="download" onClick={onDownload} errorTitle="未能开始下载">

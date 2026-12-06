@@ -83,6 +83,14 @@ function Home() {
             action={admin ? <PillButton small icon="add" label="添加书库" onPress={() => router.push("/libraries")} /> : undefined}
           />
         ) : null}
+        {h && h.libraries.length && !h.continueReading.length && !h.recent.length && h.libraries.every((l) => l.bookCount === 0) ? (
+          // a new user's personal library starts empty (docs/MULTIUSER.md)
+          <EmptyState
+            icon="compass-outline"
+            text="你的书库还是空的。在发现里找书，服务器已有的书加入后马上可以读。"
+            action={<PillButton small icon="compass-outline" label="去发现" onPress={() => router.push("/discover")} />}
+          />
+        ) : null}
         {h ? (
           <FadeIn animate={enter}>
             {h.continueReading.length ? (

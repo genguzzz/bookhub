@@ -46,6 +46,14 @@ export function Home() {
           action={me.role === "admin" ? <Link className="btn primary" to="/settings/libraries">添加书库</Link> : null}
         />
       ) : null}
+      {h && h.libraries.length && !h.libraries.some((l) => l.bookCount) ? (
+        <Empty
+          icon="discover"
+          title="你的书库还是空的"
+          body="在找书里搜索想读的书。服务器上已有的书可以直接加入书库，不用下载。"
+          action={<Link className="btn primary" to="/discover">去找书</Link>}
+        />
+      ) : null}
       {h && h.continueReading.length ? (
         <section className="section">
           <div className="section-h">

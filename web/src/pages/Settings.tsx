@@ -1,6 +1,7 @@
-// Settings: Appearance, Account (password, tokens, KOReader), Libraries, Sources, Users, System, Trash.
+// Settings: Appearance, Account (quota, password, tokens, KOReader; admins: a link to the admin console), Libraries,
+// Sources, System, Trash. Users and invites are managed in the admin console (pages/Admin.tsx).
 import { useEffect, useState } from "react";
-import { NavLink, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, NavLink, useNavigate, useParams, useSearchParams } from "react-router";
 import type { ApiToken, Library, LibraryStorage, SourceInfo, SourceInfoWithSettings, SourceSetting } from "@shared/api-types";
 import { api } from "@/api";
 import { isAdmin, useMe } from "@/lib/auth";
@@ -20,10 +21,9 @@ const SECTIONS: { id: string; label: string; icon: string; admin?: boolean }[] =
   { id: "account", label: "账户", icon: "user" },
   { id: "libraries", label: "书库", icon: "library", admin: true },
   { id: "sources", label: "来源", icon: "discover" },
-  { id: "users", label: "用户", icon: "person", admin: true },
   { id: "system", label: "系统", icon: "server", admin: true },
   { id: "shares", label: "分享管理", icon: "share" },
-  { id: "trash", label: "回收站", icon: "trash" },
+  { id: "trash", label: "回收站", icon: "trash", admin: true },
 ];
 
 /** Sections shown this session: the content area fades in only the first time a section opens. */
@@ -57,10 +57,9 @@ export function SettingsPage() {
           {section === "account" ? <Account /> : null}
           {section === "libraries" && isAdmin(me) ? <Libraries /> : null}
           {section === "sources" ? <Sources /> : null}
-          {section === "users" && isAdmin(me) ? <Users /> : null}
           {section === "system" && isAdmin(me) ? <System /> : null}
           {section === "shares" ? <ShareList /> : null}
-          {section === "trash" ? <Trash /> : null}
+          {section === "trash" && isAdmin(me) ? <Trash /> : null}
         </div>
       </div>
     </>
@@ -133,7 +132,19 @@ function Account() {
   return (
     <>
       <Card title={`账户：${me.name}`}>
-        <div className="grid2">
+        {me.email ? <p className="small muted" style={{ marginTop: -4 }}>{me.email}</p> : null}
+        <QuotaRow />
+        {isAdmin(me) ? (
+          <div className="setrow">
+            <Icon name="server" />
+            <div className="grow">
+              <b>管理后台</b>
+              <small>用户、邀请码和使用统计</small>
+            </div>
+            <Link className="btn sm" to="/admin">打开</Link>
+          </div>
+        ) : null}
+        <div className="grid2" style={{ marginTop: 14 }}>
           <Field label="旧密码">
             <input className="input" type="password" autoComplete="current-password" value={pw.old} onChange={(e) => setPw({ ...pw, old: e.target.value })} />
           </Field>
@@ -239,6 +250,27 @@ function Account() {
         </Modal>
       ) : null}
     </>
+  );
+}
+
+/** My library's size against the quota, current after every add or remove (library events). */
+function QuotaRow() {
+  const me = useLoad(() => api.me(), []);
+  useReloadOn(me.reload, (ev) => ev.type === "library.changed");
+  const q = me.data?.quota;
+  return (
+    <div className="setrow" style={{ paddingTop: 4 }}>
+      <Icon name="books" />
+      <div className="grow">
+        <b>{q ? (q.limit === null ? `书库：已用 ${q.used} 部作品 · 不限` : `书库：已用 ${q.used} / ${q.limit} 部作品`) : <span className="sk sk-t" style={{ width: 180 }} />}</b>
+        {q && q.limit !== null ? (
+          <div className={`bar${q.used >= q.limit ? " full" : ""}`} style={{ maxWidth: 360, marginTop: 8 }}>
+            <i style={{ width: `${Math.min(100, (q.used / Math.max(1, q.limit)) * 100)}%` }} />
+          </div>
+        ) : null}
+        <small>{q && q.limit !== null && q.used >= q.limit ? "书库已满，可以先移除一些书，或联系管理员调整额度" : "一个系列算一部作品"}</small>
+      </div>
+    </div>
   );
 }
 
@@ -622,70 +654,6 @@ function SettingField({ f, value, onChange, disabled }: { f: SourceSetting; valu
   );
 }
 
-// ---------- Users ----------
-function Users() {
-  const me = useMe();
-  const users = useLoad(() => api.adminUsers(), []);
-  const [f, setF] = useState({ name: "", password: "", role: "user" as "user" | "admin" });
-  const add = async () => {
-    if (!f.name.trim() || !f.password) throw new Error("请填写用户名和密码");
-    await api.adminCreateUser({ name: f.name.trim(), password: f.password, role: f.role });
-    setF({ name: "", password: "", role: "user" });
-    toast("已添加用户");
-    users.reload();
-  };
-  return (
-    <>
-      <Card title="用户">
-        {users.error ? <ErrorState error={users.error} retry={users.reload} /> : null}
-        {users.data?.map((u) => (
-          <div key={u.id} className="setrow">
-            <Icon name="user" />
-            <div className="grow">
-              <b>
-                {u.name}
-                {u.role === "admin" ? <span className="chip" style={{ marginLeft: 8 }}>管理员</span> : null}
-              </b>
-              <small>创建于 {date(u.createdAt)}</small>
-            </div>
-            {u.id !== me.id ? (
-              <Button
-                size="sm"
-                kind="danger"
-                onClick={async () => {
-                  if (!(await confirm({ title: `删除用户「${u.name}」？`, body: "这个用户的阅读进度、笔记和书单会一起删除。", ok: "删除" }))) return;
-                  await api.adminDeleteUser(u.id);
-                  toast("已删除用户");
-                  users.reload();
-                }}
-                errorTitle="未能删除"
-              >
-                删除
-              </Button>
-            ) : null}
-          </div>
-        ))}
-      </Card>
-      <Card title="添加用户">
-        <div className="grid2">
-          <Field label="用户名">
-            <input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-          </Field>
-          <Field label="密码">
-            <input className="input" type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
-          </Field>
-        </div>
-        <div className="row">
-          <Segmented<"user" | "admin"> value={f.role} options={[["user", "普通用户"], ["admin", "管理员"]]} onChange={(r) => setF({ ...f, role: r })} />
-          <Button kind="primary" onClick={add} errorTitle="未能添加用户">
-            添加
-          </Button>
-        </div>
-      </Card>
-    </>
-  );
-}
-
 // ---------- System ----------
 function System() {
   const sys = useLoad(() => api.system(), []);
@@ -737,14 +705,13 @@ function System() {
 
 // ---------- Trash ----------
 function Trash() {
-  const me = useMe();
   const trash = useLoad(() => api.trash({ limit: 200 }), []);
   const items = trash.data?.items ?? [];
   return (
     <Card
       title="回收站"
       action={
-        isAdmin(me) && items.length ? (
+        items.length ? (
           <Button
             size="sm"
             kind="danger"

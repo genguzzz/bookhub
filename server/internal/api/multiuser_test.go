@@ -210,6 +210,34 @@ func TestMultiUserRoutes(t *testing.T) {
 	if st := g.call(ann, "POST", "/api/me/library", map[string]any{"bookIds": []int64{other}}, &eb); st != 409 || eb.Error.Code != "quota_exceeded" {
 		t.Fatalf("quota: %d %+v", st, eb)
 	}
+	// editing shared store data is admin-only, even for a member of the book
+	edits := []struct {
+		method, path string
+		body         any
+	}{
+		{"PATCH", fmt.Sprintf("/api/books/%d", book), map[string]any{"title": "x"}},
+		{"PUT", fmt.Sprintf("/api/books/%d/cover", book), map[string]any{"url": "https://example.com/c.jpg"}},
+		{"DELETE", fmt.Sprintf("/api/books/%d/cover", book), nil},
+		{"POST", fmt.Sprintf("/api/books/%d/metadata/search", book), map[string]any{}},
+		{"POST", fmt.Sprintf("/api/books/%d/metadata/apply", book), map[string]any{"provider": "x", "candidateId": "y", "fields": []string{"title"}}},
+		{"POST", fmt.Sprintf("/api/books/%d/refresh", book), nil},
+	}
+	edits = append(edits, []struct {
+		method, path string
+		body         any
+	}{
+		{"PATCH", "/api/series/1", map[string]any{"name": "x"}},
+		{"PUT", "/api/series/1/relations", map[string]any{"relatedId": 2, "kind": "sequel"}},
+		{"DELETE", "/api/series/1/relations/2", nil},
+	}...)
+	for _, e := range edits {
+		if st := g.call(ann, e.method, e.path, e.body, &eb); st != 403 || eb.Error.Code != "forbidden" {
+			t.Errorf("%s %s by a user: %d %+v", e.method, e.path, st, eb)
+		}
+	}
+	if st := g.call(admin, "PATCH", fmt.Sprintf("/api/books/%d", book), map[string]any{"subtitle": "副标题"}, nil); st != 200 {
+		t.Errorf("book edit by an admin: %d", st)
+	}
 	var removed struct {
 		Removed int         `json:"removed"`
 		Quota   model.Quota `json:"quota"`

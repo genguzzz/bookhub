@@ -1,17 +1,17 @@
 // The signed-in user, loaded once; pages read it with useMe().
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import type { User } from "@shared/api-types";
+import type { Me, User } from "@shared/api-types";
 import { api } from "@/api";
 import { connectEvents } from "@/api/events";
 
-const Ctx = createContext<{ me: User; setMe: (u: User | null) => void } | null>(null);
+const Ctx = createContext<{ me: Me; setMe: (u: Me | null) => void } | null>(null);
 
 // The signed-in user for this page session: the gate wraps every route once (App.tsx), and a remount (none is
 // expected) starts from it instead of a blank check.
-let known: User | undefined;
+let known: Me | undefined;
 
 export function AuthGate({ children, fallback }: { children: ReactNode; fallback: ReactNode }) {
-  const [me, setMe] = useState<User | null | undefined>(known);
+  const [me, setMe] = useState<Me | null | undefined>(known);
   useEffect(() => {
     api.me().then(
       (u) => {
@@ -27,7 +27,7 @@ export function AuthGate({ children, fallback }: { children: ReactNode; fallback
   return <Ctx.Provider value={{ me, setMe: (u) => setMe(u) }}>{children}</Ctx.Provider>;
 }
 
-export function useMe(): User {
+export function useMe(): Me {
   const c = useContext(Ctx);
   if (!c) throw new Error("useMe outside AuthGate");
   return c.me;

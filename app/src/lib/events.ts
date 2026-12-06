@@ -68,6 +68,7 @@ function dispatch(ev: ServerEvent) {
       for (const id of ev.seriesIds) invalidate(`series:${id}`);
       invalidate("seriesList");
       invalidate("works");
+      invalidate("me"); // the quota counts my library
       break;
     case "library.scan":
       invalidate("libraries");

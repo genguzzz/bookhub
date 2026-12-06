@@ -12,11 +12,12 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Cover } from "@/components/Cover";
 import { TaskCard } from "@/components/TaskCard";
 import { RatingText, runErrorAction } from "@/components/SourceParts";
-import { FindSection, InLibraryBar } from "@/components/FindParts";
+import { FindSection, LibraryBar } from "@/components/FindParts";
 import { Chip, ChipRow, ErrorState, FadeIn, PillButton, Press, Screen, Sheet, TopBar, longPressHaptic, styles, toast, toastError, useTopBarHeight } from "@/components/ui"
 import { api, imgSource, type Chapter, type ErrorAction, type FindResult, type SourceDetail, type Variant } from "@/lib/api";
 import { size } from "@/lib/format";
 import { useQuery } from "@/lib/query";
+import { addToLibrary, openInLibrary, useMembership } from "@/lib/library";
 import { useLastChapter } from "@/lib/readMarks";
 import { isActive, upsertTask, useSourceTasks } from "@/lib/tasks";
 import { colors, fonts, radius } from "@/lib/theme";
@@ -125,7 +126,7 @@ function ChapterRow({ c, last, selecting, selected, onPress, onLongPress }: { c:
   );
 }
 
-function VariantRow({ v, onDownload, busy }: { v: Variant; onDownload: () => void; busy: boolean }) {
+function VariantRow({ v, onDownload, busy, inStore }: { v: Variant; onDownload: () => void; busy: boolean; inStore: boolean }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: radius.md, backgroundColor: colors.card }}>
       <View style={{ width: 44, height: 44, borderRadius: 10, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }}>
@@ -135,7 +136,7 @@ function VariantRow({ v, onDownload, busy }: { v: Variant; onDownload: () => voi
         <Text style={styles.title} numberOfLines={1}>{v.label}</Text>
         {v.note ? <Text style={styles.faint} numberOfLines={2}>{v.note}</Text> : null}
       </View>
-      <PillButton small variant="soft" icon="arrow-down" label="下载" loading={busy} onPress={onDownload} />
+      <PillButton small variant={inStore ? "primary" : "soft"} icon={inStore ? "add" : "arrow-down"} label={inStore ? "加入书库" : "下载"} loading={busy} onPress={onDownload} />
     </View>
   );
 }
@@ -166,7 +167,15 @@ export default function ItemPage() {
   const index = !!source?.caps.index;
   const [findQ, setFindQ] = useState<string | undefined>(undefined);
   const find = useQuery(index ? `srcfind:${sourceId}:${itemId}:${findQ ?? ""}` : null, () => api.sourceItemFind(sourceId, itemId, findQ), { staleMs: 10 * 60_000 });
-  const inLibrary = d?.inLibrary ?? find.data?.inLibrary ?? null;
+  // the item's place in my library; an index item takes it from the find result when its own detail has none
+  const libItem = d ? { sourceId, id: itemId, title: d.title, inLibrary: d.inLibrary ?? find.data?.inLibrary ?? null, inStore: d.inStore ?? find.data?.inStore ?? null } : null;
+  const m = useMembership(libItem);
+  const add = async (key: string) => {
+    if (!libItem || !m.inStore) return;
+    setBusy(key);
+    await addToLibrary(libItem, m.inStore);
+    setBusy(null);
+  };
   const comic = d?.kind === "comic" && !index;
 
   const download = async (key: string, body: { variantId?: string; chapterIds?: string[] }, label: string) => {
@@ -218,22 +227,22 @@ export default function ItemPage() {
       <View style={{ flexDirection: "row", gap: 10, paddingHorizontal: 18, marginTop: 18 }}>
         {comic && next ? (
           <PillButton style={{ flex: 1 }} icon="book" label={`${last ? "继续阅读" : "开始阅读"} · ${next.title}`} onPress={() => open(next)} />
-        ) : index ? null : d.inLibrary ? (
-          <PillButton style={{ flex: 1 }} icon="library" label="在书库中打开" onPress={() => (d.inLibrary?.bookId ? router.push(`/book/${d.inLibrary.bookId}`) : router.push(`/series/${d.inLibrary!.seriesId}`))} />
+        ) : index ? null : m.inLibrary ? (
+          <PillButton style={{ flex: 1 }} icon="library" label="在书库中打开" onPress={() => openInLibrary(m.inLibrary!)} />
         ) : null}
         {comic ? (
           <Press label="下载" onPress={() => setSheet(true)} style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colors.card }}>
             <Ionicons name="arrow-down" size={21} color={colors.text} />
           </Press>
         ) : null}
-        {comic && d.inLibrary?.seriesId ? (
-          <Press label="书库中的系列" onPress={() => router.push(`/series/${d.inLibrary!.seriesId}`)} style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colors.card }}>
+        {comic && m.inLibrary?.seriesId ? (
+          <Press label="书库中的系列" onPress={() => router.push(`/series/${m.inLibrary!.seriesId}`)} style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colors.card }}>
             <Ionicons name="library-outline" size={20} color={colors.text} />
           </Press>
         ) : null}
       </View>
       {shown.length ? <View style={{ gap: 10, marginTop: 14, paddingHorizontal: 18 }}>{shown.map((t) => <TaskCard key={t.id} task={t} onSourcePage />)}</View> : null}
-      {index && inLibrary ? <InLibraryBar inLibrary={inLibrary} /> : null}
+      {(index || (comic && m.inStore)) && libItem ? <LibraryBar item={libItem} /> : null}
       <About d={d} />
 
       {index ? (
@@ -253,11 +262,15 @@ export default function ItemPage() {
       ) : !comic ? (
         <View style={{ paddingHorizontal: 18, marginTop: 24, gap: 10 }}>
           <Text style={{ fontFamily: fonts.display, fontSize: 20, fontWeight: "700", color: colors.text }}>版本</Text>
-          {d.variants.map((v) => <VariantRow key={v.id} v={v} busy={busy === v.id} onDownload={() => void download(v.id, { variantId: v.id }, d.title)} />)}
+          {d.variants.map((v) => <VariantRow key={v.id} v={v} inStore={!!m.inStore} busy={busy === v.id} onDownload={() => void (m.inStore ? add(v.id) : download(v.id, { variantId: v.id }, d.title))} />)}
           {d.variants.length === 0 ? <Text style={styles.faint}>这个条目没有可下载的文件</Text> : null}
-          <View style={{ marginTop: 8, padding: 14, borderRadius: radius.md, backgroundColor: colors.card }}>
-            <TargetRows kind={d.kind} target={target} setTarget={setTarget} />
-          </View>
+          {m.inStore ? (
+            <Text style={styles.faint}>服务器上已经有这本书，加入书库不用再下载。</Text>
+          ) : (
+            <View style={{ marginTop: 8, padding: 14, borderRadius: radius.md, backgroundColor: colors.card }}>
+              <TargetRows kind={d.kind} target={target} setTarget={setTarget} />
+            </View>
+          )}
         </View>
       ) : (
         <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 18, marginTop: 26, marginBottom: 4, gap: 12 }}>

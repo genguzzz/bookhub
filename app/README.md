@@ -27,9 +27,9 @@ npx expo start --web             # Expo web for automated testing (on a dev box 
 
 | Path | What |
 |---|---|
-| `src/app/(tabs)` | 首页 (继续阅读, 最近添加, 系列更新, one row per library) · 书库 (library cards, 书单) · 发现 (per-source parallel search, source list) · 任务 (进行中 / 最近 / 待入库, upload) · 我的 (account card, 设置: 账号与服务器 / 存储与缓存, appearance, 下载到本机, notes, KOReader sync, password, version, logs). Signed out, the first four show `SignedOut` (去设置登录) |
-| `src/app/account`, `storage` | 账号与服务器 (address + check, sign in / first admin, current user, connection, sign out) · 存储与缓存 (cache sizes, 清除缓存) |
-| `src/app/book/[id]`, `series/[id]`, `library/[id]`, `collection/[id]`, `person/[id]`, `search` | library screens; book page = zoom-transition target, 阅读 / 下载到本机 / 更多 at the top, metadata edit + match (admin) |
+| `src/app/(tabs)` | 首页 (继续阅读, 最近添加, 系列更新, one row per library) · 书库 (library cards, 书单) · 发现 (per-source parallel search, source list) · 任务 (进行中 / 最近 / 待入库, upload) · 我的 (account card with the quota, 设置: 账号与服务器 / 存储与缓存, appearance, 下载到本机, notes, KOReader sync, admin: 回收站, 书库管理, 管理后台 (web /admin in the in-app browser), password, version, logs). Signed out, the first four show `SignedOut` (去设置登录) |
+| `src/app/account`, `storage` | 账号与服务器 (address + check, sign in by name or email / register with an invite code / first admin, current user, connection, sign out) · 存储与缓存 (cache sizes, 清除缓存) |
+| `src/app/book/[id]`, `series/[id]`, `library/[id]`, `collection/[id]`, `person/[id]`, `search` | library screens; book page = zoom-transition target, 阅读 / 下载到本机 / 更多 at the top (从书库移除 for everyone; edit, match, refresh and trash for admins) |
 | `src/app/source/[sourceId]`, `item/[sourceId]/[itemId]` | a source (status + actions, search with its filters, explore, settings) and a source item (variants or chapters; download with live task) |
 | `src/app/read/[bookId]`, `read/online` | reader routes (library book; online chapter of a comic source) |
 | `src/app/libraries`, `offline`, `annotations`, `trash` | admin library management (folder picker), 下载到本机 (pinned books), all notes, trash |
@@ -38,6 +38,7 @@ npx expo start --web             # Expo web for automated testing (on a dev box 
 | `src/components/BookMenu.tsx` | the 更多 sheet (long press on any book card) |
 | `src/lib/query.ts` | shared query cache (disk-mirrored for cold starts offline); `invalidate(prefix)` refetches what is on screen |
 | `src/lib/events.ts` | the one SSE connection → task store (`lib/tasks.ts`) and cache invalidation; nothing polls |
+| `src/lib/library.ts` | the personal library: 加入书库 for items already on the server (remembered per source item so every list updates at once) and 从书库移除 |
 | `src/lib/bookCache.ts` | book files on the phone (documents/bookhub: books by file id + etag, cached comic pages, pending progress, one index) |
 | `src/lib/readerBundle.ts` | installs the bundled reader (assets/reader) into documents/bookhub/reader/<version>/ once per bundle |
 

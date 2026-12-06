@@ -1,13 +1,15 @@
-// Me: account card, Settings (Account & server → /account, Storage & cache → /storage), appearance (day/night: system or
-// manual), downloaded books, notes, trash, library management (admin), KOReader sync, password, version and
+// Me: account card with the library quota, Settings (Account & server → /account, Storage & cache → /storage), appearance
+// (day/night: system or manual), downloaded books, notes, trash and library management (admin), the web admin console
+// (admin, in the in-app browser), KOReader sync, password, version and
 // updates, logs. Works signed out: the card and the rows that need the server point to Account & server.
 import { useState } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import * as Application from "expo-application";
-import { Group, ListItem, PillButton, Press, Segmented, Sheet, TAB_BAR_SPACE, TabHeader, styles, toast, toastError } from "@/components/ui";
-import { api } from "@/lib/api";
+import * as WebBrowser from "expo-web-browser";
+import { Group, ListItem, PillButton, Press, ProgressBar, Segmented, Sheet, TAB_BAR_SPACE, TabHeader, styles, toast, toastError } from "@/components/ui";
+import { api, type Quota } from "@/lib/api";
 import { useQuery } from "@/lib/query";
 import { setSettings, useSettings, type Settings } from "@/lib/settings";
 import { cacheSupported, useCacheStats } from "@/lib/bookCache";
@@ -81,6 +83,22 @@ function KosyncSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** The library quota ("used 37 / 200 works") with a bar; unlimited quotas (admins) have no bar. */
+function QuotaLine({ quota }: { quota: Quota }) {
+  const full = quota.limit !== null && quota.used >= quota.limit;
+  return (
+    <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border, gap: 7 }}>
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
+        <Text style={{ flex: 1, fontSize: 14, color: colors.textSoft }}>书库</Text>
+        <Text style={{ fontSize: 14, color: full ? colors.danger : colors.text, fontVariant: ["tabular-nums"] }}>
+          {quota.limit === null ? `已用 ${quota.used} 部作品 · 不限` : `已用 ${quota.used} / ${quota.limit} 部作品`}
+        </Text>
+      </View>
+      {quota.limit !== null ? <ProgressBar value={quota.limit ? quota.used / quota.limit : 1} color={full ? colors.danger : undefined} /> : null}
+    </View>
+  );
+}
+
 export default function Me() {
   const router = useRouter();
   const s = useSettings((x) => x);
@@ -89,6 +107,7 @@ export default function Me() {
   const cache = useCacheStats();
   const stream = useStreamState();
   const health = useQuery("health", () => api.health(), { staleMs: 10 * 60_000 });
+  const me = useQuery(signedIn ? "me" : null, () => api.me());
   const needLogin = (run: () => void) => () => (signedIn ? run() : router.push("/account"));
   const [sheet, setSheet] = useState<"password" | "kosync" | null>(null);
   const [checking, setChecking] = useState(false);
@@ -106,7 +125,8 @@ export default function Me() {
     <ScrollView {...dockScroll} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}>
       <TabHeader title="我的" />
       <View style={{ paddingHorizontal: 18 }}>
-        <Press onPress={() => router.push("/account")} scale={0.98} label="账号与服务器" style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: radius.lg, backgroundColor: colors.card }}>
+        <Press onPress={() => router.push("/account")} scale={0.98} label="账号与服务器" style={{ padding: 16, borderRadius: radius.lg, backgroundColor: colors.card }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
           <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: signedIn ? colors.primary : colors.cardMuted, alignItems: "center", justifyContent: "center" }}>
             {signedIn ? <Text style={{ color: colors.onPrimary, fontSize: 22, fontWeight: "700" }}>{s.userName.slice(0, 1).toUpperCase() || "书"}</Text> : <Ionicons name="person" size={24} color={colors.textFaint} />}
           </View>
@@ -120,6 +140,8 @@ export default function Me() {
               <Text style={styles.faint}>{stream === "open" ? "已连接" : stream === "connecting" ? "连接中" : "未连接"}</Text>
             </View>
           ) : <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />}
+          </View>
+          {signedIn && me.data ? <QuotaLine quota={me.data.quota} /> : null}
         </Press>
 
         <Group title="设置">
@@ -139,12 +161,13 @@ export default function Me() {
           {cacheSupported ? <ListItem icon="phone-portrait-outline" title="下载到本机" detail={cache.pinned.count ? `${cache.pinned.count} 本 · ${size(cache.pinned.bytes)}` : "无"} onPress={() => router.push("/offline")} /> : null}
           <ListItem icon="create-outline" title="我的笔记" onPress={needLogin(() => router.push("/annotations"))} />
           <ListItem icon="sync-outline" title="KOReader 进度同步" onPress={needLogin(() => setSheet("kosync"))} />
-          <ListItem icon="share-outline" title="分享管理" onPress={needLogin(() => router.push("/shares"))} />
-          <ListItem icon="trash-outline" title="回收站" onPress={needLogin(() => router.push("/trash"))} last />
+          <ListItem icon="share-outline" title="分享管理" onPress={needLogin(() => router.push("/shares"))} last={!admin} />
+          {admin ? <ListItem icon="trash-outline" title="回收站" onPress={() => router.push("/trash")} last /> : null}
         </Group>
 
         {admin ? (
           <Group title="管理">
+            <ListItem icon="speedometer-outline" title="管理后台" detail="用户、邀请码、统计" onPress={() => void WebBrowser.openBrowserAsync(`${s.server}/admin`)} />
             <ListItem icon="library-outline" title="书库管理" detail="添加、扫描、监听" onPress={() => router.push("/libraries")} last />
           </Group>
         ) : null}

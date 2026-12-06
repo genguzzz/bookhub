@@ -1,5 +1,5 @@
 // Book page: immersive cover header (zoom transition target from the tapped card), actions at the top
-// (Read / Download to this phone / More), then description, files, details, notes and where it came from.
+// (Read / Download to this phone / More: remove from my library, and for admins edit, match, refresh and trash), then description, files, details, notes and where it came from.
 import { useState } from "react";
 import { ActivityIndicator, ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
@@ -231,8 +231,9 @@ export default function BookPage() {
   const extra: SheetAction[] = b
     ? [
         { label: "分享", icon: "share-outline", note: "生成免登录的链接，发到其他应用", run: () => { setTimeout(() => setShare(true), 350); } },
-        { label: "编辑信息", icon: "create-outline", run: () => { setTimeout(() => setEdit(true), 350); } },
+        // book data is shared by every user: editing it is for admins (docs/MULTIUSER.md §6)
         ...(admin ? [
+          { label: "编辑信息", icon: "create-outline" as const, run: () => { setTimeout(() => setEdit(true), 350); } },
           { label: "匹配元数据", icon: "sparkles-outline" as const, note: "从数据源查找书名、作者、简介和封面", run: () => { setTimeout(() => setMeta(true), 350); } },
           { label: "重新读取文件信息", icon: "refresh-outline" as const, run: async () => { await api.refreshBook(id); toast("已开始刷新", "完成后页面会自动更新"); } },
         ] : []),
@@ -335,7 +336,7 @@ export default function BookPage() {
             </FadeIn>
             <ActionSheet visible={more} onClose={() => setMore(false)} title={b.title} actions={[...bookActions(b, { detail: true }).filter((a) => !["继续阅读", "阅读"].includes(a.label)), ...extra]} />
             {admin ? <MetadataSheet book={b} visible={meta} onClose={() => setMeta(false)} /> : null}
-            <EditSheet key={b.updatedAt} book={b} visible={edit} onClose={() => setEdit(false)} />
+            {admin ? <EditSheet key={b.updatedAt} book={b} visible={edit} onClose={() => setEdit(false)} /> : null}
             <ShareSheet kind="book" targetId={b.id} title={b.title} visible={share} onClose={() => setShare(false)} />
           </>
         ) : null}

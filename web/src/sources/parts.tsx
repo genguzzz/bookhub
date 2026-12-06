@@ -14,6 +14,7 @@ import { Icon } from "@/ui/icons";
 import { Button, Empty } from "@/ui/kit";
 import { SourceGridSkeleton } from "@/ui/skeleton";
 import { toast } from "@/ui/toast";
+import { AddToLibraryButton, useMembership } from "./library";
 
 export const STATE_LABEL: Record<SourceState, string> = {
   ok: "正常", needs_setup: "需要设置", needs_verification: "需要验证", needs_login: "需要登录", error: "出错", disabled: "已停用",
@@ -40,6 +41,7 @@ export function SourceCover({ item, w = 160 }: { item: SourceItem; w?: 160 | 320
 }
 
 export function SourceItemCard({ item, i }: { item: SourceItem; i: number }) {
+  const m = useMembership(item.sourceId, item.id, item.inLibrary, item.inStore);
   return (
     <Link to={`/discover/${encodeURIComponent(item.sourceId)}/${encodeURIComponent(item.id)}`} className="card sitem" style={{ "--i": Math.min(i, 20) } as React.CSSProperties}>
       <div className="sitem-cover">
@@ -51,7 +53,7 @@ export function SourceItemCard({ item, i }: { item: SourceItem; i: number }) {
         <div className="s">{[item.authors.join("、"), item.year, item.publisher].filter(Boolean).join(" · ")}</div>
         {item.rating ? <div className="rating">{item.rating.text}{item.rating.count ? <span> · {item.rating.count} 人评价</span> : null}</div> : null}
         <div className="chips">
-          {item.inLibrary ? <span className="chip ok">已在书库</span> : null}
+          {m.inLibrary ? <span className="chip ok">已在书库</span> : m.inStore ? <span className="chip store">服务器已有</span> : null}
           {item.formats.slice(0, 3).map((f) => (
             <span key={f} className="chip">
               {f.toUpperCase()}
@@ -63,6 +65,11 @@ export function SourceItemCard({ item, i }: { item: SourceItem; i: number }) {
           {item.torrent ? <span className={`chip${item.torrent.seeders > 0 ? " ok" : ""}`}>做种 {item.torrent.seeders}</span> : null}
           {item.torrent ? <span className="chip">{item.torrent.indexer}</span> : null}
         </div>
+        {m.inStore ? (
+          <div style={{ marginTop: 10 }}>
+            <AddToLibraryButton sourceId={item.sourceId} itemId={item.id} inStore={m.inStore} title={item.title} size="sm" />
+          </div>
+        ) : null}
       </div>
     </Link>
   );

@@ -198,6 +198,10 @@ func (s *Server) bookCoverPut(r *http.Request, id int64) (any, error) {
 		return nil, err
 	}
 	ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	// a chosen cover edits the shared store (admins); the reader's rendered first page only fills a missing one
+	if (source == "upload" || ct == "application/json") && principal(r).User.Role != "admin" {
+		return nil, model.Errorf(model.CodeForbidden, "需要管理员权限")
+	}
 	if ct == "application/json" {
 		var in struct {
 			URL string `json:"url"`

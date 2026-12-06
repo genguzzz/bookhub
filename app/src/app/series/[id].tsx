@@ -1,4 +1,5 @@
-// Series page — one work: cover header, Continue reading / Check for updates / Go to source / Share at the top, related works (sequels, prequels,
+// Series page — one work: cover header, Continue reading / Check for updates / Go to source / More (share, remove the
+// series from my library) at the top, related works (sequels, prequels,
 // side stories...), then its books in reading order. Chapters are grouped under the volume (tankobon) they belong to,
 // so a comic with 120 chapters in 12 volumes reads as volumes, not as one endless list. New chapters come from
 // the linked source (POST check-updates).
@@ -9,6 +10,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Cover } from "@/components/Cover";
 import { openBookMenu } from "@/components/BookMenu";
 import { ShareSheet } from "@/components/ShareSheet";
+import { ActionSheet } from "@/components/ActionSheet";
 import { Chip, ChipRow, ErrorState, FadeIn, IconButton, PillButton, Press, ProgressBar, Pull, Screen, Sheet, Tag, TopBar, confirm, styles, toast, toastError } from "@/components/ui"
 import { api, type BookSummary, type Series, type SeriesRelation, type SeriesRelationKind, type SeriesSummary } from "@/lib/api";
 import { RELATION_LABEL, UNIT_WORD, groupByVolume } from "@shared/api-client";
@@ -16,6 +18,8 @@ import { invalidate, mutate, useQuery } from "@/lib/query";
 import { authors, pct } from "@/lib/format";
 import { colors, radius } from "@/lib/theme";
 import { Bone } from "@/components/Skeletons";
+import { useSettings } from "@/lib/settings";
+import { removeFromLibrary } from "@/lib/library";
 
 const RELATION_KINDS: SeriesRelationKind[] = ["sequel", "prequel", "spin_off", "side_story", "adaptation", "other"];
 
@@ -53,8 +57,8 @@ function VolumeHeader({ volume, count }: { volume: number; count: number }) {
   );
 }
 
-/** Related works: the other works of this one (sequels / prequels / side stories...). Long press a card to remove the link. */
-function RelationCard({ r, onRemove }: { r: SeriesRelation; onRemove: () => void }) {
+/** Related works: the other works of this one (sequels / prequels / side stories...). Admins long press a card to remove the link. */
+function RelationCard({ r, onRemove }: { r: SeriesRelation; onRemove?: () => void }) {
   const router = useRouter();
   return (
     <Press onPress={() => router.push(`/series/${r.series.id}`)} onLongPress={onRemove} label={`${RELATION_LABEL[r.kind]} ${r.series.name}`} style={{ width: 96 }}>
@@ -125,6 +129,9 @@ export default function SeriesPage() {
   const [checking, setChecking] = useState(false);
   const [share, setShare] = useState(false);
   const [addRel, setAddRel] = useState(false);
+  const [more, setMore] = useState(false);
+  // series data (relations) is shared by every user: editing it is for admins (docs/MULTIUSER.md §6)
+  const admin = useSettings((x) => x.userRole === "admin");
   const s = q.data;
 
   // volumes with their chapters indented under a "Volume N" header; everything else stays a plain row
@@ -196,14 +203,14 @@ export default function SeriesPage() {
       ) : null}
       <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 18, marginTop: 22, marginBottom: 2 }}>
         <Text style={{ flex: 1, fontSize: 17, fontWeight: "700", color: colors.text }}>关联作品</Text>
-        <IconButton name="add" label="添加关联作品" size={20} onPress={() => setAddRel(true)} />
+        {admin ? <IconButton name="add" label="添加关联作品" size={20} onPress={() => setAddRel(true)} /> : null}
       </View>
       {s.relations.length ? (
         <ChipRow style={{ marginTop: 6 }}>
-          {s.relations.map((r) => <RelationCard key={r.series.id} r={r} onRemove={() => removeRelation(r)} />)}
+          {s.relations.map((r) => <RelationCard key={r.series.id} r={r} onRemove={admin ? () => removeRelation(r) : undefined} />)}
         </ChipRow>
       ) : (
-        <Text style={[styles.faint, { paddingHorizontal: 18 }]}>还没有关联作品。续作、前作、外传和改编可以在这里关联。</Text>
+        <Text style={[styles.faint, { paddingHorizontal: 18 }]}>{admin ? "还没有关联作品。续作、前作、外传和改编可以在这里关联。" : "还没有关联作品。"}</Text>
       )}
       <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 18, marginTop: 22, marginBottom: 4 }}>
         <Text style={{ flex: 1, fontSize: 17, fontWeight: "700", color: colors.text }}>{s.unit === "chapter" ? "章节" : s.unit === "volume" ? "分卷" : "书目"}</Text>
@@ -220,7 +227,7 @@ export default function SeriesPage() {
 
   return (
     <Screen>
-      <TopBar title="" right={s ? <IconButton name="share-outline" label="分享系列" onPress={() => setShare(true)} /> : null} />
+      <TopBar title="" right={s ? <IconButton name="ellipsis-horizontal" label="更多" onPress={() => setMore(true)} /> : null} />
       {q.error && !s ? <ErrorState back code={q.errorCode} text={q.error} onRetry={() => void q.refresh()} /> : null}
       <FlatList
         data={rows}
@@ -232,7 +239,21 @@ export default function SeriesPage() {
         style={{ borderRadius: radius.md }}
       />
       {s ? <ShareSheet kind="series" targetId={s.id} title={s.name} visible={share} onClose={() => setShare(false)} /> : null}
-      <AddRelationSheet id={id} visible={addRel} onClose={() => setAddRel(false)} />
+      {s ? (
+        <ActionSheet visible={more} onClose={() => setMore(false)} title={s.name} actions={[
+          { label: "分享", icon: "share-outline", note: "生成免登录的链接，发到其他应用", run: () => { setTimeout(() => setShare(true), 350); } },
+          {
+            label: "从书库移除整个系列", icon: "remove-circle-outline", destructive: true, note: "阅读进度和笔记会保留",
+            confirm: { title: "从书库移除整个系列", message: `从书库移除《${s.name}》的全部 ${s.bookCount} ${UNIT_WORD[s.unit]}？阅读进度和笔记会保留，之后可以重新加入。`, ok: "移除" },
+            run: async () => {
+              await removeFromLibrary({ seriesId: s.id });
+              toast("已从书库移除", s.name);
+              if (router.canGoBack()) router.back();
+            },
+          },
+        ]} />
+      ) : null}
+      {admin ? <AddRelationSheet id={id} visible={addRel} onClose={() => setAddRel(false)} /> : null}
     </Screen>
   );
 }

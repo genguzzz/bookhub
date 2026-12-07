@@ -4,10 +4,11 @@ name: iOS IPA
 #   push to main        → nothing (JS changes ship by scripts/ota.sh; no IPA unless asked)
 #   push tag vX.Y.Z      → build + GitHub Release
 #   manual run           → build only (optionally with an explicit build number)
-# Instance build: with the APP_BUNDLE_ID / APP_SERVER / IPA_PASSPHRASE secrets set
-# (./scripts/instance.sh ci), the IPA carries your values and is uploaded only as an encrypted
-# artifact; the Release gets the notes, never the binary. Without them it is the public example
-# build (com.example.bookhub) and the IPA is attached to the Release.
+# Two variants build in parallel (the plan job picks them):
+#   instance  only with the APP_BUNDLE_ID / APP_SERVER / IPA_PASSPHRASE secrets set (./scripts/instance.sh ci):
+#             the IPA carries your values and leaves the runner only as an encrypted artifact.
+#   public    always: no server built in (set on first launch), bundle id from the PUBLIC_BUNDLE_ID repo
+#             variable (default com.example.bookhub). Uploaded as a plain artifact and attached to the Release.
 # Publishing to a self-hosted signing-app source happens outside GitHub: scripts/publish.sh fetches the
 # IPA and hands it to your source publisher, so no publish token lives in GitHub.
 # Cut a release with: ./scripts/release.sh 0.2.0 "<release notes>" [--publish]
@@ -28,9 +29,26 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  plan:
     # The release script pushes its "Release vX" commit together with the tag; build it once, via the tag.
     if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || !startsWith(github.event.head_commit.message, 'Release v')
+    runs-on: ubuntu-latest
+    outputs:
+      variants: ${{ steps.pick.outputs.variants }}
+    steps:
+      - id: pick
+        env:
+          HAS_INSTANCE: ${{ secrets.IPA_PASSPHRASE != '' }}
+        run: |
+          if [ "$HAS_INSTANCE" = "true" ]; then V='["instance","public"]'; else V='["public"]'; fi
+          echo "variants=$V" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: ${{ fromJSON(needs.plan.outputs.variants) }}
     # Expo SDK 58 / RN 0.88 are known to build on the xcode-27 image. Forks can switch the image with
     # the IOS_RUNNER repo variable (e.g. macos-15) without editing this file.
     runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}
@@ -40,10 +58,10 @@ jobs:
         working-directory: app
     env:
       IS_TAG: ${{ startsWith(github.ref, 'refs/tags/v') }}
-      APP_BUNDLE_ID: ${{ secrets.APP_BUNDLE_ID }}
-      APP_SERVER: ${{ secrets.APP_SERVER }}
-      IPA_PASSPHRASE: ${{ secrets.IPA_PASSPHRASE }}
-      INSTANCE: ${{ secrets.IPA_PASSPHRASE != '' }}
+      APP_BUNDLE_ID: ${{ matrix.variant == 'instance' && secrets.APP_BUNDLE_ID || vars.PUBLIC_BUNDLE_ID }}
+      APP_SERVER: ${{ matrix.variant == 'instance' && secrets.APP_SERVER || '' }}
+      IPA_PASSPHRASE: ${{ matrix.variant == 'instance' && secrets.IPA_PASSPHRASE || '' }}
+      INSTANCE: ${{ matrix.variant == 'instance' }}
     steps:
       - name: Mask instance values
         if: env.INSTANCE == 'true'
@@ -71,16 +89,11 @@ jobs:
             if [ "$TAG_VERSION" != "$PKG" ]; then
               echo "::error::tag $GITHUB_REF_NAME does not match app/package.json version $PKG"; exit 1
             fi
-            git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
-            NOTES=$(git for-each-ref "refs/tags/$GITHUB_REF_NAME" --format='%(contents:subject)%0a%0a%(contents:body)' | sed '/^-----BEGIN PGP/,$d')
-          else
-            NOTES=$(git log -1 --format=%s)
           fi
           BUILD_NUMBER=${INPUT_BUILD:-$(( ${BASE:-0} + GITHUB_RUN_NUMBER ))}
           echo "VERSION=$PKG" >> "$GITHUB_ENV"
           echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
-          { echo "NOTES<<__EOF__"; echo "$NOTES"; echo "__EOF__"; } >> "$GITHUB_ENV"
-          echo "Building $PKG ($BUILD_NUMBER), instance build: $INSTANCE"
+          echo "Building $PKG ($BUILD_NUMBER), variant: ${{ matrix.variant }}"
 
       - uses: actions/setup-node@v4
         with:
@@ -155,8 +168,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: env.INSTANCE != 'true'
         with:
-          name: Bookhub-${{ env.VERSION }}-${{ env.BUILD_NUMBER }}
-          path: ${{ env.IPA }}
+          name: ipa-public-${{ github.run_number }}
+          path: |
+            ${{ env.IPA }}
+            ${{ runner.temp }}/out/ipa.env
 
       - name: Encrypt build log
         if: failure() && env.INSTANCE == 'true'
@@ -167,16 +182,25 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: xcodebuild-log-${{ github.run_number }}
+          name: xcodebuild-log-${{ matrix.variant }}-${{ github.run_number }}
           path: ${{ env.INSTANCE == 'true' && format('{0}/xcodebuild.log.enc', runner.temp) || format('{0}/xcodebuild.log', runner.temp) }}
 
+  release:
+    # Notes come from the annotated tag; the binary is the public IPA (the instance one never leaves encrypted).
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ipa-public-${{ github.run_number }}
+          path: ${{ runner.temp }}/out
       - name: GitHub Release
-        if: env.IS_TAG == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$INSTANCE" = "true" ]; then
-            gh release create "$GITHUB_REF_NAME" --title "书库 $VERSION" --notes "$NOTES" --verify-tag
-          else
-            gh release create "$GITHUB_REF_NAME" "$IPA" "$RUNNER_TEMP/out/ipa.env" --title "书库 $VERSION" --notes "$NOTES" --verify-tag
-          fi
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          NOTES=$(git for-each-ref "refs/tags/$GITHUB_REF_NAME" --format='%(contents:subject)%0a%0a%(contents:body)' | sed '/^-----BEGIN PGP/,$d')
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/out/*.ipa "$RUNNER_TEMP/out/ipa.env" \
+            --title "书库 ${GITHUB_REF_NAME#v}" --notes "$NOTES" --verify-tag

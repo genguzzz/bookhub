@@ -13,7 +13,7 @@
 | systemd 单元、nginx 站点的修改版 | `~/.config/bookhub/deploy/` | `deploy.sh` 优先用它们 |
 | 你的域名、主机名、IP 等 | `~/.config/bookhub/private-patterns.txt` | 提交前检查（文件、提交说明、提交身份） |
 
-只要不改仓库里被跟踪的文件，跟进上游就不会冲突。上游 Release 里没有可用的 IPA：App 必须在你自己的 fork 上编译。
+只要不改仓库里被跟踪的文件，跟进上游就不会冲突。上游 Release 附带的是公共版 IPA（不含服务器地址，首次打开时填写；bundle id 取仓库变量 `PUBLIC_BUNDLE_ID`）；要把你的 bundle id、服务器地址和 OTA 地址编译进去，App 必须在你自己的 fork 上编译。
 
 > 要编译 App 的话 fork 请保持公开：GitHub 对公开仓库的 macOS runner 免费，私有仓库按 10 倍分钟计费。
 

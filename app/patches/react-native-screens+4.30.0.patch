@@ -1,8 +1,8 @@
 diff --git a/node_modules/react-native-screens/ios/RNSScreenStack.mm b/node_modules/react-native-screens/ios/RNSScreenStack.mm
-index 5da1196..cd04807 100644
+index 5da1196..b460f07 100644
 --- a/node_modules/react-native-screens/ios/RNSScreenStack.mm
 +++ b/node_modules/react-native-screens/ios/RNSScreenStack.mm
-@@ -680,7 +680,15 @@ RNS_IGNORE_SUPER_CALL_END
+@@ -680,7 +680,25 @@ RNS_IGNORE_SUPER_CALL_END
    // When the transition is ongoing the property won't be updated immediatly. We therefore avoid
    // making any updated when transition is ongoing and schedule updates for when the transition
    // is complete.
@@ -14,6 +14,16 @@ index 5da1196..cd04807 100644
 +  BOOL interruptible = NO;
 +  if (@available(iOS 18.0, *)) {
 +    interruptible = _controller.transitionCoordinator.isInterruptible;
++  }
++  if (interruptible) {
++    // A pop (the zoom back) is still settling when the next update comes (a book tapped right after going back):
++    // the popped screen is already off the stack and looks gone, but its view is still in the window with the
++    // snapshot addSnapshotToView put over it at unmount. Interrupting the pop showed that view, the previous
++    // page, for a few frames before the new screen. Hide it first; it is torn down when the transition ends.
++    UIViewController *from = [_controller.transitionCoordinator viewControllerForKey:UITransitionContextFromViewControllerKey];
++    if (from != nil && ![_controller.viewControllers containsObject:from] && ![controllers containsObject:from]) {
++      from.view.hidden = YES;
++    }
 +  }
 +  if (_controller.transitionCoordinator != nil && !interruptible) {
      if (!_updateScheduled) {

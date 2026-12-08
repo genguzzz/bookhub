@@ -15,7 +15,7 @@ const server = (process.env.APP_SERVER || "https://books.example.com").replace(/
 //    brightness, keep-awake, speech (TTS module only: the audio background mode is declared when read-aloud ships,
 //    with a runtime bump, since App Review rejects it without audio playback), haptics, image, secure-store, file-system, document picker,
 //    sharing, sqlite, notifications, blur/glass/gradient, symbols, screen orientation, network, crypto.
-export const RUNTIME_VERSION = "2";
+export const RUNTIME_VERSION = "3";
 
 const config: ExpoConfig = {
   name: "书库",

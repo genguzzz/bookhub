@@ -1,6 +1,6 @@
 // Finger → turn state mapping and the settle animation, shared by every turn renderer.
 // u is the turn's completion: 0 = nothing turned yet, 1 = the turn is done.
-import { clampTouch, curlShape, nearestCorner, type CurlShape } from "./curlGeometry";
+import { clampTouch, curlShape, type CurlShape } from "./curlGeometry";
 import type { PageRect, Point } from "./types";
 
 export type TurnStyle = "curl" | "slide" | "cover";
@@ -24,16 +24,31 @@ export interface MotionOptions {
   tap?: boolean;
 }
 
-export const COMMIT_DISTANCE = 0.22; // of the page width
-export const FLING_VELOCITY = 0.3; // px/ms
+// Release rule, after StPageFlip (turn past a set distance or on a quick swipe) and Legado (a finger last moving
+// back cancels): back-moving finger → cancel; a real flick → turn; otherwise turn past a third of the width.
+const COMMIT_DISTANCE = 0.33; // of the page width
+const FLING_VELOCITY = 0.45; // px/ms along the turn: a deliberate flick
+const BACK_VELOCITY = 0.12; // px/ms against the turn at release: the finger was taking it back
+// Fold tilt: vertical finger travel counts TILT times, at most TILT × the turn's travel (see drag).
+const TILT = 0.6;
+
+/** The release rule for every turn style. travel: finger travel (px) and velocity (px/ms), both positive in the
+ * direction that completes the turn. */
+export function commitTurn(travel: number, velocity: number, width: number): boolean {
+  if (velocity < -BACK_VELOCITY) return false;
+  if (velocity > FLING_VELOCITY) return true;
+  return travel / width > COMMIT_DISTANCE;
+}
 
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 
 export class TurnMotion {
   u = 0;
   private yoff = 0;
+  /** The point of the page that follows the finger: on the turning edge, at the grab height (tap turns: the bottom
+   * corner). The fold is the perpendicular bisector of this point and where it is pulled to, so a drag that starts
+   * anywhere can tilt the fold either way until the finger lets go, and near a corner it lifts the corner. */
   private corner: Point;
-  private flatDrag: boolean;
   private s: number; // +1 when the turning edge is on the right
   private edge: number;
   private raf = 0;
@@ -47,10 +62,8 @@ export class TurnMotion {
     const { page, grab } = o;
     this.s = o.fromRight ? 1 : -1;
     this.edge = o.fromRight ? page.x + page.width : page.x;
-    const third = page.height / 3;
-    this.flatDrag = o.tap || (grab.y > page.y + third && grab.y < page.y + 2 * third);
-    const c = nearestCorner(grab, page, o.fromRight);
-    this.corner = o.tap || this.flatDrag ? { x: this.edge, y: page.y + page.height } : c;
+    const y = o.tap ? page.y + page.height : Math.min(page.y + page.height, Math.max(page.y, grab.y));
+    this.corner = { x: this.edge, y };
   }
 
   get width() {
@@ -64,17 +77,19 @@ export class TurnMotion {
     const span = this.o.style === "curl" ? 2 * W : W; // a curl's corner travels two page widths
     this.u = this.o.forward ? along / span : -along / span;
     this.u = Math.min(1, Math.max(0, this.u));
-    this.yoff = this.flatDrag ? 0 : dy;
+    // Capped by the turn's own travel (not the finger's dx: a finger back past its start leaves the page flat instead
+    // of folding it along a horizontal line), and phased in over the first half of the width: the fold spans the
+    // whole page, so a few px of jitter on a short travel would swing its far end by hundreds of px.
+    const travel = this.u * span;
+    const lim = TILT * travel * Math.min(1, travel / (W / 2));
+    this.yoff = this.o.tap ? 0 : Math.max(-lim, Math.min(lim, TILT * dy));
     this.render();
   }
 
   /** Decide on release. velocity: px/ms along x. */
   shouldCommit(dx: number, velocity: number): boolean {
     const along = this.o.forward ? -this.s : this.s; // finger direction that completes the turn
-    const v = velocity * along;
-    if (v < -FLING_VELOCITY) return false;
-    if (v > FLING_VELOCITY) return true;
-    return (dx * along) / this.width > COMMIT_DISTANCE;
+    return commitTurn(dx * along, velocity * along, this.width);
   }
 
   frame(): TurnFrame {

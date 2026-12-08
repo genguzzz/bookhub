@@ -19,6 +19,8 @@ svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-widt
 
 #reader { position: fixed; inset: 0; background: var(--page-bg); transition: background 240ms var(--ease); }
 .stage { position: absolute; inset: 0; overflow: hidden; }
+/* paged text: the browser never takes a drag over the margins or footer (a pan or scroll there would cancel a turn mid-drag) */
+:root:not([data-turn="scroll"]) #reader:not(.comic-ui) .stage { touch-action: none; }
 .page { position: absolute; inset: 0; background: var(--page-bg); color: var(--page-fg); padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); }
 .book { position: absolute; inset: var(--inset-top) var(--safe-right) var(--inset-bottom) var(--safe-left); overflow: hidden; }
 /* comics and PDFs fill the screen edge to edge (the page image is the content; its controls sit over it) */

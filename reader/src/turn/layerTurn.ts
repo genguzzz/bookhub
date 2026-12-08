@@ -76,7 +76,8 @@ export class LayerTurn implements TurnRenderer {
       this.cleanup();
       return false;
     }
-    for (const el of [live, ghost]) el.style.willChange = this.o.style === "curl" ? "clip-path" : "transform";
+    // curl: own layers too (transform), so a clip-path change per frame only redraws the clip, not the page's text
+    for (const el of [live, ghost]) el.style.willChange = this.o.style === "curl" ? "transform, clip-path" : "transform";
     if (this.o.style === "curl") this.curl = new CurlDom(this.o.stage, this.page, this.o.paper, this.o.dark);
     this.ready = true;
     // backward: the incoming (live) page is the moving layer; place it at u = 0 before it goes on top

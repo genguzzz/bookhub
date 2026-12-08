@@ -201,14 +201,17 @@ Themes (colours defined once in `reader/src/themes.ts`): 白天 `#FFFFFF/#1F1F1F
 | 无动画 `none` | `next()` on release (same commit rule as the other modes); taps turn at once | same |
 | 上下滚动 `scroll` | paginator `flow=scrolled`, continuous across chapters | webtoon list (comic mode) |
 
-All drag modes follow the finger, commit past 22 % of the width or on a fling (> 0.3 px/ms), cancel otherwise
-(a fling back cancels); the settle takes at most 240 ms (curl 340 ms), shorter after a fling, and a touch that
+All drag modes follow the finger. On release (turn/motion.ts `commitTurn`, after StPageFlip and Legado) a finger
+last moving back (> 0.12 px/ms) cancels, a flick (> 0.45 px/ms) turns, otherwise the turn needs a third of the width; the settle takes at most 240 ms (curl 340 ms), shorter after a fling, and a touch that
 starts while a turn still animates finishes it at once, so quick successive swipes each turn one page. No haptic on
 turns. A setting changed in the sheet updates the sheet at once and reaches the book after the next paint; the text
-engine re-lays out a book only when a layout input changed (switching between 仿真/滑动/覆盖 does not). A drag starts anywhere on the page when the finger
-moves up to about 65° off horizontal (a slanted swipe turns too; only a mostly vertical move is ignored); in 仿真 a
-drag that starts in a page corner (outer 30 % of the width, top/bottom 25 %) may also pull
-diagonally, up to about 70° off horizontal, like lifting a paper corner. Touch drags start anywhere; mouse drags
+engine re-lays out a book only when a layout input changed (switching between 仿真/滑动/覆盖 does not). A drag starts anywhere on the page after 10 px of
+horizontal travel that is more sideways than vertical (≤ 45°); anything else stays a tap, long press or vertical move.
+The curl folds the point of the turning edge at the grab height onto the finger (the fold is the perpendicular
+bisector of the two), vertical travel counted 0.6×, capped at 0.6× the turn's travel and phased in over the first half of the width
+(a fold spans the page, so jitter on a short travel would swing its far end), so the fold tilts with the finger until
+it lets go; a finger back past its start leaves the page flat. Paged text sets `touch-action: none` on the whole stage,
+and a drag the browser cancels ends like a release without a flick and a grab near a corner lifts the corner; finger moves are drawn once per frame. Touch drags start anywhere; mouse drags
 turn only when they start in the outer 16 % of the page and off the text (a drag that starts on text selects it); a
 long press never turns. The reader chrome (bars, brightness dim) stays above the turning page during a turn.
 Text books lay each section out from a new spread (a chapter never shares a spread with the previous chapter's
@@ -222,7 +225,8 @@ shows the ghost above the page, changes the real page underneath (`next()`/`prev
 ghost (old page) is the moving or clipped layer; backward the real page (previous page) is, raised above the ghost
 once it is placed off-screen / fully folded. The ghost carries a copy of the footer and bookmark ribbon so they turn
 with the old page. Cancel = animate back, cover with the ghost, `prev()`/`next()` underneath, end. When a turn ends
-every `transform`, `clip-path`, `will-change` and `z-index` is removed and the ghost is hidden, so the page at rest
+every `transform`, `clip-path`, `will-change` (curl: `transform, clip-path`, so the page's raster is kept and only the clip
+changes per frame) and `z-index` is removed and the ghost is hidden, so the page at rest
 is plain DOM and its text is rendered at full resolution. All motion is `requestAnimationFrame`-driven. Text is
 never scaled; the viewport is `width=device-width, initial-scale=1`; the paginator gap is chosen to come out at
 whole pixels. The ghost is created after the first page is on screen and only in curl / slide / cover; a turn that

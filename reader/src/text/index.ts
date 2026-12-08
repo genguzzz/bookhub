@@ -11,9 +11,9 @@ import * as CFI from "foliate/epubcfi.js";
 import { openRemote, RemoteFile } from "../remote";
 import { loadBytes, ReaderError, type Engine, type EngineContext, type OpenTiming, type Relocation, type SearchHit } from "../engine";
 import { HIGHLIGHT_COLORS, FONT_STACKS, LATIN_STACKS } from "../themes";
-import { inCorner, TurnController, topPoint, type Drag } from "../turn/controller";
+import { TurnController, topPoint, type Drag } from "../turn/controller";
 import { LayerTurn } from "../turn/layerTurn";
-import { COMMIT_DISTANCE, FLING_VELOCITY } from "../turn/motion";
+import { commitTurn } from "../turn/motion";
 import type { Point } from "../turn/types";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -71,7 +71,6 @@ export class TextEngine implements Engine {
       tap: (p, target, type) => this.onTap(p, target, type),
       rtl: () => this.rtl(),
       selecting: () => this.hasSelection(),
-      cornerGrab: (p) => this.ctx.settings.turnMode === "curl" && inCorner(this.ctx.pageEl.getBoundingClientRect(), p),
       hurry: () => this.active?.hurry(),
     });
     this.controller.attach(this.host);
@@ -428,9 +427,7 @@ export class TextEngine implements Engine {
       return {
         move() {},
         release: async (dx, v) => {
-          const fv = v * along;
-          const commit = fv > FLING_VELOCITY || (fv >= -FLING_VELOCITY && (dx * along) / width > COMMIT_DISTANCE);
-          if (!commit) return;
+          if (!commitTurn(dx * along, v * along, width)) return;
           this.turning = true;
           try {
             await (forward ? this.view.next() : this.view.prev());

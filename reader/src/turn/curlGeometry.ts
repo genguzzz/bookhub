@@ -62,13 +62,6 @@ export function applyMatrix(m: Matrix, p: Point): Point {
   return { x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5] };
 }
 
-/** The page corner the drag lifts: on the turning edge, top or bottom by where the finger is. */
-export function nearestCorner(grab: Point, page: PageRect, forward: boolean): Point {
-  const x = forward ? page.x + page.width : page.x;
-  const y = grab.y < page.y + page.height / 2 ? page.y : page.y + page.height;
-  return { x, y };
-}
-
 /** Paper does not stretch: the lifted corner stays within one page width of the hinge on its row. */
 export function clampTouch(touch: Point, corner: Point, page: PageRect): Point {
   const hingeX = Math.abs(corner.x - page.x) < EPS ? page.x + page.width : page.x;

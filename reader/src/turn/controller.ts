@@ -19,17 +19,8 @@ export interface GestureHost {
   rtl(): boolean;
   /** A text selection is in progress: no turns. */
   selecting(): boolean;
-  /** The grab point is a page corner in curl mode: a diagonal pull (up to ~70° off horizontal) curls it. */
-  cornerGrab?(p: Point): boolean;
   /** A touch started while a turn still animates: finish that animation now, so the next swipe is not lost. */
   hurry?(): void;
-}
-
-/** Corner zone of a page rect for cornerGrab: the outer 30 % of the width and the top/bottom 25 % of the height. */
-export function inCorner(r: DOMRect, p: Point): boolean {
-  const fx = (p.x - r.left) / r.width;
-  const fy = (p.y - r.top) / r.height;
-  return (fx < 0.3 || fx > 0.7) && (fy < 0.25 || fy > 0.75);
 }
 
 interface Track {
@@ -46,8 +37,10 @@ interface Track {
   samples: { x: number; t: number }[];
 }
 
-const SLOP = 8;
-const SLANT = 0.47; // |dx| / |dy| at which a move counts as a turn (~65° off horizontal)
+// Like StPageFlip (10 px sideways before a flip starts) and Legado (touch slop, direction fixed on the first move):
+// a turn starts after SLOP px of horizontal travel that is more sideways than up/down (≤ 45°); anything else is a
+// tap, a long press or a vertical move. Once it runs, the fold follows the finger (turn/motion.ts).
+const SLOP = 10;
 const LONG_PRESS = 420;
 
 /** Event coordinates in the top document, walking up through iframes. */
@@ -69,6 +62,7 @@ export function topPoint(e: MouseEvent): Point {
 export class TurnController {
   private track: Track | null = null;
   private busy = false;
+  private raf = 0; // the next frame's drag update (moves are drawn once per frame)
   private detachers: (() => void)[] = [];
 
   constructor(private host: GestureHost) {}
@@ -125,13 +119,9 @@ export class TurnController {
     if (t.state === "pending") {
       const dx = p.x - t.x0;
       const dy = p.y - t.y0;
-      if (Math.hypot(dx, dy) < SLOP) return;
+      if (Math.abs(dx) < SLOP && Math.abs(dy) < SLOP * 1.5) return; // undecided; past 15 px up/down it is not a turn
       const late = e.timeStamp - t.t0 > LONG_PRESS && t.type !== "mouse";
-      const grab = { x: t.x0, y: t.y0 };
-      // A slanted swipe turns the page anywhere (up to ~65° off horizontal; a curl corner ~70°): only a mostly
-      // vertical move is left alone.
-      const horizontal = Math.abs(dx) >= Math.abs(dy) * SLANT ||
-        (Math.abs(dx) >= Math.abs(dy) * 0.35 && !!this.host.cornerGrab?.(grab));
+      const horizontal = Math.abs(dx) >= SLOP && Math.abs(dx) > Math.abs(dy);
       if (this.busy) return; // the previous turn is finishing (hurried on pointerdown): decide on a later move
       if (late || this.host.selecting() || !horizontal ||
           !this.host.canDrag(t.type, { x: t.x0, y: t.y0 }, t.target)) {
@@ -156,19 +146,31 @@ export class TurnController {
     }
     if (t.state === "drag") {
       e.preventDefault();
+      this.schedule(t);
+    }
+  }
+
+  /** Touch events can come faster than frames (120 Hz on iOS): draw the latest finger position once per frame. */
+  private schedule(t: Track) {
+    if (this.raf) return;
+    this.raf = requestAnimationFrame(() => {
+      this.raf = 0;
       t.drag?.then((d) => {
         if (d && this.track === t) d.move({ x: t.x, y: t.y });
       });
-    }
+    });
   }
 
   private up(e: PointerEvent, cancelled: boolean) {
     const t = this.track;
     if (!t || e.pointerId !== t.id) return;
     this.track = null;
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
     if (t.state === "drag") {
+      // a cancelled pointer (the browser took the gesture) ends like a release without a flick, from where it was
       const v = cancelled ? 0 : velocity(t.samples);
-      const dx = cancelled ? 0 : t.x - t.x0;
+      const dx = t.x - t.x0;
       t.drag?.then(async (d) => {
         if (!d) return;
         try {

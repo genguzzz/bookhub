@@ -3,9 +3,9 @@
 import type { Annotation } from "@shared/api-types";
 import type { Locator, ReaderSettings, TocItem } from "@shared/reader-protocol";
 import type { Engine, EngineContext } from "../engine";
-import { inCorner, TurnController, type Drag } from "../turn/controller";
+import { TurnController, type Drag } from "../turn/controller";
 import { CanvasTurn } from "../turn/canvasTurn";
-import { COMMIT_DISTANCE, FLING_VELOCITY } from "../turn/motion";
+import { commitTurn } from "../turn/motion";
 import type { Point } from "../turn/types";
 import { openPageSource, type LoadedPage, type PageSource } from "./sources";
 
@@ -68,7 +68,6 @@ export class ComicEngine implements Engine {
       tap: (p) => this.onTap(p),
       rtl: () => this.rtl(),
       selecting: () => false,
-      cornerGrab: (p) => this.ctx.settings.comic.turnMode === "curl" && inCorner(this.root.getBoundingClientRect(), p),
       hurry: () => this.active?.hurry(),
     });
     this.controller.attach(this.root);
@@ -451,8 +450,7 @@ export class ComicEngine implements Engine {
       return {
         move() {},
         release: async (dx, v) => {
-          const fv = v * along;
-          if (fv > FLING_VELOCITY || (fv >= -FLING_VELOCITY && (dx * along) / width > COMMIT_DISTANCE)) await this.go(target);
+          if (commitTurn(dx * along, v * along, width)) await this.go(target);
         },
       };
     }

@@ -44,6 +44,10 @@ limits the set; downloads read only the first 64 KB and test one Range resume). 
   sizes, persisted settings, status builders, and `Mirrors`: an ordered mirror list (config list or built-in),
   current mirror = setting `mirror`; requests use only the current mirror; the `check` action probes all mirrors,
   shows each result as a status row and switches to the first working one when the current one fails.
+  `Memo`: result cache that merges identical concurrent calls and serves a value past its ttl while it refreshes in
+  the background (24 h); `NewIndexMemo` (Douban, WeChat Read, Open Library, Bangumi, AniList lists) keeps it 30 min
+  fresh and serves it stale for a week, since those sites take 2–6 s to answer and rankings change slowly;
+  `Registry.Warm` fills them at startup.
 
 ## Registry API (for core)
 

@@ -37,6 +37,16 @@ func NewMemo[T any](ttl time.Duration, max int) *Memo[T] {
 	return &Memo[T]{ttl: ttl, stale: 24 * time.Hour, max: max, m: map[string]memoEntry[T]{}, busy: map[string]*memoCall[T]{}}
 }
 
+// NewIndexMemo is the list cache of the recommendation indexes (Douban, WeChat Read, Open Library, Bangumi,
+// AniList): fresh for 30 minutes, then served for up to a week while it refreshes in the background. Rankings
+// change slowly and the sites take seconds to answer (Open Library and Bangumi even from next door), so a list
+// nobody opened for a day still opens at once instead of waiting for the site.
+func NewIndexMemo[T any]() *Memo[T] {
+	c := NewMemo[T](30*time.Minute, 200)
+	c.stale = 7 * 24 * time.Hour
+	return c
+}
+
 // Do returns the cached value for key, or the result of fn (shared with calls for the same key that arrive meanwhile).
 func (c *Memo[T]) Do(key string, fn func() (T, error)) (T, error) {
 	c.mu.Lock()

@@ -50,7 +50,7 @@ type Source struct {
 
 func New(d Deps) *Source {
 	return &Source{d: d, c: httpx.Plain(d.Config, ID, 30*time.Second), pace: srcutil.Pacer{Interval: 700 * time.Millisecond},
-		lists: srcutil.NewMemo[*model.SourcePage](30*time.Minute, 200), details: srcutil.NewMemo[*model.SourceDetail](6*time.Hour, 500)}
+		lists: srcutil.NewIndexMemo[*model.SourcePage](), details: srcutil.NewMemo[*model.SourceDetail](6*time.Hour, 500)}
 }
 
 func (s *Source) Info() model.SourceInfo {

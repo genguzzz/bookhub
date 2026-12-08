@@ -1,0 +1,156 @@
+/*!
+ * Readium CSS v.2.0.5
+ * Copyright (c) 2017–2026. Readium Foundation. All rights reserved.
+ * Use of this source code is governed by a BSD-style license which is detailed in the
+ * LICENSE file present in the project repository where this source code is maintained.
+ * Core maintainer: Jiminy Panoz <jiminy.panoz@edrlab.org> 
+
+ */
+
+@namespace url("http://www.w3.org/1999/xhtml");
+
+@namespace epub url("http://www.idpf.org/2007/ops");
+
+@namespace m url("http://www.w3.org/1998/Math/MathML");
+
+@namespace svg url("http://www.w3.org/2000/svg");
+
+:root[style*="--USER__backgroundColor"]{
+  background-color:var(--USER__backgroundColor) !important;
+}
+
+:root[style*="--USER__backgroundColor"] *{
+  background-color:transparent !important;
+}
+
+:root[style*="--USER__textColor"]{
+  color:var(--USER__textColor) !important;
+}
+
+:root[style*="--USER__textColor"] *:not(a){
+  color:inherit !important;
+  background-color:transparent !important;
+  border-color:currentcolor !important;
+}
+
+:root[style*="--USER__textColor"] svg text{
+  fill:currentcolor !important;
+  stroke:none !important;
+}
+
+:root[style*="--USER__linkColor"] a:link,
+:root[style*="--USER__linkColor"] a:link *{
+  color:var(--USER__linkColor) !important;
+}
+
+:root[style*="--USER__visitedColor"] a:visited,
+:root[style*="--USER__visitedColor"] a:visited *{
+  color:var(--USER__visitedColor) !important;
+}
+
+:root[style*="--USER__selectionBackgroundColor"][style*="--USER__selectionTextColor"] ::-moz-selection{
+  color:var(--USER__selectionTextColor) !important;
+  background-color:var(--USER__selectionBackgroundColor) !important;
+}
+
+:root[style*="--USER__selectionBackgroundColor"][style*="--USER__selectionTextColor"] ::selection{
+  color:var(--USER__selectionTextColor) !important;
+  background-color:var(--USER__selectionBackgroundColor) !important;
+}
+
+:root[style*="--USER__textAlign"]{
+  text-align:var(--USER__textAlign);
+}
+
+:root[style*="--USER__textAlign"] body,
+:root[style*="--USER__textAlign"] p:not(
+  blockquote p,
+  figcaption p,
+  header p,
+  hgroup p,
+  :root[style*="readium-experimentalHeaderFiltering-on"] p[class*="title"],
+  :root[style*="readium-experimentalHeaderFiltering-on"] div:has(+ *) > h1 + p,
+  :root[style*="readium-experimentalHeaderFiltering-on"] div:has(+ *) > p:has(+ h1)
+),
+:root[style*="--USER__textAlign"] li,
+:root[style*="--USER__textAlign"] dd{
+  text-align:var(--USER__textAlign) !important;
+  -moz-text-align-last:auto !important;
+  -epub-text-align-last:auto !important;
+  text-align-last:auto !important;
+}
+
+:root[style*="--USER__bodyHyphens"]{
+  -webkit-hyphens:var(--USER__bodyHyphens) !important;
+  -moz-hyphens:var(--USER__bodyHyphens) !important;
+  -ms-hyphens:var(--USER__bodyHyphens) !important;
+  -epub-hyphens:var(--USER__bodyHyphens) !important;
+  hyphens:var(--USER__bodyHyphens) !important;
+}
+
+:root[style*="--USER__bodyHyphens"] body,
+:root[style*="--USER__bodyHyphens"] p,
+:root[style*="--USER__bodyHyphens"] li,
+:root[style*="--USER__bodyHyphens"] div,
+:root[style*="--USER__bodyHyphens"] dd{
+  -webkit-hyphens:var(--USER__bodyHyphens) !important;
+  -moz-hyphens:var(--USER__bodyHyphens) !important;
+  -ms-hyphens:var(--USER__bodyHyphens) !important;
+  -epub-hyphens:var(--USER__bodyHyphens) !important;
+  hyphens:var(--USER__bodyHyphens) !important;
+}
+
+:root[style*="--USER__fontFamily"]{
+  font-family:var(--USER__fontFamily) !important;
+}
+
+:root[style*="--USER__fontFamily"] *{
+  font-family:revert !important;
+}
+
+:root[style*="--USER__lineHeight"]{
+  line-height:var(--USER__lineHeight) !important;
+}
+
+:root[style*="--USER__lineHeight"] body,
+:root[style*="--USER__lineHeight"] p,
+:root[style*="--USER__lineHeight"] li,
+:root[style*="--USER__lineHeight"] div{
+  line-height:var(--USER__lineHeight) !important;
+}
+
+:root[style*="--USER__paraSpacing"] p{
+  margin-top:var(--USER__paraSpacing) !important;
+  margin-bottom:var(--USER__paraSpacing) !important;
+}
+
+:root[style*="--USER__paraIndent"] p:not(
+  blockquote p,
+  figcaption p,
+  header p,
+  hgroup p,
+  :root[style*="readium-experimentalHeaderFiltering-on"] p[class*="title"],
+  :root[style*="readium-experimentalHeaderFiltering-on"] div:has(+ *) > h1 + p,
+  :root[style*="readium-experimentalHeaderFiltering-on"] div:has(+ *) > p:has(+ h1)
+){
+  text-indent:var(--USER__paraIndent) !important;
+}
+
+:root[style*="--USER__paraIndent"] p *{
+  text-indent:0 !important;
+}
+
+:root[style*="--USER__letterSpacing"] h1,
+:root[style*="--USER__letterSpacing"] h2,
+:root[style*="--USER__letterSpacing"] h3,
+:root[style*="--USER__letterSpacing"] h4,
+:root[style*="--USER__letterSpacing"] h5,
+:root[style*="--USER__letterSpacing"] h6,
+:root[style*="--USER__letterSpacing"] p,
+:root[style*="--USER__letterSpacing"] li,
+:root[style*="--USER__letterSpacing"] div,
+:root[style*="--USER__letterSpacing"] dt,
+:root[style*="--USER__letterSpacing"] dd{
+  letter-spacing:var(--USER__letterSpacing) !important;
+  font-variant:none !important;
+}

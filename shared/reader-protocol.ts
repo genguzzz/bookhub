@@ -49,11 +49,13 @@ export interface ReaderSettings {
   /** Text to page edge, px, measured from the reader's insets (the safe area less what a hidden status bar and
    * the home indicator leave free), not from the full safe area. */
   marginY: number;
-  /** 2 = margins as above. Absent in older settings (measured from the full safe area) and in the defaults, which
-   * hosts merge under stored settings: the reader migrates them once (main.ts withDefaults). */
+  /** 3 = margins as above and the book's own styles kept by default. Absent in older settings and in the defaults,
+   * which hosts merge under stored settings: the reader migrates them once (main.ts withDefaults). */
   layout?: number;
   textAlign: "justify" | "start";
   textIndent: boolean;
+  /** "Keep the book's style": the book's own fonts, spacing, indent and alignment; the typography settings above apply only
+   * when it is off (docs/READER.md §4). */
   publisherStyles: boolean;
   turnMode: TurnMode;
   tapZones: TapAction[]; // 9 zones, row-major 3x3
@@ -77,7 +79,7 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   marginY: 20,
   textAlign: "justify",
   textIndent: true,
-  publisherStyles: false,
+  publisherStyles: true,
   turnMode: "curl",
   tapZones: ["prev", "menu", "next", "prev", "menu", "next", "prev", "menu", "next"],
   brightness: null,

@@ -10,7 +10,8 @@ import { Overlayer } from "foliate/overlayer.js";
 import * as CFI from "foliate/epubcfi.js";
 import { openRemote, RemoteFile } from "../remote";
 import { loadBytes, ReaderError, type Engine, type EngineContext, type OpenTiming, type Relocation, type SearchHit } from "../engine";
-import { HIGHLIGHT_COLORS, FONT_STACKS, LATIN_STACKS } from "../themes";
+import { HIGHLIGHT_COLORS } from "../themes";
+import { addDefaults, applyUserSettings, bookStyles, paintDoc, textArrows, type Script } from "./bookStyles";
 import { TurnController, topPoint, type Drag } from "../turn/controller";
 import { LayerTurn } from "../turn/layerTurn";
 import { commitTurn } from "../turn/motion";
@@ -180,22 +181,26 @@ export class TextEngine implements Engine {
     this.setColors(colors);
     const r = this.view?.renderer;
     if (!r) return;
-    this.layout(r, s, colors);
+    // sections get the new user-setting variables before the paginator lays them out again
     for (const doc of this.docs) this.prepareDoc(doc);
+    for (const doc of this.sections) applyUserSettings(doc, s, scriptOf(doc));
+    this.layout(r, s);
     if (animatedMode(s.turnMode)) {
       if (this.mirror) {
-        this.layout(this.mirror.renderer, s, colors);
+        this.layout(this.mirror.renderer, s);
         this.syncMirror();
       } else if (this.last) idle(() => this.view && animatedMode(this.ctx.settings.turnMode) && this.ensureMirror());
     } else this.dropMirror();
   }
 
-  private layout(r: any, s: ReaderSettings, colors: EngineContext["colors"]) {
+  private layout(r: any, s: ReaderSettings) {
     const scrolled = s.turnMode === "scroll";
     const footer = s.footer.page || s.footer.progress || s.footer.clock || s.footer.chapter;
     const w = this.host.clientWidth || window.innerWidth;
-    const css = bookCss(s, colors);
-    const key = [scrolled, footer, s.marginX, s.marginY, w, css].join("\u0000");
+    const styles = bookStyles(s);
+    // the variables set per section (bookStyles applyUserSettings) are layout inputs too
+    const key = [scrolled, footer, s.marginX, s.marginY, w, styles[1], s.publisherStyles, s.fontFamily, s.lineHeight,
+      s.paragraphSpacing, s.letterSpacing, s.textAlign, s.textIndent].join("\u0000");
     if (this.laidOut.get(r) === key) return;
     this.laidOut.set(r, key);
     if (r.getAttribute("flow") !== (scrolled ? "scrolled" : "paginated")) r.setAttribute("flow", scrolled ? "scrolled" : "paginated");
@@ -211,7 +216,7 @@ export class TextEngine implements Engine {
     r.setAttribute("gap", `${((gapPx / w) * 100).toFixed(4)}%`);
     r.setAttribute("max-inline-size", "760px");
     r.setAttribute("max-column-count", w > 1000 && !scrolled ? "2" : "1");
-    r.setStyles?.(css);
+    r.setStyles?.(styles);
   }
 
   // ---------- ghost view (animated turns) ----------
@@ -239,7 +244,7 @@ export class TextEngine implements Engine {
       if (this.mirror !== mirror) return;
       this.configure(mirror.renderer);
       mirror.renderer.setAttribute("no-preload", "");
-      this.layout(mirror.renderer, this.ctx.settings, this.ctx.colors);
+      this.layout(mirror.renderer, this.ctx.settings);
       this.syncMirror();
       await this.mirrorSync;
       for (const cfi of this.notes.keys()) this.mirrorAnnotate(cfi, false);
@@ -529,10 +534,10 @@ export class TextEngine implements Engine {
     this.markScript(doc);
   }
 
-  /** bookCss styles CJK and Latin text differently (fonts, tracking, indent, line height, hyphenation), keyed on
-   * `data-bh-script`; hyphenation also needs the right lang. Runs on the paginator's `load` (before the section is
-   * laid out) in BOTH views: a ghost section without the mark was laid out with the CJK rules, so its pages broke
-   * differently and a turn showed another page for a frame. */
+  /** Book styles differ for CJK and Latin text (fonts, tracking, indent, line height, hyphenation: bookStyles.ts),
+   * keyed on `data-bh-script`; hyphenation also needs the right lang. Runs on the paginator's `load` (before the
+   * section is laid out) in BOTH views: a ghost section prepared differently would break its pages differently and
+   * a turn would show another page for a frame. */
   private markScript(doc: Document) {
     const root = doc.documentElement;
     if (!this.sections.has(doc)) {
@@ -556,6 +561,9 @@ export class TextEngine implements Engine {
       root.removeAttributeNS(XML, "lang"); // xml:lang wins over lang in XHTML
     }
     markStructure(doc);
+    textArrows(doc);
+    addDefaults(doc, script);
+    applyUserSettings(doc, this.ctx.settings, script);
   }
 
   private hasSelection() {
@@ -874,7 +882,10 @@ const FOOTER_BAND = 22;
 
 /** CJK or Latin, from the document's own text (EPUB lang= is often wrong: Chinese books tagged "en"); the
  * declared language decides only when there is too little text to tell. */
-export function docScript(doc: Document, bookLang: string): "cjk" | "latin" {
+/** The script markScript recorded for a section. */
+const scriptOf = (doc: Document): Script => (doc.documentElement.dataset.bhScript === "latin" ? "latin" : "cjk");
+
+export function docScript(doc: Document, bookLang: string): Script {
   const XML = "http://www.w3.org/XML/1998/namespace";
   const declared = (doc.documentElement.getAttribute("lang") || doc.documentElement.getAttributeNS(XML, "lang") || doc.body?.getAttribute("lang") || bookLang || "").toLowerCase();
   const sample = (doc.body?.textContent ?? "").slice(0, 6000);
@@ -893,7 +904,7 @@ function looksEnglish(doc: Document): boolean {
   return words.filter((w) => common.has(w)).length / words.length > 0.15;
 }
 
-/** Marks what bookCss needs to know about the book's own structure, before the section is laid out:
+/** Marks what the book styles (bookStyles.ts) need to know about the book's own structure, before the section is laid out:
  * - `data-bh-align`: blocks the book centres or right-aligns (titles, epigraphs, signatures), so the user's
  *   justify / left alignment, which overrides paragraphs, leaves them alone;
  * - `data-bh-para`: blockquotes used as plain paragraphs (Calibre MOBI conversions put every paragraph in a
@@ -937,65 +948,4 @@ function markStructure(doc: Document) {
   }
 }
 
-// Body text follows common practice in open readers (Readium CSS, KOReader, Apple Books): CJK text gets the
-// user's tracking and a 2-character indent; Latin text keeps the font's own spacing (no letter-spacing — it
-// breaks kerning and ligatures), a 1.5em indent with none after headings, hyphenation when justified so justify
-// doesn't open gaps between words on a phone-width column, widows/orphans, and a Latin font first in the stack
-// (a CJK-first stack gives Latin text the CJK font's Latin glyphs).
-/** The theme colours as custom properties on a section's root: bookCss uses only these, so switching themes
- * repaints the page without laying the book out again. Sections are transparent: the page colour is the reader's
- * `.page` behind them (ui/style.css --page-bg), which the chrome switches at once; the paginator samples a
- * section's background only when it loads, so a painted one would keep the old colour. */
-export function paintDoc(doc: Document, c: EngineContext["colors"]) {
-  const st = doc.documentElement.style;
-  st.setProperty("--bh-fg", c.fg);
-  st.setProperty("--bh-link", c.link);
-  st.setProperty("--bh-sel", c.dark ? "rgba(120,160,255,.35)" : "rgba(60,120,255,.22)");
-  st.setProperty("color-scheme", c.dark ? "dark" : "light");
-}
-
-export function bookCss(s: ReaderSettings, c: EngineContext["colors"]): string {
-  const keep = s.publisherStyles;
-  const imp = keep ? "" : " !important";
-  // with the book's own styles on a light theme, its colours stay; otherwise the theme's text colour wins
-  const keepColors = keep && !c.dark;
-  const colorImp = keepColors ? "" : " !important";
-  const justify = s.textAlign === "justify";
-  const L = 'html[data-bh-script="latin"]';
-  const C = 'html:not([data-bh-script="latin"])';
-  // CJK glyphs fill the em box; Latin text has a smaller x-height, so the same line height looks far looser. Latin
-  // books use a proportionally tighter one (1.8 → 1.52, 1.5 → 1.33), as Apple Books and KOReader do by default.
-  const latinLh = Math.max(1.2, Math.round((1 + (s.lineHeight - 1) * 0.65) * 100) / 100);
-  const para = ":is(p, [data-bh-para])";
-  return `
-@namespace epub "http://www.idpf.org/2007/ops";
-html { color: var(--bh-fg)${colorImp}; background: transparent !important;
-  -webkit-text-size-adjust: 100%; text-size-adjust: 100%; font-size: ${s.fontSize}px !important; }
-body { background: transparent !important; color: inherit${colorImp}; font-size: ${s.fontSize}px !important;
-  overflow-wrap: break-word; widows: 2; orphans: 2; font-kerning: normal; text-rendering: optimizeLegibility; }
-${keep ? "" : "body { margin-left: 0 !important; margin-right: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }"}
-${C} body { font-family: ${FONT_STACKS[s.fontFamily]}${imp}; letter-spacing: ${s.letterSpacing}em; line-height: ${s.lineHeight}${imp}; }
-${L} body { font-family: ${LATIN_STACKS[s.fontFamily]}${imp}; letter-spacing: normal; line-height: ${latinLh}${imp}; font-variant-ligatures: common-ligatures;
-  ${justify ? `-webkit-hyphens: auto; hyphens: auto; -webkit-hyphenate-limit-before: 3; -webkit-hyphenate-limit-after: 2; -webkit-hyphenate-limit-lines: 2; hyphenate-limit-chars: 6 3 2;` : "-webkit-hyphens: manual; hyphens: manual;"} }
-${keep ? "" : `body * { font-family: inherit !important; }`}
-${keepColors ? "" : `body *:not(a) { color: inherit !important; background-color: transparent !important; }`}
-${C} :is(p, li, blockquote, dd, div:not(:has(*))) { line-height: ${s.lineHeight}${imp}; }
-${L} :is(p, li, blockquote, dd, div:not(:has(*))) { line-height: ${latinLh}${imp}; }
-:is(p, li, blockquote, dd, div:not(:has(*))) { text-align: ${justify ? "justify" : "start"}${imp}; }
-[data-bh-align="center"] { text-align: center !important; text-indent: 0 !important; }
-[data-bh-align="end"] { text-align: end !important; text-indent: 0 !important; }
-${para} { margin-top: 0${imp}; margin-bottom: ${s.paragraphSpacing}em${imp}; }
-${keep ? "" : "[data-bh-para] { margin-left: 0 !important; margin-right: 0 !important; padding-left: 0 !important; padding-right: 0 !important; border: 0 !important; }"}
-${C} ${para} { text-indent: ${s.textIndent ? "2em" : "0"}${s.textIndent ? imp : " !important"}; }
-${L} ${para} { text-indent: ${s.textIndent ? "1.5em" : "0"}${s.textIndent ? imp : " !important"}; }
-${s.textIndent ? `${L} :is(h1, h2, h3, h4, h5, h6, hr, [data-bh-align]) + ${para}, ${L} :is(h1, h2, h3, h4, h5, h6) + div > p:first-child { text-indent: 0${imp}; }` : ""}
-h1, h2, h3, h4, h5, h6 { -webkit-hyphens: manual; hyphens: manual; line-height: 1.3; }
-pre, code, kbd, samp, tt { font-family: ui-monospace, Menlo, Consolas, monospace !important; letter-spacing: normal; -webkit-hyphens: none; hyphens: none; }
-a:any-link { color: var(--bh-link) !important; }
-img, svg, video { max-width: 100%; height: auto; }
-pre { white-space: pre-wrap !important; }
-::selection { background: var(--bh-sel); }
-aside[epub|type~="footnote"], aside[epub|type~="endnote"] { display: none; }
-`;
-}
 

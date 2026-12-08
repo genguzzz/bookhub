@@ -661,6 +661,9 @@ export class Chrome {
       api.setSettings({ ...api.settings(), ...patch });
       if (rebuild) setTimeout(() => this.rerenderSettings?.(), 240);
     };
+    // A typography control is the reader's own typesetting: like Apple Books, touching one turns "keep the book's style" off
+    // (it would otherwise have no visible effect); the sheet is rebuilt so that switch shows it.
+    const typeset = (patch: Partial<ReaderSettings>) => set({ ...patch, publisherStyles: false }, api.settings().publisherStyles);
     const sw = toggle;
     const latin = api.latin();
     const rows: HTMLElement[] = [];
@@ -734,9 +737,10 @@ export class Chrome {
       missingHint.hidden = !missing;
       missingHint.textContent = missing ? `这台设备没有安装${FONT_NAMES[f]}字体，正文用默认字体显示` : "";
     };
-    const fonts = chips(families.map((f) => [f, names[f]] as [ReaderSettings["fontFamily"], string]), s.fontFamily, (f) => {
+    // with the book's own styles kept, the book's fonts show: no chip is lit
+    const fonts = chips(families.map((f) => [f, names[f]] as [ReaderSettings["fontFamily"], string]), s.publisherStyles ? null : s.fontFamily, (f) => {
       showMissing(f);
-      set({ fontFamily: f });
+      typeset({ fontFamily: f });
     });
     fonts.classList.add("scroll");
     families.forEach((f, i) => fonts.children[i].classList.toggle("missing", !latin && !fontInstalled(f)));
@@ -746,15 +750,15 @@ export class Chrome {
     rows.push(
       section(
         "排版",
-        line("行距", stepper(s.lineHeight, 0.1, 1.2, 2.6, (v) => v.toFixed(1), (v) => set({ lineHeight: v }))),
-        line("段距", stepper(s.paragraphSpacing, 0.2, 0, 2, (v) => v.toFixed(1), (v) => set({ paragraphSpacing: v }))),
-        // Latin text keeps the font's own letter spacing (text/index.ts bookCss)
-        latin ? "" : line("字距", stepper(s.letterSpacing, 0.02, 0, 0.2, (v) => v.toFixed(2), (v) => set({ letterSpacing: v }))),
+        line("行距", stepper(s.lineHeight, 0.1, 1.2, 2.6, (v) => v.toFixed(1), (v) => typeset({ lineHeight: v }))),
+        line("段距", stepper(s.paragraphSpacing, 0.2, 0, 2, (v) => v.toFixed(1), (v) => typeset({ paragraphSpacing: v }))),
+        // Latin text keeps the font's own letter spacing (text/bookStyles.ts)
+        latin ? "" : line("字距", stepper(s.letterSpacing, 0.02, 0, 0.2, (v) => v.toFixed(2), (v) => typeset({ letterSpacing: v }))),
         line("左右边距", stepper(s.marginX, 4, 0, 64, (v) => `${v}`, (v) => set({ marginX: v }))),
         line("上下边距", stepper(s.marginY, 4, 0, 80, (v) => `${v}`, (v) => set({ marginY: v })), "从屏幕边缘算起"),
-        line("对齐", seg([["justify", "两端对齐"], ["start", "左对齐"]], s.textAlign, (v) => set({ textAlign: v }))),
-        line("首行缩进", sw(s.textIndent, (v) => set({ textIndent: v }), "首行缩进")),
-        line("保留原书样式", sw(s.publisherStyles, (v) => set({ publisherStyles: v }), "保留原书样式")),
+        line("对齐", seg([["justify", "两端对齐"], ["start", "左对齐"]], s.textAlign, (v) => typeset({ textAlign: v }))),
+        line("首行缩进", sw(s.textIndent, (v) => typeset({ textIndent: v }), "首行缩进")),
+        line("保留原书样式", sw(s.publisherStyles, (v) => set({ publisherStyles: v }), "保留原书样式"), "用书籍自带的字体和排版，调整上面的选项会关闭"),
       ),
       section("翻页方式", h("div", { class: "pad" }, seg((Object.keys(TURN_NAMES) as TurnMode[]).map((m) => [m, TURN_NAMES[m]] as [TurnMode, string]), s.turnMode, (v) => set({ turnMode: v })))),
     );

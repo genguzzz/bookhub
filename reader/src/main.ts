@@ -134,10 +134,10 @@ class Reader implements ReaderApi {
     this.engine = null;
     this.open = m;
     this.s = withDefaults(m.settings);
-    if ((m.settings?.layout ?? 1) < 2) {
-      // save the migrated margins once (withDefaults), so the host's copy and other devices agree
-      const { layout, marginX, marginY } = this.s;
-      send({ type: "settingsChanged", settings: this.s, scope: "global", changed: { layout, marginX, marginY } });
+    if ((m.settings?.layout ?? 1) < 3) {
+      // save the migrated settings once (withDefaults), so the host's copy and other devices agree
+      const { layout, marginX, marginY, publisherStyles } = this.s;
+      send({ type: "settingsChanged", settings: this.s, scope: "global", changed: { layout, marginX, marginY, publisherStyles } });
     }
     this.bookScope = !!m.override && Object.keys(m.override).some((k) => k !== "comic");
     this.systemDark = m.device.systemDark;
@@ -591,15 +591,18 @@ class Reader implements ReaderApi {
   }
 }
 
-/** Settings saved by an older reader may miss newer keys. Layout 1 margins (measured from the full safe area,
- * defaults 24/32) move to layout 2: the old defaults become the new ones, chosen values stay. */
+/** Settings saved by an older reader may miss newer keys, and are migrated once:
+ * - layout 1 margins (measured from the full safe area, defaults 24/32) → layout 2: the old defaults become the new
+ *   ones, chosen values stay;
+ * - layout 2 → 3: the book's own styles are kept by default ("keep the book's style" on; before, the reader overrode them). */
 function withDefaults(s: Partial<ReaderSettings> | undefined): ReaderSettings {
   const d = DEFAULT_READER_SETTINGS;
-  const old = (s?.layout ?? 1) < 2;
+  const layout = s?.layout ?? 1;
   return {
     ...d,
     ...s,
-    ...(old ? { layout: 2, marginX: s?.marginX === undefined || s.marginX === 24 ? d.marginX : s.marginX, marginY: s?.marginY === undefined || s.marginY === 32 ? d.marginY : s.marginY } : {}),
+    ...(layout < 2 ? { marginX: s?.marginX === undefined || s.marginX === 24 ? d.marginX : s.marginX, marginY: s?.marginY === undefined || s.marginY === 32 ? d.marginY : s.marginY } : {}),
+    ...(layout < 3 ? { layout: 3, publisherStyles: true } : {}),
     footer: { ...d.footer, ...s?.footer },
     comic: { ...d.comic, ...s?.comic, background: s?.comic?.background === "black" || s?.comic?.background === "white" ? s.comic.background : "auto" },
     tapZones: s?.tapZones?.length === 9 ? s.tapZones : d.tapZones,

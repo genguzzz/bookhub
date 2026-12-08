@@ -72,7 +72,7 @@ export function leave(el: HTMLElement, cls = "show", ms = 320) {
 // run and taps don't wait for a re-render.
 
 /** Buttons of which one is on; tapping another moves `on` to it. */
-function oneOf<T extends string>(box: HTMLElement, opts: [T, string][], cur: T, fn: (v: T) => void, btnClass = "") {
+function oneOf<T extends string>(box: HTMLElement, opts: [T, string][], cur: T | null, fn: (v: T) => void, btnClass = "") {
   for (const [v, label] of opts) {
     const b = h("button", { class: `${btnClass}${v === cur ? " on" : ""}`.trim(), "aria-pressed": String(v === cur) }, label);
     b.addEventListener("click", () => {
@@ -88,7 +88,8 @@ function oneOf<T extends string>(box: HTMLElement, opts: [T, string][], cur: T, 
   return box;
 }
 
-export const chips = <T extends string>(opts: [T, string][], cur: T, fn: (v: T) => void) => oneOf(h("div", { class: "chips" }), opts, cur, fn, "chip");
+/** Chips; `cur` null: none chosen. */
+export const chips = <T extends string>(opts: [T, string][], cur: T | null, fn: (v: T) => void) => oneOf(h("div", { class: "chips" }), opts, cur, fn, "chip");
 
 /** Equal-width choices in one pill (alignment, page-turn style, …). */
 export const seg = <T extends string>(opts: [T, string][], cur: T, fn: (v: T) => void) => oneOf(h("div", { class: "seg inline" }), opts, cur, fn);

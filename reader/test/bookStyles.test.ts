@@ -38,6 +38,7 @@ describe("book styles", () => {
   it("puts Readium around the book and the text size behind it", () => {
     const [before, after] = bookStyles({ ...DEFAULT_READER_SETTINGS, fontSize: 21 });
     expect(before).toContain("Readium CSS");
+    expect(before).toMatch(/:where\(html\[data-bh-script="latin"\]\) body \{ -webkit-hyphens: auto/);
     expect(after).toContain("--USER__paraIndent");
     expect(after).toContain("font-size: 21px !important");
     expect(after).not.toContain("column-width");

@@ -185,6 +185,10 @@ or indent (which turns it off, like Apple Books), sets them per section script:
   ’ “ ” full-width), no letter spacing (it breaks kerning and ligatures), 1.5em indent with none after a heading,
   rule or centred block, a tighter line height (1 + (lh − 1) × 0.65, ≥ 1.2: 1.8 → 1.52) and `hyphens: auto` when
   justified, so justify does not open wide gaps on a phone-width column.
+Latin text is hyphenated by default in both modes (books mostly justify, and justified text on a phone-width column
+without hyphenation opens wide gaps between words; Kindle, Apple Books and KOReader do the same): a rule ahead of
+the book's CSS at zero specificity, so a book that sets `hyphens` itself wins; the reader's own typography sets it
+through `--USER__bodyHyphens` (only when justified).
 In both modes paragraphs inside list items, cells and captions are never indented (a global paragraph indent, the
 book's or ours, opened a gap after list numbers), blocks the book centres or right-aligns keep their alignment
 (`markStructure` marks them `data-bh-align`), and a figure stays on one page with its caption. These corrections sit

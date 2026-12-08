@@ -20,8 +20,18 @@ export type Script = "cjk" | "latin";
 
 /** The [before, after] style pair for the paginator (foliate-js setStyles). */
 export function bookStyles(s: ReaderSettings): [string, string] {
-  return [readiumBefore, readiumAfter + bookhubLayer(s)];
+  return [readiumBefore + LATIN_HYPHENS, readiumAfter + bookhubLayer(s)];
 }
+
+/** Latin text is hyphenated by default, as Kindle, Apple Books and KOReader do: books mostly justify, and justified
+ * text on a phone-width column without hyphenation opens wide gaps between words. A rendering default, not the
+ * book's design: it sits ahead of the book's CSS at the lowest specificity, so a book that sets `hyphens` itself
+ * wins (headings, captions and code stay unhyphenated: readium-before). The reader's own typography sets it through
+ * --USER__bodyHyphens instead (hyphenated only when justified). */
+const LATIN_HYPHENS = `
+:where(html[data-bh-script="latin"]) body { -webkit-hyphens: auto; hyphens: auto; -webkit-hyphenate-limit-before: 3;
+  -webkit-hyphenate-limit-after: 2; hyphenate-limit-chars: 6 3 2; }
+`;
 
 /** The bookhub layer. Rules that must beat Readium's `!important` user settings sit in a cascade layer: an
  * `!important` declaration in a layer wins over an unlayered one, whatever the selectors' specificity. */

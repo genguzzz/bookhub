@@ -44,8 +44,13 @@ aside[epub|type~="footnote"], aside[epub|type~="endnote"] { display: none; }
   :root[data-bh-script="latin"][style*="--USER__paraIndent"] :is(h1, h2, h3, h4, h5, h6, hr, [data-bh-align]) + p,
   :root[data-bh-script="latin"][style*="--USER__paraIndent"] :is(h1, h2, h3, h4, h5, h6) + div > p:first-child {
     text-indent: 0 !important; }
-  :root[style*="--USER__paraIndent"] [data-bh-para] { margin: 0 0 var(--USER__paraSpacing, 0) !important;
-    padding: 0 !important; border: 0 !important; text-indent: var(--USER__paraIndent) !important; }
+  /* blockquotes a conversion used as paragraphs (markStructure; Calibre MOBI: every paragraph a blockquote with a
+     left margin only) are paragraphs, not quotes: no side margins in either mode, so the text block stays centred;
+     with the reader's typography they also get its paragraph spacing and indent */
+  [data-bh-para] { margin-left: 0 !important; margin-right: 0 !important; padding-left: 0 !important;
+    padding-right: 0 !important; border: 0 !important; }
+  :root[style*="--USER__paraIndent"] [data-bh-para] { margin-top: 0 !important; margin-bottom: var(--USER__paraSpacing, 0) !important;
+    text-indent: var(--USER__paraIndent) !important; }
 }
 `;
 }

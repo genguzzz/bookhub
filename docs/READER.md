@@ -189,7 +189,8 @@ In both modes paragraphs inside list items, cells and captions are never indente
 book's or ours, opened a gap after list numbers), blocks the book centres or right-aligns keep their alignment
 (`markStructure` marks them `data-bh-align`), and a figure stays on one page with its caption. These corrections sit
 in a CSS cascade layer, whose `!important` rules beat Readium's unlayered ones. Blockquotes used as paragraphs
-(`data-bh-para`, Calibre MOBI conversions) get the paragraph layout when the reader sets one. A footnote back-link
+(`data-bh-para`: Calibre MOBI conversions write every paragraph as a blockquote with a left margin only) lose their
+side margins in both modes, so the text block stays centred, and get the paragraph layout when the reader sets one. A footnote back-link
 that is a bare ↩/↪ gets U+FE0E, or iOS draws it as a colour emoji. Marks are set on the paginator's `load`, before
 layout, in the page view AND the ghost: a ghost laid out with other rules breaks pages differently and a turn shows
 another page.

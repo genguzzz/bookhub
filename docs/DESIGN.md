@@ -39,6 +39,8 @@ the server serves its cached copy). The app never loads the reader or the book f
   local-library files from the server with the Bearer token. An open with a cached copy needs no network; progress,
   annotations and settings are synced after the first page, and the etag is rechecked in the background. Pinned
   books (下载到本机) stay; other copies and comic page sets are evicted oldest-opened first above 2 GB.
+- 分享到其他 App (book More sheet) hands the phone copy (downloaded first if missing) to the iOS share sheet
+  (`expo-sharing`) as `<cache>/share/<Title - Author>.<fmt>`, so Books, other readers and Files get a readable name.
 - The app opens without a login screen. Server address, sign-in and sign-out are in 我的 → 设置 → 账号与服务器; the
   token is kept in the keychain. Signed out, the server tabs show 去设置登录 and the books already on the phone.
 

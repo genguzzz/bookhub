@@ -3,11 +3,12 @@
 // move it to the trash (which hides it from every user).
 import { useSyncExternalStore } from "react";
 import { router } from "expo-router";
+import * as Sharing from "expo-sharing";
 import { ActionSheet, type SheetAction } from "./ActionSheet";
 import { toast, toastError } from "./ui";
 import { api, type BookSummary } from "@/lib/api";
 import { invalidate } from "@/lib/query";
-import { bookMeta, cacheSupported, canCache, download, removeBook, isPinned } from "@/lib/bookCache";
+import { bookMeta, cacheSupported, cachedFor, canCache, download, pickFile, removeBook, isPinned, shareCopy } from "@/lib/bookCache";
 import { authors } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
 import { removeFromLibrary, removeMessage } from "@/lib/library";
@@ -20,6 +21,24 @@ const set = (b: BookSummary | null) => {
 };
 export const openBookMenu = (b: BookSummary) => set(b);
 
+/**
+ * Open the book file in another app (Books, other readers, Files) through the system share sheet. Uses the copy on
+ * this phone, downloading it first (into the cache, not pinned). The share sheet is presented after the action sheet
+ * has closed: UIKit cannot present over a modal that is being dismissed.
+ */
+async function shareFile(b: BookSummary) {
+  let e = cachedFor(b.id);
+  if (!e) {
+    const book = await api.book(b.id);
+    const files = book.files.filter(canCache);
+    if (!files.length) throw new Error("这本书的格式只能在线逐页阅读，没有可分享的文件");
+    const file = pickFile(files);
+    e = await download(bookMeta(book), file);
+  }
+  const uri = shareCopy(e);
+  setTimeout(() => void Sharing.shareAsync(uri).catch((err: unknown) => toastError("未能打开分享", err)), 400);
+}
+
 export function bookActions(b: BookSummary, opts: { detail?: boolean } = {}): SheetAction[] {
   const p = b.progress;
   const acts: SheetAction[] = [];
@@ -31,6 +50,7 @@ export function bookActions(b: BookSummary, opts: { detail?: boolean } = {}): Sh
     acts.push({ label: "标为已读", icon: "checkmark-done-outline", run: async () => { await api.setFinished(b.id, true); invalidate(`book:${b.id}`); invalidate("home"); invalidate("books"); toast("已标为已读", b.title); } });
   }
   if (cacheSupported) {
+    acts.push({ label: "分享到其他 App", icon: "share-outline", note: "用“图书”或其他阅读器打开，或存到“文件”", run: () => shareFile(b) });
     if (isPinned(b.id)) {
       acts.push({ label: "删除本机副本", icon: "trash-bin-outline", note: "书库里的书不受影响", run: () => { removeBook(b.id); toast("已删除本机副本", b.title); } });
     } else {

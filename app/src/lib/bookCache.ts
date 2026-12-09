@@ -151,6 +151,23 @@ const fileOf = (e: CachedFile) => new File(booksDir!, e.name);
 export const fileUri = (e: CachedFile) => fileOf(e).uri;
 export const coverUri = (e: CachedFile) => (e.cover && coversDir ? new File(coversDir, e.cover).uri : null);
 
+/**
+ * A copy of a cached book file named after the book ("Title - Author.epub"), for handing to another app through the
+ * system share sheet: receiving apps (Books, other readers, Files) show the file name, not our id-etag name. One copy
+ * at a time in <cache>/share; the previous one is removed first. APFS clones the file, so this is cheap.
+ */
+export function shareCopy(e: CachedFile): string {
+  const dir = new Directory(Paths.cache, "share");
+  deleteQuiet(dir);
+  ensureDir(dir);
+  const ext = e.name.slice(e.name.lastIndexOf(".") + 1); // the bytes' format (TXT is stored as EPUB)
+  const clean = (s: string) => s.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim();
+  const base = clean([e.title, e.authors].filter(Boolean).join(" - ")).slice(0, 120) || `book-${e.bookId}`;
+  const dst = new File(dir, `${base}.${ext}`);
+  fileOf(e).copy(dst);
+  return dst.uri;
+}
+
 // ---- link + download ----
 
 const safeTag = (etag: string) => etag.replace(/[^A-Za-z0-9]/g, "").slice(0, 20) || "x";

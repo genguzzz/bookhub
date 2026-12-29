@@ -22,6 +22,10 @@ export function Login() {
       (e) => setErr(`未能连接书库：${(e as Error).message}`),
     );
   }, []);
+  const [sso, setSso] = useState(""); // what its button says, when the server has one set up
+  useEffect(() => {
+    fetch("/api/auth/sso").then((r) => (r.ok ? r.json() : null)).then((v) => v?.enabled && setSso(v.name ? `使用 ${v.name} 登录` : "统一登录"), () => {});
+  }, []);
   const next = params.get("next") || "/";
   const register = mode === "register" && !setup;
   const switchTo = (m: Mode) => {
@@ -87,6 +91,11 @@ export function Login() {
         <Button kind="primary" size="lg" style={{ width: "100%" }} disabled={setup === null} onClick={go}>
           {setup ? "创建并登录" : register ? "注册并登录" : "登录"}
         </Button>
+        {sso && setup === false && !register ? (
+          <Button size="lg" style={{ width: "100%", marginTop: 10 }} onClick={() => location.assign("/api/auth/sso/start")}>
+            {sso}
+          </Button>
+        ) : null}
         {setup === false ? (
           <p className="login-switch">
             {register ? "已有账号？" : "有邀请码？"}

@@ -79,6 +79,7 @@ real environment wins). Full list in `server/internal/config/config.go` (single 
 | `BOOKHUB_QB_CATEGORY`, `BOOKHUB_QB_KEEP` | `bookhub`, `false` | qBittorrent category; keep torrent and files after import |
 | `BOOKHUB_QB_STALL_MINUTES`, `BOOKHUB_QB_METADATA_MINUTES` | `30`, `10` | fail a download without progress / a magnet without file list after this long |
 | `AGENTD_URL`, `AGENTD_TOKEN`, `AI_MCP_BASE`, `AI_MODEL`, `AI_EFFORT`, `AI_WEB_SEARCH` | see AI.md | the AI assistant: agentd address and tenant token (secret; empty = assistant off), where agentd reaches our tools, defaults for model / thinking effort / web search |
+| `BOOKHUB_SSO_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_OWNER`, `_USER`, `_NAME` | off | single sign-on through an OpenID Connect provider for one account; passwords keep working (`server/.env.example`) |
 
 Data dir layout:
 

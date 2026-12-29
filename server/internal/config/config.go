@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"bookhub/internal/sso"
 )
 
 type Config struct {
@@ -74,6 +76,10 @@ type Config struct {
 	AIModel     string // AI_MODEL, default claude-sonnet-5
 	AIEffort    string // AI_EFFORT off|low|medium|high, default medium
 	AIWebSearch bool   // AI_WEB_SEARCH (0 = off), default on
+
+	// Single sign-on (optional): one account signs in through an OpenID Connect provider as well.
+	SSO     sso.Config // BOOKHUB_SSO_ISSUER, _CLIENT_ID, _CLIENT_SECRET (secret), _OWNER (subject), _NAME, _FRESH
+	SSOUser string     // BOOKHUB_SSO_USER: the account it signs in to, default the first admin
 }
 
 // Load reads BOOKHUB_ENV_FILE (default ./.env, missing is fine) and then the real environment,
@@ -124,6 +130,9 @@ func Load() (*Config, error) {
 		AIModel:     get("AI_MODEL", ""),
 		AIEffort:    get("AI_EFFORT", ""),
 		AIWebSearch: get("AI_WEB_SEARCH", "1") != "0",
+
+		SSO:     sso.FromEnv(func(k string) string { return get(k, "") }, "BOOKHUB_"),
+		SSOUser: get("BOOKHUB_SSO_USER", ""),
 
 		OpenListURL:       strings.TrimRight(get("OPENLIST_URL", ""), "/"),
 		OpenListPublicURL: strings.TrimRight(get("OPENLIST_PUBLIC_URL", ""), "/"),

@@ -198,6 +198,27 @@ func (s *Service) Login(ctx context.Context, name, password, device string) (*mo
 	return &model.LoginResult{Token: tok, User: *u}, nil
 }
 
+// LoginAs opens a session for an account whose owner another service has vouched for (single sign-on). An empty name
+// is the first admin.
+func (s *Service) LoginAs(ctx context.Context, name, device string) (*model.LoginResult, error) {
+	var disabled bool
+	u, err := scanUser(s.db.QueryRowContext(ctx, `SELECT `+userCols+`, u.disabled FROM user u
+		WHERE u.name = ? OR (? = '' AND u.role = 'admin') ORDER BY u.id LIMIT 1`, name, name), &disabled)
+	if errors.Is(err, sql.ErrNoRows) || err == nil && disabled {
+		return nil, model.Errorf(model.CodeUnauthorized, "统一登录对应的账号不存在或已停用")
+	}
+	if err != nil {
+		return nil, err
+	}
+	tok, _, err := s.CreateToken(ctx, u.ID, device, "session")
+	if err != nil {
+		return nil, err
+	}
+	s.touch(ctx, u.ID)
+	log.Info("login through single sign-on", "user", u.Name, "device", device)
+	return &model.LoginResult{Token: tok, User: *u}, nil
+}
+
 // CreateToken returns the token value (shown once) and its row id.
 func (s *Service) CreateToken(ctx context.Context, userID int64, name, kind string) (string, int64, error) {
 	b := make([]byte, 32)

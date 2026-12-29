@@ -8,6 +8,7 @@ import (
 
 	"bookhub/internal/auth"
 	"bookhub/internal/model"
+	"bookhub/internal/sso"
 )
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
@@ -58,6 +59,28 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	setTokenCookie(w, r, res.Token)
 	writeJSON(w, 200, res)
+}
+
+// sso signs the configured account in through the OpenID Connect provider (docs/API.md "Single sign-on").
+func (s *Server) sso() *sso.Handler {
+	h, err := sso.New(s.Cfg.SSO, sso.Options{
+		SignIn: func(w http.ResponseWriter, r *http.Request) error {
+			res, err := s.Auth.LoginAs(r.Context(), s.Cfg.SSOUser, "网页（统一登录）")
+			if err == nil {
+				setTokenCookie(w, r, res.Token)
+			}
+			return err
+		},
+		AppToken: func(r *http.Request) (any, error) {
+			return s.Auth.LoginAs(r.Context(), s.Cfg.SSOUser, "App（统一登录）")
+		},
+		AppRedirects: []string{"bookhub://sso"},
+		Login:        "/login",
+	})
+	if err != nil {
+		log.Error("single sign-on stays off", "err", err)
+	}
+	return h
 }
 
 func (s *Server) authLogout(w http.ResponseWriter, r *http.Request) {

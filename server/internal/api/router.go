@@ -79,6 +79,9 @@ func (s *Server) Router() http.Handler {
 		r.Get("/auth/state", s.authState)
 		r.Post("/auth/setup", s.authSetup)
 		r.Post("/auth/login", s.authLogin)
+		single := s.sso()
+		r.Handle("/auth/sso", single)
+		r.Handle("/auth/sso/*", single)
 		r.Post("/auth/register", s.authRegister)
 		r.Post("/logs", s.logUpload) // works signed out too: a crash can happen before login
 		// share links: the token is the access (docs/API.md "Shares")

@@ -40,7 +40,7 @@ function CoverCard({ c, note }: { c: AiCard; note: string }) {
       </View>
       <Text numberOfLines={2} style={{ marginTop: 6, fontSize: 13, fontWeight: "600", lineHeight: 17, color: colors.text }}>{c.title}</Text>
       {c.sub ? <Text numberOfLines={1} style={{ fontSize: 12, color: colors.textSoft }}>{c.sub}</Text> : null}
-      {note ? <Text numberOfLines={2} style={{ fontSize: 12, lineHeight: 16, color: colors.primary, marginTop: 1 }}>{note}</Text> : null}
+      {note ? <Text numberOfLines={3} style={{ fontSize: 12, lineHeight: 16, color: colors.textSoft, marginTop: 2 }}>{note}</Text> : null}
     </Press>
   );
 }
@@ -53,7 +53,8 @@ function AvatarCard({ c, note }: { c: AiCard; note: string }) {
         {src ? <Image source={src} style={{ width: 64, height: 64 }} contentFit="cover" transition={150} /> : <Text style={{ fontSize: 24, fontWeight: "600", color: colors.textSoft }}>{c.title.slice(0, 1)}</Text>}
       </View>
       <Text numberOfLines={1} style={{ marginTop: 6, fontSize: 13, fontWeight: "600", color: colors.text }}>{c.title}</Text>
-      {c.sub || note ? <Text numberOfLines={1} style={{ fontSize: 12, color: note ? colors.primary : colors.textSoft }}>{note || c.sub}</Text> : null}
+      {c.sub ? <Text numberOfLines={1} style={{ fontSize: 12, color: colors.textSoft }}>{c.sub}</Text> : null}
+      {note ? <Text numberOfLines={2} style={{ fontSize: 12, lineHeight: 16, color: colors.textSoft, textAlign: "center" }}>{note}</Text> : null}
     </Press>
   );
 }
@@ -64,19 +65,31 @@ function RowCard({ c, note }: { c: AiCard; note: string }) {
       <Ionicons name={c.target.kind === "task" ? "arrow-down-circle-outline" : "document-text-outline"} size={20} color={c.badge?.tone === "warn" ? colors.danger : colors.primary} />
       <View style={{ flex: 1 }}>
         <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: "600", color: colors.text }}>{c.title}</Text>
-        {c.sub || note ? <Text numberOfLines={1} style={{ fontSize: 12, color: colors.textSoft }}>{[c.sub, note].filter(Boolean).join(" · ")}</Text> : null}
+        {c.sub || note ? <Text numberOfLines={2} style={{ fontSize: 12, lineHeight: 17, color: colors.textSoft }}>{[c.sub, note].filter(Boolean).join(" · ")}</Text> : null}
       </View>
+      {c.badge ? <Text style={{ fontSize: 12, fontWeight: "600", color: c.badge.tone === "success" ? colors.success : c.badge.tone === "warn" ? colors.danger : colors.primary }}>{c.badge.text}</Text> : null}
       <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
     </Press>
   );
 }
 
-export function AiCards({ refs, cards, open: streaming }: { refs: { ref: string; note: string }[]; cards?: CardMap; open: boolean }) {
+/** A card still coming: the cover and its two text lines, so nothing jumps when it arrives. */
+function CoverBone() {
+  return (
+    <View style={{ width: W, gap: 6 }}>
+      <Bone width={W} height={W * 1.5} />
+      <Bone width={W * 0.8} height={12} />
+      <Bone width={W * 0.5} height={10} />
+    </View>
+  );
+}
+
+export function AiCards({ refs, cards, open: streaming, live }: { refs: { ref: string; note: string }[]; cards?: CardMap; open: boolean; live: boolean }) {
   // runs of one shape; a card still coming (undefined) is a cover-shaped skeleton
   const runs: { shape: AiCard["shape"] | "wait"; items: { c?: AiCard; ref: string; note: string }[] }[] = [];
   for (const r of refs) {
     const c = cards?.[r.ref];
-    if (c === null) continue;
+    if (c === null || (!c && !live)) continue; // not drawable, or the answer ended without it
     const shape = c ? c.shape : "wait";
     const lastRun = runs[runs.length - 1];
     const sameRow = lastRun && (lastRun.shape === shape || (lastRun.shape === "wait" && shape === "cover") || (lastRun.shape === "cover" && shape === "wait"));
@@ -85,7 +98,7 @@ export function AiCards({ refs, cards, open: streaming }: { refs: { ref: string;
       if (lastRun.shape === "wait" && c) lastRun.shape = c.shape;
     } else runs.push({ shape, items: [{ c: c ?? undefined, ref: r.ref, note: r.note }] });
   }
-  if (!runs.length) return streaming ? <Bone width={W} height={W * 1.5} style={{ marginVertical: 8 }} /> : null;
+  if (!runs.length) return streaming ? <View style={{ marginVertical: 8 }}><CoverBone /></View> : null;
   return (
     <View style={{ marginVertical: 8, gap: 10 }}>
       {runs.map((run, i) =>
@@ -94,10 +107,10 @@ export function AiCards({ refs, cards, open: streaming }: { refs: { ref: string;
             {run.items.map((x) => (x.c ? <RowCard key={x.ref} c={x.c} note={x.note} /> : null))}
           </View>
         ) : (
-          <ScrollView key={i} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: 8 }}>
+          <ScrollView key={i} horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 12, paddingHorizontal: 16 }}>
             {run.items.map((x) =>
               !x.c ? (
-                <Bone key={x.ref} width={W} height={W * 1.5} />
+                <CoverBone key={x.ref} />
               ) : x.c.shape === "avatar" ? (
                 <AvatarCard key={x.ref} c={x.c} note={x.note} />
               ) : (

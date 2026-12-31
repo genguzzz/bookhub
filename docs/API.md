@@ -639,7 +639,7 @@ Chats and memory belong to the calling user. The model runs in agentd; without `
 
 ```ts
 AiAsk = { chatId?: number /* absent = new chat */, message: string, retry?: boolean /* re-ask the last question */,
-  model?: string, effort?: "off" | "low" | "medium" | "high", webSearch?: boolean,
+  model?: string, effort?: "low" | "medium" | "high" /* "off" from older clients = low */, webSearch?: boolean, voice?: boolean /* from speech recognition */,
   screen?: string /* the page it was opened from: "书《三体》(book 12)" */ }
 AiCard = { shape: "cover" | "avatar" | "row", title, sub?, image? /* "/api/…" or https */,
   target: { kind: "book" | "series" | "person" | "task", id } | { kind: "item", sourceId, itemId },

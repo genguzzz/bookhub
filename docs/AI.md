@@ -15,8 +15,8 @@ has their own chats and memory. HTTP contract: [API.md](API.md) §13.
   which the Go client v0.1.0 cannot parse (remove when the client is fixed).
 - **Config** (`config.go`, the single list): `AGENTD_URL` (default `http://127.0.0.1:8795`), `AGENTD_TOKEN` (this
   app's tenant token; empty = assistant off, the clients show why), `AI_MCP_BASE` (the URL agentd's CLI uses to reach
-  our tools, default `http://<BOOKHUB_LISTEN>/internal/mcp/`), `AI_MODEL` (default `claude-sonnet-5`; the menu also
-  offers `claude-opus-5-5`), `AI_EFFORT` (`off` / `low` / `medium` / `high`, default `medium`), `AI_WEB_SEARCH`
+  our tools, default `http://<BOOKHUB_LISTEN>/internal/mcp/`), `AI_MODEL` (default `sonnet`: agentd runs the newest version of the line, checked daily; the menu also
+  offers `opus`), `AI_EFFORT` (`low` / `medium` / `high`, default `medium`), `AI_WEB_SEARCH`
   (`0` = off). The chat's model menu (`GET /api/ai/options`) picks model, effort and web search per question.
   `GET /api/ai/status` shows what agentd reports ("订阅 …abcd"), never the credential.
 - **Tools over MCP** (`tools.go`): each turn registers its tools with the per-turn MCP endpoint
@@ -74,8 +74,10 @@ model, latency, usage, cost), `ai_memory`. Deleting a user deletes their chats a
 
 - Web (`web/src/ai/`): the assistant button in the top bar opens a side panel that stays open across pages.
 - App (`app/src/lib/ai.ts`, `app/src/components/ai/`, `app/src/app/ai.tsx`): a floating orb above the tab bar opens the
-  assistant sheet (tap only: the app's native build has no speech recognition). Streaming over `expo/fetch`, re-attach
-  on foreground.
+  assistant sheet; holding it talks (up = cancel, left = new chat), and the composer has a tap-to-talk mic. Speech is
+  recognised by iOS (`expo-speech-recognition`, runtime 5; `has("speech")` hides voice on older builds) and sent with
+  `voice: true`. A step's boxes scroll inside the chat and open full screen; a ruler of the questions jumps along a long
+  chat. Interactions follow mediahub's assistant. Streaming over `expo/fetch`, re-attach on foreground.
 - Both: streaming Markdown, collapsible thinking, tool steps, cards, model / effort / web-search menu, history, memory
   pane, stop / retry; the page it was opened from goes along as `screen`.
 

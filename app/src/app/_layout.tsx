@@ -99,7 +99,9 @@ export default function RootLayout() {
             <Stack.Screen name="libraries" />
             <Stack.Screen name="account" />
             <Stack.Screen name="storage" />
-            <Stack.Screen name="ai" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
+            <Stack.Screen name="ai" options={Platform.OS === "ios"
+              ? { presentation: "formSheet", sheetAllowedDetents: [0.6, 1], sheetInitialDetentIndex: "last", sheetGrabberVisible: true, sheetCornerRadius: 22, sheetExpandsWhenScrolledToEdge: false }
+              : { presentation: "modal", animation: "slide_from_bottom" }} />
           </Stack>
         ) : (
           <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center" }}>

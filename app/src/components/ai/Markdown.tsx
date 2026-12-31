@@ -1,10 +1,11 @@
-// Markdown for assistant answers → RN elements, with a small parser of its own (no package: the app updates by
-// OTA): headings, paragraphs, lists, quotes, rules, code blocks, simple tables, bold / italic / inline code /
-// links. Links to in-app paths ([The Three-Body Problem](/books/12), /series/<id>, /persons/<id>, /discover/<source>/<item>, /tasks —
+// Markdown for assistant answers: markdown-it (pure JS, the parser mediahub uses) → RN elements: headings, paragraphs,
+// nested lists, quotes, rules, code blocks, tables (sideways scroll), inline styles. Links to in-app paths ([The Three-Body Problem](/books/12), /series/<id>, /persons/<id>, /discover/<source>/<item>, /tasks —
 // the web's paths, shared/api-client.ts aiTargetPath) open the app's screen; other links open in the browser.
 import { memo, useMemo, type ReactNode } from "react";
-import { Linking, Platform, ScrollView, Text, View, type TextStyle } from "react-native";
+import { Platform, ScrollView, Text, View, type TextStyle } from "react-native";
 import { router, type Href } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
+import MarkdownIt from "markdown-it";
 import { aiCardRefs } from "@shared/api-client";
 import { colors } from "@/lib/theme";
 
@@ -57,7 +58,7 @@ export function goFromAi(r: Href) {
 export function openLink(href: string) {
   const r = appRoute(href);
   if (r) goFromAi(r);
-  else if (/^https?:\/\//.test(href)) void Linking.openURL(href);
+  else if (/^https?:\/\//.test(href)) void WebBrowser.openBrowserAsync(href); // in-app browser: the chat stays where it is
 }
 
 // ---------- styles ----------
@@ -69,177 +70,178 @@ const S = {
   get h4() { return { fontSize: 16, lineHeight: 23, fontWeight: "700", color: colors.text, marginTop: 10, marginBottom: 2 } as TextStyle; },
   get code() { return { fontFamily: mono, fontSize: 14, backgroundColor: colors.cardMuted, color: colors.text } as TextStyle; },
   get link() { return { color: colors.primary, textDecorationLine: "underline" } as TextStyle; },
+  get cell() { return { fontSize: 13, lineHeight: 18, color: colors.text } as TextStyle; },
   get chip() { return { color: colors.primary, fontWeight: "600" } as TextStyle; },
 };
 
-// ---------- inline ----------
+// ---------- parsing (markdown-it tokens → a tree) ----------
 
-const INLINE = /(\*\*([^*]+?)\*\*|__([^_]+?)__|`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)|(?<![\w*])\*([^*\s][^*]*?)\*(?!\w)|https?:\/\/[^\s<>()（）]+[^\s<>()（）.,;:!?，。；：！？、])/;
+const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
+type Token = ReturnType<typeof md.parse>[number];
 
-function inline(src: string, key: string): ReactNode[] {
-  const out: ReactNode[] = [];
-  let rest = src;
-  let i = 0;
-  while (rest) {
-    const m = INLINE.exec(rest);
-    if (!m) {
-      out.push(rest);
-      break;
-    }
-    if (m.index > 0) out.push(rest.slice(0, m.index));
-    const k = `${key}.${i++}`;
-    if (m[2] != null || m[3] != null) out.push(<Text key={k} style={{ fontWeight: "700" }}>{inline(m[2] ?? m[3], k)}</Text>);
-    else if (m[4] != null) out.push(<Text key={k} style={S.code}>{` ${m[4]} `}</Text>);
-    else if (m[5] != null) {
-      const href = m[6];
-      out.push(appRoute(href)
-        ? <Text key={k} style={S.chip} onPress={() => openLink(href)}>{inline(m[5], k)} ›</Text>
-        : <Text key={k} style={S.link} onPress={() => openLink(href)}>{inline(m[5], k)}</Text>);
-    } else if (m[7] != null) out.push(<Text key={k} style={{ fontStyle: "italic" }}>{inline(m[7], k)}</Text>);
-    else out.push(<Text key={k} style={S.link} onPress={() => openLink(m[0])}>{m[0]}</Text>);
-    rest = rest.slice(m.index + m[0].length);
-  }
-  return out;
+interface Node {
+  type: string;
+  tag: string;
+  attrs: Record<string, string>;
+  content: string;
+  info: string;
+  children: Node[];
 }
 
-// ---------- blocks ----------
-
-type Block =
-  | { k: "p"; text: string }
-  | { k: "h"; level: number; text: string }
-  | { k: "list"; ordered: boolean; start: number; items: string[] }
-  | { k: "quote"; text: string }
-  | { k: "code"; text: string }
-  | { k: "hr" }
-  | { k: "table"; rows: string[][] };
-
-const LIST = /^\s*([-*+]|\d+[.)])\s+(.*)$/;
-
-function parse(src: string): Block[] {
-  const lines = src.replace(/\r/g, "").split("\n");
-  const out: Block[] = [];
-  let para: string[] = [];
-  const flush = () => {
-    if (para.join("").trim()) out.push({ k: "p", text: para.join("\n").trim() });
-    para = [];
-  };
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i];
-    const t = l.trim();
-    if (t.startsWith("```")) {
-      flush();
-      const body: string[] = [];
-      i++;
-      while (i < lines.length && !lines[i].trim().startsWith("```")) body.push(lines[i++]);
-      out.push({ k: "code", text: body.join("\n") });
+function tree(tokens: Token[]): Node[] {
+  const root: Node = { type: "root", tag: "", attrs: {}, content: "", info: "", children: [] };
+  const stack = [root];
+  for (const t of tokens) {
+    const top = stack[stack.length - 1];
+    if (t.nesting === -1) {
+      if (stack.length > 1) stack.pop();
       continue;
     }
-    if (!t) {
-      flush();
-      continue;
+    const node: Node = {
+      type: t.nesting === 1 ? t.type.replace(/_open$/, "") : t.type,
+      tag: t.tag,
+      attrs: Object.fromEntries(t.attrs ?? []),
+      content: t.content,
+      info: t.info,
+      children: t.type === "inline" && t.children ? tree(t.children) : [],
+    };
+    top.children.push(node);
+    if (t.nesting === 1) stack.push(node);
+  }
+  return root.children;
+}
+
+/** Puts the typing caret after the last inline content. */
+function addCaret(nodes: Node[]): boolean {
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const n = nodes[i];
+    if (n.type === "inline") {
+      n.children.push({ type: "caret", tag: "", attrs: {}, content: "", info: "", children: [] });
+      return true;
     }
-    let m: RegExpMatchArray | null;
-    if ((m = t.match(/^(#{1,6})\s+(.*)$/))) {
-      flush();
-      out.push({ k: "h", level: m[1].length, text: m[2] });
-    } else if (/^(-{3,}|\*{3,}|_{3,})$/.test(t)) {
-      flush();
-      out.push({ k: "hr" });
-    } else if (t.startsWith(">")) {
-      flush();
-      const q: string[] = [];
-      while (i < lines.length && lines[i].trim().startsWith(">")) q.push(lines[i++].trim().replace(/^>\s?/, ""));
-      i--;
-      out.push({ k: "quote", text: q.join("\n") });
-    } else if (t.startsWith("|") && i + 1 < lines.length && /^\|?\s*:?-{2,}/.test(lines[i + 1].trim())) {
-      flush();
-      const rows: string[][] = [];
-      const cells = (s: string) => s.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
-      rows.push(cells(t));
-      i += 2;
-      while (i < lines.length && lines[i].trim().startsWith("|")) rows.push(cells(lines[i++]));
-      i--;
-      out.push({ k: "table", rows });
-    } else if ((m = l.match(LIST))) {
-      flush();
-      const ordered = /\d/.test(m[1]);
-      const items: string[] = [];
-      const start = ordered ? parseInt(m[1], 10) : 1;
-      while (i < lines.length) {
-        const x = lines[i].match(LIST);
-        if (x && /\d/.test(x[1]) === ordered) items.push(x[2]);
-        else if (lines[i].trim() && /^\s{2,}/.test(lines[i]) && items.length) items[items.length - 1] += "\n" + lines[i].trim();
-        else break;
-        i++;
+    if (n.children.length && addCaret(n.children)) return true;
+  }
+  return false;
+}
+
+// ---------- rendering ----------
+
+function inline(nodes: Node[], key = "i"): ReactNode[] {
+  return nodes.map((n, i) => {
+    const k = `${key}.${i}`;
+    switch (n.type) {
+      case "text":
+      case "html_inline":
+        return n.content;
+      case "softbreak":
+      case "hardbreak":
+        return "\n";
+      case "code_inline":
+        return <Text key={k} style={S.code}>{` ${n.content} `}</Text>;
+      case "strong":
+        return <Text key={k} style={{ fontWeight: "700" }}>{inline(n.children, k)}</Text>;
+      case "em":
+        return <Text key={k} style={{ fontStyle: "italic" }}>{inline(n.children, k)}</Text>;
+      case "s":
+        return <Text key={k} style={{ textDecorationLine: "line-through" }}>{inline(n.children, k)}</Text>;
+      case "link": {
+        const href = n.attrs.href ?? "";
+        if (appRoute(href))
+          return (
+            <Text key={k} style={S.chip} onPress={() => openLink(href)} suppressHighlighting={false}>
+              {" "}{inline(n.children, k)} ›{" "}
+            </Text>
+          );
+        return <Text key={k} style={S.link} onPress={() => openLink(href)}>{inline(n.children, k)}</Text>;
       }
-      i--;
-      out.push({ k: "list", ordered, start, items });
-    } else para.push(l);
-  }
-  flush();
-  return out;
+      case "image":
+        return n.content || n.attrs.alt || "";
+      case "caret":
+        return <Text key={k} style={{ color: colors.primary }}>▍</Text>;
+      default:
+        return n.children.length ? <Text key={k}>{inline(n.children, k)}</Text> : n.content;
+    }
+  });
 }
 
-function render(blocks: Block[], caret: boolean): ReactNode[] {
-  const tail = caret ? <Text key="caret" style={{ color: colors.primary }}>▍</Text> : null;
-  return blocks.map((b, i) => {
-    const k = `b${i}`;
-    const end = i === blocks.length - 1 ? tail : null;
-    switch (b.k) {
-      case "p":
-        return <Text key={k} selectable style={S.p}>{inline(b.text, k)}{end}</Text>;
-      case "h":
-        return <Text key={k} style={b.level <= 3 ? S.h1 : S.h4}>{inline(b.text, k)}{end}</Text>;
-      case "list":
+const inlineOf = (n: Node) => (n.children[0]?.type === "inline" ? n.children[0].children : n.children);
+
+function Table({ node }: { node: Node }) {
+  const rows: { cells: Node[]; head: boolean }[] = [];
+  for (const sec of node.children) for (const tr of sec.children) rows.push({ cells: tr.children, head: sec.type === "thead" });
+  const cols = Math.max(0, ...rows.map((r) => r.cells.length));
+  // column by column so every column takes its widest cell; cells never wrap
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 8 }}>
+      <View style={{ flexDirection: "row", borderLeftWidth: 1, borderTopWidth: 1, borderColor: colors.border }}>
+        {Array.from({ length: cols }, (_, c) => (
+          <View key={c}>
+            {rows.map((r, ri) => {
+              const cell = r.cells[c];
+              const align = cell?.attrs.style?.includes("right") ? "right" : cell?.attrs.style?.includes("center") ? "center" : "left";
+              return (
+                <View key={ri} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRightWidth: 1, borderBottomWidth: 1, borderColor: colors.border, backgroundColor: r.head ? colors.card : undefined }}>
+                  <Text numberOfLines={1} style={[S.cell, { textAlign: align }, r.head && { fontWeight: "600" }]}>{cell ? inline(inlineOf(cell), `t${ri}.${c}`) : " "}</Text>
+                </View>
+              );
+            })}
+          </View>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
+
+function blocks(nodes: Node[], tight = false, key = "b"): ReactNode[] {
+  return nodes.map((n, i) => {
+    const k = `${key}.${i}`;
+    switch (n.type) {
+      case "paragraph":
+        return <Text key={k} selectable style={[S.p, tight && { marginVertical: 1 }]}>{inline(inlineOf(n), k)}</Text>;
+      case "inline":
+        return <Text key={k} style={S.p}>{inline(n.children, k)}</Text>;
+      case "heading":
+        return <Text key={k} style={["h1", "h2", "h3"].includes(n.tag) ? S.h1 : S.h4}>{inline(inlineOf(n), k)}</Text>;
+      case "bullet_list":
+      case "ordered_list": {
+        const start = Number(n.attrs.start ?? 1);
         return (
-          <View key={k} style={{ marginVertical: 3 }}>
-            {b.items.map((it, j) => (
+          <View key={k} style={{ marginVertical: 4 }}>
+            {n.children.map((li, j) => (
               <View key={j} style={{ flexDirection: "row", marginVertical: 2 }}>
-                <Text style={[S.p, { marginVertical: 0, width: b.ordered ? 24 : 16, color: colors.textSoft }]}>{b.ordered ? `${b.start + j}.` : "•"}</Text>
-                <Text selectable style={[S.p, { flex: 1, marginVertical: 0 }]}>{inline(it, `${k}.${j}`)}{j === b.items.length - 1 ? end : null}</Text>
+                <Text style={[S.p, { marginVertical: 1, width: n.type === "ordered_list" ? 22 : 16, color: colors.textSoft }]}>{n.type === "ordered_list" ? `${start + j}.` : "•"}</Text>
+                <View style={{ flex: 1 }}>{blocks(li.children, true, `${k}.${j}`)}</View>
               </View>
             ))}
           </View>
         );
-      case "quote":
-        return (
-          <View key={k} style={{ marginVertical: 6, paddingLeft: 10, borderLeftWidth: 3, borderColor: colors.border }}>
-            <Text selectable style={[S.p, { color: colors.textSoft }]}>{inline(b.text, k)}{end}</Text>
-          </View>
-        );
-      case "code":
+      }
+      case "blockquote":
+        return <View key={k} style={{ marginVertical: 6, paddingLeft: 10, borderLeftWidth: 3, borderColor: colors.border, opacity: 0.85 }}>{blocks(n.children, tight, k)}</View>;
+      case "fence":
+      case "code_block":
         return (
           <ScrollView key={k} horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 6, borderRadius: 8, backgroundColor: colors.card }} contentContainerStyle={{ padding: 10 }}>
-            <Text selectable style={{ fontFamily: mono, fontSize: 13, lineHeight: 18, color: colors.textSoft }}>{b.text}</Text>
+            <Text selectable style={{ fontFamily: mono, fontSize: 13, lineHeight: 18, color: colors.textSoft }}>{n.content.replace(/\n$/, "")}</Text>
           </ScrollView>
         );
       case "hr":
         return <View key={k} style={{ height: 1, backgroundColor: colors.border, marginVertical: 12 }} />;
-      case "table": {
-        const cols = Math.max(...b.rows.map((r) => r.length));
-        return (
-          <ScrollView key={k} horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 8 }}>
-            <View style={{ flexDirection: "row", borderLeftWidth: 1, borderTopWidth: 1, borderColor: colors.border }}>
-              {Array.from({ length: cols }, (_, c) => (
-                <View key={c}>
-                  {b.rows.map((r, ri) => (
-                    <View key={ri} style={{ paddingHorizontal: 8, paddingVertical: 5, borderRightWidth: 1, borderBottomWidth: 1, borderColor: colors.border, backgroundColor: ri === 0 ? colors.card : undefined }}>
-                      <Text numberOfLines={1} style={{ fontSize: 13, color: colors.text, fontWeight: ri === 0 ? "600" : "400" }}>{inline(r[c] ?? " ", `${k}.${ri}.${c}`)}</Text>
-                    </View>
-                  ))}
-                </View>
-              ))}
-            </View>
-          </ScrollView>
-        );
-      }
+      case "table":
+        return <Table key={k} node={n} />;
+      default:
+        return n.children.length ? <View key={k}>{blocks(n.children, tight, k)}</View> : null;
     }
   });
 }
 
 export const Markdown = memo(function Markdown({ text, caret }: { text: string; caret?: boolean }) {
-  const blocks = useMemo(() => parse(text), [text]);
-  return <View>{render(blocks, !!caret)}</View>;
+  const nodes = useMemo(() => {
+    const t = tree(md.parse(text, {}));
+    if (caret) addCaret(t);
+    return t;
+  }, [text, caret]);
+  return <View>{blocks(nodes)}</View>;
 });
 
 // ---------- ```cards blocks inside an answer ----------

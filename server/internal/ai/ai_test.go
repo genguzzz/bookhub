@@ -238,13 +238,16 @@ func TestTurnWithToolCall(t *testing.T) {
 	}
 
 	// second turn resumes the session; a closed turn's MCP token is gone
-	run2, err := s.Start(ctx, p, Ask{ChatID: run.ChatID, Message: "再推荐一本", Effort: "off", WebSearch: new(bool)})
+	run2, err := s.Start(ctx, p, Ask{ChatID: run.ChatID, Message: "再推荐一本", Model: "claude-sonnet-5", Effort: "off", WebSearch: new(bool), Voice: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	waitDone(t, run2)
 	req2 := f.requests[1]
-	if req2["resume"] != "sess-1" || req2["thinking"].(map[string]any)["type"] != "disabled" || len(req2["tools"].([]any)) != 0 {
+	if !strings.HasSuffix(req2["prompt"].(string), "[语音输入，可能有同音/近音错字] 再推荐一本") {
+		t.Errorf("voice prompt %v", req2["prompt"])
+	}
+	if req2["resume"] != "sess-1" || req2["model"] != DefaultModel || req2["thinking"].(map[string]any)["type"] != "adaptive" || req2["effort"] != "low" || len(req2["tools"].([]any)) != 0 {
 		t.Errorf("second request %v", req2)
 	}
 	// list_chats sees both questions; another user sees nothing

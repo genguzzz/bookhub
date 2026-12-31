@@ -46,6 +46,8 @@ export const ai = {
   effort: null as string | null,
   webSearch: null as boolean | null,
   notes: [] as AiMemory[],
+  /** spoken while another answer was running: waits in the composer */
+  draft: "",
   /** the memory the assistant saved last in this answer ("Remembered: ...") */
   saved: "",
 };
@@ -307,7 +309,8 @@ function stopStream() {
   ai.running = false;
 }
 
-export async function send(text: string, retrying = false) {
+/** voice: the text came from speech recognition (the server tells the model it may hold misheard words). */
+export async function send(text: string, retrying = false, voice = false) {
   text = text.trim();
   if ((!text && !retrying) || ai.running) return;
   if (retrying) {
@@ -322,7 +325,7 @@ export async function send(text: string, retrying = false) {
   ai.saved = "";
   syncSeq++;
   const body = JSON.stringify({
-    ...(ai.chatId ? { chatId: ai.chatId } : {}), message: text, retry: retrying || undefined, screen: ai.screen || undefined,
+    ...(ai.chatId ? { chatId: ai.chatId } : {}), message: text, retry: retrying || undefined, voice: voice || undefined, screen: ai.screen || undefined,
     model: ai.model ?? undefined, effort: ai.effort ?? undefined, webSearch: ai.webSearch ?? undefined,
   });
   const f = await streamFetch();
@@ -402,6 +405,7 @@ async function sync(id: number): Promise<End> {
 
 /** Show a chat (history, app start); a dropped stream turns into reconnecting. */
 export async function openChat(id: number) {
+  if (id !== ai.chatId) ai.saved = "";
   ai.reconnecting = false;
   if ((await sync(id)) === "dropped") await reconnect(id);
 }
@@ -461,6 +465,18 @@ export function newChat() {
   emit();
 }
 
+/** A question spoken into the floating orb, while the sheet opens. The sheet loads the chat left on screen last time:
+ *  wait for it, so the question continues that chat; while an answer is running it waits in the composer instead. */
+export async function sendSpoken(text: string) {
+  for (let i = 0; i < 60 && !ai.chatId && saved(CHAT_KEY); i++) await new Promise((r) => setTimeout(r, 100));
+  if (ai.running) {
+    ai.draft = text;
+    emit();
+    return;
+  }
+  await send(text, false, true);
+}
+
 /** The sheet came into view / left. */
 export function setOpen(open: boolean) {
   ai.open = open;
@@ -490,8 +506,9 @@ export async function initAi() {
     const [c, p, m, e, w] = await Promise.all([kv.get(CHAT_KEY), kv.get(PENDING_KEY), kv.get(MODEL_KEY), kv.get(EFFORT_KEY), kv.get(WEB_KEY)]);
     savedVals[CHAT_KEY] = c ?? "";
     savedVals[PENDING_KEY] = p ?? "";
-    if (m) ai.model = m;
-    if (e) ai.effort = e;
+    // picks saved before models were named by line and "off" left the menu
+    if (m) ai.model = /^claude-(sonnet|opus)-/.exec(m)?.[1] ?? m;
+    if (e) ai.effort = e === "off" ? "low" : e;
     if (w === "1" || w === "0") ai.webSearch = w === "1";
   } catch (e) {
     log.warn("load failed", e);

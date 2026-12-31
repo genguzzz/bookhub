@@ -15,7 +15,8 @@ const server = (process.env.APP_SERVER || "https://books.example.com").replace(/
 //    brightness, keep-awake, speech (TTS module only: the audio background mode is declared when read-aloud ships,
 //    with a runtime bump, since App Review rejects it without audio playback), haptics, image, secure-store, file-system, document picker,
 //    sharing, sqlite, notifications, blur/glass/gradient, symbols, screen orientation, network, crypto.
-export const RUNTIME_VERSION = "4";
+// 5: speech recognition (talking to the assistant).
+export const RUNTIME_VERSION = "5";
 
 const config: ExpoConfig = {
   name: "书库",
@@ -53,6 +54,7 @@ const config: ExpoConfig = {
     "expo-screen-orientation",
     "expo-sqlite",
     "expo-document-picker",
+    ["expo-speech-recognition", { speechRecognitionPermission: "书库用语音识别把你对助手说的话转成文字。", microphonePermission: "书库需要麦克风来听你对助手说的话。" }],
     // View Transitions (page-curl / slide page turns in the reader WebView) need iOS 18.
     ["expo-build-properties", { ios: { deploymentTarget: "18.0" } }],
   ],

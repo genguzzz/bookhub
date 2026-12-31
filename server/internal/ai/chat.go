@@ -211,6 +211,7 @@ type Ask struct {
 	Effort    string `json:"effort"`
 	WebSearch *bool  `json:"webSearch"`
 	Screen    string `json:"screen"`
+	Voice     bool   `json:"voice"` // the message came from speech recognition
 }
 
 // Start begins a turn and returns its run at once; the answer streams to Serve.
@@ -218,8 +219,9 @@ func (s *Service) Start(ctx context.Context, p *auth.Principal, a Ask) (*Run, er
 	if s.cfg.AgentdToken == "" {
 		return nil, model.Errorf(model.CodeUnavailable, "服务端没有配置 AGENTD_TOKEN：AI 由 agentd 统一提供").WithAction(model.ActionSettings, "打开设置")
 	}
+	a.Effort = normEffort(a.Effort)
 	if a.Effort != "" && !validEffort(a.Effort) {
-		return nil, model.Errorf(model.CodeBadRequest, "effort 只能是 off / low / medium / high")
+		return nil, model.Errorf(model.CodeBadRequest, "effort 只能是 low / medium / high")
 	}
 	if len([]rune(a.Message)) > 4000 || len(a.Screen) > 300 || len(a.Model) > 80 {
 		return nil, model.Errorf(model.CodeBadRequest, "问题太长")
@@ -282,6 +284,9 @@ func (s *Service) Start(ctx context.Context, p *auth.Principal, a Ask) (*Run, er
 		cancel()
 	}
 	run.emit(map[string]any{"type": "chat", "chatId": chatID})
+	if a.Voice { // for the model only: the chat shows what was said
+		question = "[语音输入，可能有同音/近音错字] " + question
+	}
 	go func() {
 		defer func() {
 			if v := recover(); v != nil {
@@ -312,6 +317,7 @@ type sdkMessage struct {
 	Type      string  `json:"type"`
 	Subtype   string  `json:"subtype"`
 	SessionID string  `json:"session_id"`
+	Model     string  `json:"model"` // init: the version agentd picked
 	Parent    *string `json:"parent_tool_use_id"`
 	Event     *struct {
 		Type         string    `json:"type"`
@@ -411,8 +417,8 @@ func (s *Service) turn(ctx context.Context, p *auth.Principal, c *chatRow, quest
 	var steps []*Step
 	var text strings.Builder
 	model, effort, web := s.defaults()
-	if a.Model != "" {
-		model = a.Model
+	if m := offered(a.Model); m != "" {
+		model = m
 	}
 	if a.Effort != "" {
 		effort = a.Effort
@@ -525,12 +531,8 @@ func (s *Service) turn(ctx context.Context, p *auth.Principal, c *chatRow, quest
 		MCPServers:   map[string]agentd.MCPServer{"bookhub": {Type: "http", URL: s.cfg.AIMCPBase + token}},
 		MaxTurns:     30, IncludePartialMessages: true, Resume: c.sessionID,
 	}
-	if effort == "off" {
-		req.Thinking = map[string]any{"type": "disabled"}
-	} else {
-		req.Thinking = map[string]any{"type": "adaptive", "display": "summarized"}
-		req.Effort = effort
-	}
+	req.Thinking = map[string]any{"type": "adaptive", "display": "summarized"}
+	req.Effort = effort
 	stream, err := s.agent.Query(ctx, req)
 	if err != nil {
 		var ae *agentd.Error
@@ -556,6 +558,9 @@ func (s *Service) turn(ctx context.Context, p *auth.Principal, c *chatRow, quest
 		var sm sdkMessage
 		if json.Unmarshal(m.Raw, &sm) != nil {
 			continue
+		}
+		if sm.Type == "system" && sm.Model != "" {
+			model = sm.Model
 		}
 		if sm.SessionID != "" && sm.SessionID != c.sessionID {
 			c.sessionID = sm.SessionID

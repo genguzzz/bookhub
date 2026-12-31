@@ -73,7 +73,7 @@ type Config struct {
 	AgentdURL   string // AGENTD_URL, default http://127.0.0.1:8795
 	AgentdToken string // AGENTD_TOKEN: this app's tenant token (secret); empty = assistant off
 	AIMCPBase   string // AI_MCP_BASE: URL agentd's CLI uses for our per-turn tools, default http://<BOOKHUB_LISTEN>/internal/mcp/
-	AIModel     string // AI_MODEL, default claude-sonnet-5
+	AIModel     string // AI_MODEL, default sonnet (a line; agentd runs its newest version)
 	AIEffort    string // AI_EFFORT off|low|medium|high, default medium
 	AIWebSearch bool   // AI_WEB_SEARCH (0 = off), default on
 

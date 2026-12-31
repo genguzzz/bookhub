@@ -879,6 +879,7 @@ export interface AiAsk {
   model?: string;
   effort?: AiEffort;
   webSearch?: boolean;
+  voice?: boolean; // the message came from speech recognition: the model is told it may hold misheard words
   screen?: string; // the page the assistant was opened from, e.g. the book page of The Three-Body Problem (book 12)
 }
 export type AiMemoryKind = "profile" | "fact" | "reading" | "event" | "plan";

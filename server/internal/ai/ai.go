@@ -4,10 +4,15 @@
 package ai
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"net/http"
+	"slices"
+	"strings"
 	"sync"
+	"time"
 
 	agentd "github.com/genguzzz/agentd/clients/go"
 	"github.com/genguzzz/agentd/clients/go/mcp"
@@ -29,7 +34,7 @@ type Service struct {
 	mem   memStore
 	chats chatStore
 
-	mu   sync.Mutex
+	mu      sync.Mutex
 	runs    map[int64]*Run // by chat id
 	pending int            // turns being set up (count against maxRuns)
 }
@@ -53,19 +58,70 @@ type Choice struct {
 	Hint  string `json:"hint"`
 }
 
-const DefaultModel = "claude-sonnet-5"
+// Models are named by line: agentd runs the newest version of it (its GET /v1/models), so nothing here changes with a
+// release.
+const DefaultModel = "sonnet"
 
 var Models = []Choice{
-	{"claude-sonnet-5", "Sonnet", "快，日常够用"},
-	{"claude-opus-5-5", "Opus", "最强，慢一些、更费 token"},
+	{"sonnet", "Sonnet", "快，日常够用"},
+	{"opus", "Opus", "最强，慢一些、更费 token"},
 }
 
-// Efforts: adaptive thinking's effort; "off" = no thinking.
+// Efforts: adaptive thinking's effort. The current models always think, so there is no "off" in the menu.
 var Efforts = []Choice{
-	{"off", "关", "不思考，最快最省，适合简单问答"},
-	{"low", "低", "想得少，省 token"},
+	{"low", "低", "想得少，最快最省，适合简单问答"},
 	{"medium", "中", "平衡，大多数找书和推荐"},
 	{"high", "高", "想得最久，复杂的推荐和整理"},
+}
+
+// normEffort maps "off", still sent by clients that saved it, to the lowest level.
+func normEffort(e string) string {
+	if e == "off" {
+		return "low"
+	}
+	return e
+}
+
+// offered maps a client's pick to the menu: a line, or a full model id saved from an older menu ("claude-opus-5-5"
+// → "opus"); "" when it is neither.
+func offered(m string) string {
+	for _, x := range Models {
+		if m == x.Value || strings.HasPrefix(m, "claude-"+x.Value+"-") {
+			return x.Value
+		}
+	}
+	return ""
+}
+
+// menu is the model list with the versions agentd runs now ("Sonnet 5.6"); plain names when it can't say.
+func (s *Service) menu(ctx context.Context) []Choice {
+	out := slices.Clone(Models)
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(cmp.Or(s.agent.URL, "http://127.0.0.1:8795"), "/")+"/v1/models", nil)
+	if err != nil {
+		return out
+	}
+	req.Header.Set("Authorization", "Bearer "+s.agent.Token)
+	res, err := agentdHTTP().Do(req)
+	if err != nil {
+		return out
+	}
+	defer res.Body.Close()
+	var v struct {
+		Models []struct{ Line, Name string }
+	}
+	if res.StatusCode != http.StatusOK || json.NewDecoder(res.Body).Decode(&v) != nil {
+		return out
+	}
+	for i := range out {
+		for _, m := range v.Models {
+			if m.Line == out[i].Value && m.Name != "" {
+				out[i].Label = m.Name
+			}
+		}
+	}
+	return out
 }
 
 func validEffort(e string) bool {
@@ -78,7 +134,7 @@ func validEffort(e string) bool {
 }
 
 func (s *Service) defaults() (model, effort string, web bool) {
-	model, effort = s.cfg.AIModel, s.cfg.AIEffort
+	model, effort = s.cfg.AIModel, normEffort(s.cfg.AIEffort)
 	if model == "" {
 		model = DefaultModel
 	}
@@ -102,10 +158,10 @@ type Options struct {
 	} `json:"defaults"`
 }
 
-func (s *Service) Options() Options {
+func (s *Service) Options(ctx context.Context) Options {
 	model, effort, web := s.defaults()
 	var o Options
-	o.Models = Models
+	o.Models = s.menu(ctx)
 	now := effort
 	for _, e := range Efforts {
 		if e.Value == effort {
@@ -115,7 +171,7 @@ func (s *Service) Options() Options {
 	o.Efforts = append([]Choice{{"", "默认", "不指定，用服务器的设置（现在是" + now + "）"}}, Efforts...)
 	o.WebSearch.Default = web
 	o.WebSearch.Hint = "查书的背景、新书和书评时搜网页；关掉更省"
-	o.Defaults.Model = model
+	o.Defaults.Model = cmp.Or(offered(model), model)
 	return o
 }
 
@@ -128,15 +184,15 @@ type Usage struct {
 	Searches   int `json:"searches"`
 }
 
-// USD per million tokens (Anthropic's price list, 2026-11; cacheWrite = 5-minute writes); web search $0.01 each.
+// USD per million tokens (Anthropic's price list, 2026-12; cacheWrite = 5-minute writes); web search $0.01 each.
 // Only used when agentd's result carries no total_cost_usd.
 var prices = map[string][4]float64{
-	"claude-sonnet-5": {2, 10, 2.5, 0.2},
-	"claude-opus-5-5": {4, 20, 5, 0.2},
+	"sonnet": {2, 10, 2.5, 0.1},
+	"opus":   {4, 20, 5, 0.2},
 }
 
 func costOf(model string, u Usage) (float64, bool) {
-	p, ok := prices[model]
+	p, ok := prices[offered(model)]
 	if !ok {
 		return 0, false
 	}

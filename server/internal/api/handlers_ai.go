@@ -65,6 +65,6 @@ func (s *Server) aiNoteDelete(r *http.Request, id int64) (any, error) {
 	return nil, s.AI.Forget(r.Context(), uid(r), id)
 }
 
-func (s *Server) aiOptions(r *http.Request) (any, error) { return s.AI.Options(), nil }
+func (s *Server) aiOptions(r *http.Request) (any, error) { return s.AI.Options(r.Context()), nil }
 
 func (s *Server) aiStatus(r *http.Request) (any, error) { return s.AI.Status(r.Context()), nil }

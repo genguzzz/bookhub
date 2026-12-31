@@ -33,6 +33,13 @@ export function ago(iso: string | null | undefined): string {
   return date(iso);
 }
 
+/** Clock time of a message (ms); the day is added when it is not today (or when asked for). */
+export function clockStamp(ts: number, withDate = false): string {
+  const d = new Date(ts);
+  const hm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return withDate || d.toDateString() !== new Date().toDateString() ? `${d.getMonth() + 1}-${d.getDate()} ${hm}` : hm;
+}
+
 export function date(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);

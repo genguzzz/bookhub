@@ -1,13 +1,15 @@
-// Panes that slide over the chat inside the assistant sheet: chat history (GET /api/ai/chats: open, delete) and
+// Panes that slide over the chat inside the assistant sheet: a step's full text, chat history (GET /api/ai/chats: open, delete) and
 // preferences and memory (GET /api/ai/notes: what the assistant remembers, by kind; the user adds and deletes entries).
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import * as Clipboard from "expo-clipboard";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import type { AiMemoryKind } from "@shared/api-types";
 import { addNote, ai, deleteChat, deleteNote, loadChats, loadNotes, MEMORY_KIND_LABEL, openChat, useAi } from "@/lib/ai";
 import { ago } from "@/lib/format";
 import { colors, radius } from "@/lib/theme";
-import { confirm, EmptyState, ErrorBox, PillButton, toast, toastError } from "@/components/ui"
+import { confirm, EmptyState, ErrorBox, PillButton, Pull, toast, toastError } from "@/components/ui"
 import { Bone } from "@/components/Skeletons";
 
 function Head({ title, onClose, right }: { title: string; onClose: () => void; right?: React.ReactNode }) {
@@ -44,12 +46,12 @@ export function HistoryPane({ onClose }: { onClose: () => void }) {
   return (
     <View style={{ flex: 1 }}>
       <Head title="历史对话" onClose={onClose} />
-      {state === "loading" && !s.chats.length ? <Skeletons /> : state !== "ok" && state !== "loading" ? (
+      {state === "loading" && !s.chats.length ? <Skeletons /> : state !== "ok" && state !== "loading" && !s.chats.length ? (
         <View style={{ padding: 16 }}><ErrorBox text={`未能读取历史对话：${state}`} onRetry={load} /></View>
       ) : !s.chats.length ? (
         <EmptyState icon="chatbubbles-outline" text="还没有对话" />
       ) : (
-        <ScrollView contentContainerStyle={{ padding: 12, gap: 6 }}>
+        <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 40, gap: 6 }} refreshControl={<Pull onRefresh={fetchIt} />}>
           {s.chats.map((c) => (
             <Pressable
               key={c.id}
@@ -112,7 +114,8 @@ export function NotesPane({ onClose }: { onClose: () => void }) {
   return (
     <View style={{ flex: 1 }}>
       <Head title="偏好与记忆" onClose={onClose} />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 14, gap: 12 }}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 14, paddingBottom: 40, gap: 12 }} refreshControl={<Pull onRefresh={fetchIt} />}>
         <Text style={{ fontSize: 13, lineHeight: 19, color: colors.textSoft }}>助手会记住你的口味和约定，推荐和回答时参考。口味画像每次都会带上；其余按问题找出相关的几条。</Text>
         <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
           <TextInput
@@ -126,7 +129,7 @@ export function NotesPane({ onClose }: { onClose: () => void }) {
           />
           <PillButton small label="添加" onPress={add} loading={busy} disabled={!text.trim()} />
         </View>
-        {state === "loading" && !s.notes.length ? <Skeletons /> : state !== "ok" && state !== "loading" ? (
+        {state === "loading" && !s.notes.length ? <Skeletons /> : state !== "ok" && state !== "loading" && !s.notes.length ? (
           <ErrorBox text={`未能读取记忆：${state}`} onRetry={load} />
         ) : !s.notes.length ? (
           <EmptyState icon="bulb-outline" text="还没有记忆。聊得多了，助手会自己记下你的口味。" />
@@ -160,6 +163,35 @@ export function NotesPane({ onClose }: { onClose: () => void }) {
           })
         )}
       </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+// A step's full request / result, opened from AiSteps (it renders far from the sheet's pane state).
+type FullText = { title: string; text: string };
+const textListeners = new Set<(r: FullText) => void>();
+export function showFullText(title: string, text: string) {
+  textListeners.forEach((l) => l({ title, text }));
+}
+export function onShowFullText(l: (r: FullText) => void) {
+  textListeners.add(l);
+  return () => void textListeners.delete(l);
+}
+
+/** Long text as native iOS text: drag the handles to select any span, then copy / look up / share. */
+export function SelectPane({ text, title, onClose }: { text: string; title: string; onClose: () => void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ flex: 1 }}>
+      <Head title={title} onClose={onClose} right={<PillButton small variant="soft" icon="copy-outline" label="全部复制" onPress={() => void Clipboard.setStringAsync(text).then(() => toast("已复制全文"))} />} />
+      <TextInput
+        value={text}
+        editable={false}
+        multiline
+        scrollEnabled
+        style={{ flex: 1, paddingHorizontal: 16, paddingTop: 12, paddingBottom: insets.bottom + 24, fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }), fontSize: 12, lineHeight: 18, color: colors.textSoft, textAlignVertical: "top" }}
+      />
     </View>
   );
 }
